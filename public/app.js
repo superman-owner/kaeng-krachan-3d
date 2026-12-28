@@ -5,23 +5,24 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228u";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228u";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261228u";
-import { GolfClashSling } from "./engine/sling.js?v=20261228u";
+} from "./data/holes27.js?v=20261228v";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228v";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261228v";
+import { GolfClashSling } from "./engine/sling.js?v=20261228v";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
   formatToPar,
-  generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228u";
+} from "./engine/sharecard.js?v=20261228v";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
 const STORAGE_KEY = "kkcc_27h_scores_v2";
 const SHOT_LOG_KEY = "kkcc_shot_log_v1";
+const RANK_BOARD_KEY = "kkcc_rank_board_v1";
+const PLAYER_NAME_KEY = "kkcc_player_name_v1";
 
 // Sleek Forged Metallic Titanium/Chrome Golf Club Vector Graphics (matches Pro Broadcast HUD — zero cartoon icons!)
 function getForgedClubSvg(clubId) {
@@ -86,6 +87,30 @@ const urlInfo = parseChallengeFromUrl();
 let lang = "th";
 let scoreMap = loadJson(STORAGE_KEY, {});
 let shotLog = loadJson(SHOT_LOG_KEY, []); // [{ holeId, outcome: 'fw'|'left'|'right', carryYds }]
+let rankBoard = loadJson(RANK_BOARD_KEY, []); // [{ id, name, diff, holes, totalHoles, course, kind: 'saved'|'challenger', ts }]
+let playerName = loadJson(PLAYER_NAME_KEY, "") || "";
+let rankFilterCourse = "ALL";
+
+// Auto-register incoming friend challenge into local Rank standings so players can truly race against them!
+if (urlInfo.challenger) {
+  const ch = urlInfo.challenger;
+  const chId = `ch-${ch.name.toLowerCase()}-${ch.holeId}`;
+  const exists = rankBoard.find((r) => r.id === chId);
+  if (!exists) {
+    rankBoard.push({
+      id: chId,
+      name: ch.name,
+      diff: ch.score,
+      holes: 1,
+      totalHoles: 27,
+      course: "ALL",
+      kind: "challenger",
+      note: ch.holeId,
+      ts: Date.now(),
+    });
+    saveJson(RANK_BOARD_KEY, rankBoard);
+  }
+}
 
 // Live weather telemetry fetched from Open-Meteo for Kaeng Krachan GPS (12.882°N, 99.756°E)
 const liveWeather = {
@@ -1136,7 +1161,7 @@ function renderHUD() {
   document.getElementById("lbl-nav-tactics").textContent = lang === "th" ? "วางแผน" : "Tactics";
   document.getElementById("lbl-nav-play").textContent = lang === "th" ? "ตีช็อต" : "Play";
   document.getElementById("lbl-nav-map").textContent = lang === "th" ? "27 หลุม" : "27H Map";
-  document.getElementById("lbl-nav-score").textContent = lang === "th" ? "สกอร์" : "Score";
+  document.getElementById("lbl-nav-score").textContent = lang === "th" ? "อันดับ" : "Rank";
   document.getElementById("hud-total-score").textContent = `${playedCount}/27`;
   document.getElementById("btn-lang").textContent = lang === "th" ? "EN" : "TH";
   document.getElementById("lbl-book-short").textContent = lang === "th" ? "จองออกรอบ" : "Book Tee";
@@ -1265,6 +1290,7 @@ function renderHUD() {
     ? `${pinDistM.toFixed(1)} M PUTT`
     : `${club.carryYds} YD`;
   document.getElementById("btn-next-hole").textContent = t.btnNextHole;
+  document.getElementById("btn-holed-share").textContent = lang === "th" ? "ดูอันดับ" : "VIEW RANK";
 
   // Shared 9-Club Drawer
   const drawer = document.getElementById("club-drawer");
@@ -1536,72 +1562,347 @@ function render27HoleModal(resetFocus = false) {
 }
 
 // ============================================================================
-// SCORECARD & SOCIAL SHARE MODAL
+// SPATIAL CLUBHOUSE RANK / LEADERBOARD MODAL
 // ============================================================================
-let lastCardCanvas = null;
-async function openShareModal() {
-  const t = I18N[lang];
-  const hole = getHole();
-  const nameInput = document.getElementById("input-player-name");
-  if (!nameInput.value) nameInput.value = lang === "th" ? "โปรแก่งกระจาน" : "KKCC Golfer";
+function getCourseBenchmarks(courseCode) {
+  const isAll = courseCode === "ALL";
+  const maxH = isAll ? 27 : 9;
+  return [
+    {
+      id: `bm-scratch-${courseCode}`,
+      name: lang === "th" ? "เป้าหมายแชมเปียนชิพ (Scratch)" : "Championship Scratch Target",
+      sub: lang === "th" ? "เกณฑ์อ้างอิงนักกอล์ฟระดับทัวร์" : "Official Course Target · Tour Scratch",
+      diff: isAll ? -4 : -2,
+      holes: maxH,
+      totalHoles: maxH,
+      kind: "benchmark",
+    },
+    {
+      id: `bm-par-${courseCode}`,
+      name: lang === "th" ? `มาตรฐานพาร์สนาม (Par ${isAll ? 108 : 36})` : `Course Par Standard (Par ${isAll ? 108 : 36})`,
+      sub: lang === "th" ? "เกณฑ์พาร์ทางการ แก่งกระจาน" : "Kaeng Krachan Official Par",
+      diff: 0,
+      holes: maxH,
+      totalHoles: maxH,
+      kind: "benchmark",
+    },
+    {
+      id: `bm-hcp10-${courseCode}`,
+      name: lang === "th" ? "ระดับซิงเกิลแฮนดิแคป (HCP 10)" : "Single-Digit Club Tier (HCP 10)",
+      sub: lang === "th" ? "เกณฑ์เฉลี่ยนักกอล์ฟประจำคลับ" : "Club Member Benchmark",
+      diff: isAll ? 10 : 3,
+      holes: maxH,
+      totalHoles: maxH,
+      kind: "benchmark",
+    },
+    {
+      id: `bm-hcp18-${courseCode}`,
+      name: lang === "th" ? "ระดับออกรอบวันหยุด (HCP 18)" : "Weekend Resort Tier (HCP 18)",
+      sub: lang === "th" ? "เกณฑ์อ้างอิงโบกี้กอล์ฟ" : "Bogey Golfer Reference",
+      diff: isAll ? 18 : 6,
+      holes: maxH,
+      totalHoles: maxH,
+      kind: "benchmark",
+    },
+  ];
+}
 
-  document.getElementById("share-modal-title").textContent = t.shareTitle;
-  document.getElementById("share-modal-sub").textContent = t.shareSub;
-  document.getElementById("voucher-badge").textContent = t.voucherBadge;
-  document.getElementById("voucher-note").textContent = t.voucherNote;
-  document.getElementById("btn-copy-emoji").textContent = t.copyEmoji;
-  document.getElementById("btn-download-card").textContent = t.downloadPng;
-  document.getElementById("btn-copy-link").textContent = t.copyLink;
+function getRankTierLabel(playedCount, diff) {
+  if (playedCount === 0) return lang === "th" ? "พร้อมจัดอันดับ" : "UNRANKED";
+  const per9 = (diff / playedCount) * 9;
+  if (per9 <= -1.5) return "TOUR PRO";
+  if (per9 <= 0.5) return "SCRATCH";
+  if (per9 <= 4.5) return "SINGLE HCP";
+  if (per9 <= 9.5) return "CLUB PLAYER";
+  return "CHALLENGER";
+}
 
-  if (!latestSnapshotDataUrl) {
-    renderer.render(scene, camera);
-    try { latestSnapshotDataUrl = renderer.domElement.toDataURL("image/jpeg", 0.86); } catch {}
+function computeCourseStats(courseCode) {
+  const list = courseCode === "ALL" ? HOLES_27 : getCourseHoles(courseCode);
+  const played = list.filter((h) => scoreMap[h.id]);
+  const diff = played.reduce((acc, h) => acc + (scoreMap[h.id].strokes - h.par), 0);
+  return { playedCount: played.length, totalHoles: list.length, diff };
+}
+
+function buildRankRows(courseCode, currentName) {
+  const me = computeCourseStats(courseCode);
+  const rows = [...getCourseBenchmarks(courseCode)];
+
+  // Include local saved rounds & friend challengers for this filter
+  for (const r of rankBoard) {
+    if (courseCode === "ALL" || r.course === courseCode || r.course === "ALL") {
+      rows.push({
+        id: r.id,
+        name: r.name,
+        sub: r.kind === "challenger"
+          ? (lang === "th" ? `คำท้าจากหลุม ${r.note || "C3"}` : `Friend Challenge · ${r.note || "C3"}`)
+          : (lang === "th" ? "สถิติที่บันทึกไว้ในเครื่องนี้" : "Saved Clubhouse Round"),
+        diff: r.diff,
+        holes: r.holes,
+        totalHoles: r.totalHoles || (courseCode === "ALL" ? 27 : 9),
+        kind: r.kind,
+        removable: true,
+      });
+    }
   }
 
-  const played = HOLES_27.filter((h) => scoreMap[h.id]);
-  const totalDiff = played.reduce((a, h) => a + (scoreMap[h.id].strokes - h.par), 0);
+  // Insert live player row
+  rows.push({
+    id: "__you__",
+    name: currentName,
+    sub: me.playedCount > 0
+      ? (lang === "th" ? `สกอร์สดปัจจุบัน · เล่นแล้ว ${me.playedCount}/${me.totalHoles} หลุม` : `Live Round · ${me.playedCount}/${me.totalHoles} Holes`)
+      : (lang === "th" ? "ยังไม่จบรอบ — ตีลงหลุมแรกเพื่อจัดอันดับจริง" : "Finish your first hole to post a live score"),
+    diff: me.playedCount > 0 ? me.diff : 999,
+    holes: me.playedCount,
+    totalHoles: me.totalHoles,
+    kind: "you",
+  });
 
-  const rebuild = async () => {
+  // Sort: lowest Score-to-Par first, then more holes completed first
+  rows.sort((a, b) => {
+    if (a.diff !== b.diff) return a.diff - b.diff;
+    if (b.holes !== a.holes) return b.holes - a.holes;
+    return a.kind === "you" ? -1 : 1;
+  });
+
+  const myIndex = rows.findIndex((r) => r.kind === "you");
+  return { rows, myPos: myIndex >= 0 ? myIndex + 1 : rows.length, me };
+}
+
+let rankEventsBound = false;
+function renderRankModal() {
+  const nameInput = document.getElementById("input-player-name");
+  const defaultName = lang === "th" ? "โปรแก่งกระจาน" : "KKCC Golfer";
+  if (!nameInput.value) nameInput.value = playerName || defaultName;
+  const activeName = nameInput.value.trim() || defaultName;
+
+  document.getElementById("rank-modal-kicker").textContent =
+    lang === "th" ? "แก่งกระจาน 27 หลุม · ตารางอันดับคลับเฮาส์" : "KAENG KRACHAN · CLUBHOUSE LEADERBOARD";
+  document.getElementById("share-modal-title").textContent =
+    lang === "th" ? "อันดับและสถิติสนาม 27 หลุม" : "Clubhouse Rank & Standings";
+  document.getElementById("lbl-rank-score").textContent = lang === "th" ? "สกอร์" : "To Par";
+  document.getElementById("lbl-rank-holes").textContent = lang === "th" ? "หลุม" : "Holes";
+  document.getElementById("lbl-rank-fw").textContent = lang === "th" ? "แฟร์เวย์" : "Fairway";
+  document.getElementById("lbl-rcol-player").textContent = lang === "th" ? "ผู้เล่น / เกณฑ์สนาม" : "Player / Benchmark";
+  document.getElementById("lbl-rcol-holes").textContent = lang === "th" ? "หลุม" : "Holes";
+  document.getElementById("lbl-rcol-score").textContent = lang === "th" ? "สกอร์" : "Score";
+  document.getElementById("btn-save-rank").textContent = lang === "th" ? "บันทึกสกอร์ขึ้นบอร์ด" : "Post Score to Rank";
+  document.getElementById("btn-download-card").textContent = lang === "th" ? "การ์ด PNG" : "PNG Card";
+  document.getElementById("btn-copy-emoji").textContent = lang === "th" ? "ส่ง LINE" : "Copy LINE";
+  document.getElementById("btn-copy-link").textContent = lang === "th" ? "ท้าเพื่อน" : "Challenge";
+
+  // Course filter tabs
+  const tabLabels = {
+    ALL: lang === "th" ? "27 หลุม" : "All 27H",
+    C:   lang === "th" ? "ภูเขา C" : "Mtn C",
+    A:   lang === "th" ? "ทะเลสาบ A" : "Lake A",
+    B:   lang === "th" ? "หุบเขา B" : "Valley B",
+  };
+  document.querySelectorAll(".sp-rtab").forEach((btn) => {
+    const c = btn.dataset.rcourse;
+    btn.classList.toggle("active", c === rankFilterCourse);
+    const dot = c === "ALL" ? "" : `<span class="gc-tab-dot ${c.toLowerCase()}"></span>`;
+    btn.innerHTML = `${dot}<span>${tabLabels[c]}</span>`;
+  });
+
+  const { rows, myPos, me } = buildRankRows(rankFilterCourse, activeName);
+  const tier = getRankTierLabel(me.playedCount, me.diff);
+
+  // Real Fairway accuracy from shotLog
+  const totalShots = shotLog.length;
+  const fwPct = totalShots > 0 ? `${Math.round((shotLog.filter((s) => s.outcome === "fw").length / totalShots) * 100)}%` : "—";
+
+  // Hero strip
+  document.getElementById("rank-my-pos").textContent = me.playedCount > 0 ? `#${myPos}` : "—";
+  document.getElementById("rank-my-tier").textContent = tier;
+  const scoreEl = document.getElementById("rank-my-score");
+  scoreEl.textContent = me.playedCount > 0 ? formatToPar(me.diff) : "—";
+  scoreEl.classList.toggle("is-under", me.playedCount > 0 && me.diff <= 0);
+  document.getElementById("rank-my-holes").textContent = `${me.playedCount}/${me.totalHoles}`;
+  document.getElementById("rank-my-fw").textContent = fwPct;
+
+  // Standings rows
+  const esc = (str) => String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  const listEl = document.getElementById("rank-list");
+  listEl.innerHTML = rows.map((r, idx) => {
+    const posStr = r.diff === 999 ? "—" : String(idx + 1).padStart(2, "0");
+    const isYou = r.kind === "you";
+    const isTop1 = idx === 0 && r.diff !== 999;
+    const tagText =
+      r.kind === "you" ? (lang === "th" ? "คุณ · สด" : "YOU · LIVE") :
+      r.kind === "challenger" ? (lang === "th" ? "คำท้าเพื่อน" : "CHALLENGER") :
+      r.kind === "saved" ? (lang === "th" ? "บันทึกไว้" : "SAVED") :
+      (lang === "th" ? "เกณฑ์สนาม" : "BENCHMARK");
+    const tagCls =
+      r.kind === "you" ? "tag-you" :
+      r.kind === "challenger" ? "tag-challenger" :
+      r.kind === "saved" ? "tag-saved" : "";
+    const scoreStr = r.diff === 999 ? "—" : formatToPar(r.diff);
+    const scoreCls = r.diff === 999 ? "" : r.diff < 0 ? "is-under" : r.diff > 0 ? "is-over" : "";
+    const delBtn = r.removable
+      ? `<button class="sp-rr-del" data-del-rank="${esc(r.id)}" type="button" title="ลบรายการ">×</button>`
+      : "";
+
+    return `
+      <div class="sp-rank-row ${isYou ? "is-you" : ""} ${isTop1 ? "is-top1" : ""}">
+        <div class="sp-rr-pos">${posStr}</div>
+        <div class="sp-rr-name-wrap">
+          <div class="sp-rr-name-line">
+            <span class="sp-rr-name">${esc(r.name)}</span>
+            <span class="sp-rr-tag ${tagCls}">${tagText}</span>
+          </div>
+          <span class="sp-rr-sub">${esc(r.sub)}</span>
+        </div>
+        <div class="sp-rr-holes">${r.holes}/${r.totalHoles}</div>
+        <div class="sp-rr-score-cell">
+          <span class="sp-rr-score ${scoreCls}">${scoreStr}</span>
+          ${delBtn}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll("[data-del-rank]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.delRank;
+      rankBoard = rankBoard.filter((item) => item.id !== id);
+      saveJson(RANK_BOARD_KEY, rankBoard);
+      renderRankModal();
+    });
+  });
+
+  // 3-Course progress tiles
+  const coursesEl = document.getElementById("rank-courses-grid");
+  const cList = [
+    { code: "C", name: lang === "th" ? "ภูเขา C" : "Mountain C" },
+    { code: "A", name: lang === "th" ? "ทะเลสาบ A" : "Lake A" },
+    { code: "B", name: lang === "th" ? "หุบเขา B" : "Valley B" },
+  ];
+  coursesEl.innerHTML = cList.map((c) => {
+    const st = computeCourseStats(c.code);
+    return `
+      <button class="sp-rc-tile ${rankFilterCourse === c.code ? "is-active" : ""}" data-rcjump="${c.code}" type="button">
+        <div class="sp-rc-top">
+          <span class="sp-rc-name"><span class="gc-tab-dot ${c.code.toLowerCase()}"></span>${c.name}</span>
+          <span class="sp-rc-score">${st.playedCount > 0 ? formatToPar(st.diff) : "—"}</span>
+        </div>
+        <span class="sp-rc-meta">${st.playedCount}/9 ${lang === "th" ? "หลุม" : "Holes"}</span>
+      </button>
+    `;
+  }).join("");
+  coursesEl.querySelectorAll("[data-rcjump]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      rankFilterCourse = rankFilterCourse === btn.dataset.rcjump ? "ALL" : btn.dataset.rcjump;
+      renderRankModal();
+    });
+  });
+
+  // Transparent disclosure (Anti-Potemkin: clearly states local standings + official course benchmarks)
+  document.getElementById("rank-footnote").textContent =
+    lang === "th"
+      ? "จัดอันดับสดเทียบเกณฑ์พาร์ทางการของสนาม + สถิติในเครื่องและคำท้าจากลิงก์เพื่อน (Local Board · พร้อมเชื่อมต่อฐานข้อมูลกลางของสนาม)"
+      : "Live standings compare your round against official course par benchmarks, locally saved rounds, and friend challenge links.";
+}
+
+function bindRankModalEvents() {
+  if (rankEventsBound) return;
+  rankEventsBound = true;
+
+  const nameInput = document.getElementById("input-player-name");
+  nameInput.addEventListener("input", () => {
+    playerName = nameInput.value.trim().slice(0, 20);
+    saveJson(PLAYER_NAME_KEY, playerName);
+    renderRankModal();
+  });
+
+  document.querySelectorAll(".sp-rtab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      rankFilterCourse = btn.dataset.rcourse;
+      renderRankModal();
+    });
+  });
+
+  document.getElementById("btn-save-rank").addEventListener("click", () => {
+    const defaultName = lang === "th" ? "โปรแก่งกระจาน" : "KKCC Golfer";
+    const pName = (nameInput.value.trim() || defaultName).slice(0, 20);
+    const st = computeCourseStats(rankFilterCourse);
+    const btn = document.getElementById("btn-save-rank");
+    if (st.playedCount === 0) {
+      btn.textContent = lang === "th" ? "ตีจบอย่างน้อย 1 หลุมก่อน" : "Finish 1 hole first";
+      setTimeout(() => renderRankModal(), 1600);
+      return;
+    }
+    rankBoard.unshift({
+      id: `sv-${Date.now()}`,
+      name: pName,
+      diff: st.diff,
+      holes: st.playedCount,
+      totalHoles: st.totalHoles,
+      course: rankFilterCourse,
+      kind: "saved",
+      ts: Date.now(),
+    });
+    rankBoard = rankBoard.slice(0, 20);
+    saveJson(RANK_BOARD_KEY, rankBoard);
+    renderRankModal();
+    btn.textContent = lang === "th" ? "บันทึกขึ้นบอร์ดแล้ว!" : "Posted to Rank!";
+    setTimeout(() => renderRankModal(), 1600);
+  });
+
+  document.getElementById("btn-copy-emoji").addEventListener("click", async () => {
+    const hole = getHole();
     const pName = nameInput.value.trim() || "KKCC Golfer";
-    const code = generateCampaignCode(totalDiff, pName);
-    document.getElementById("voucher-code").textContent = code;
-    document.getElementById("emoji-preview").textContent = buildEmojiScorecard(pName, scoreMap, hole.id, lang);
-    lastCardCanvas = await renderSocialScorecardCanvas({
+    const txt = buildEmojiScorecard(pName, scoreMap, hole.id, lang);
+    try { await navigator.clipboard.writeText(txt); } catch { window.prompt("Copy Emoji Scorecard:", txt); }
+    const btn = document.getElementById("btn-copy-emoji");
+    btn.textContent = lang === "th" ? "คัดลอกแล้ว!" : "Copied!";
+    setTimeout(() => renderRankModal(), 1600);
+  });
+
+  document.getElementById("btn-copy-link").addEventListener("click", async () => {
+    const hole = getHole();
+    const pName = nameInput.value.trim() || "KKCC Golfer";
+    const st = computeCourseStats("ALL");
+    const url = buildChallengeUrl(pName, hole.id, st.diff);
+    try { await navigator.clipboard.writeText(url); } catch { window.prompt("Copy Challenge URL:", url); }
+    const btn = document.getElementById("btn-copy-link");
+    btn.textContent = lang === "th" ? "คัดลอกลิงก์แล้ว!" : "Link Copied!";
+    setTimeout(() => renderRankModal(), 1600);
+  });
+
+  document.getElementById("btn-download-card").addEventListener("click", async () => {
+    const hole = getHole();
+    const pName = nameInput.value.trim() || "KKCC Golfer";
+    const { myPos, me } = buildRankRows("ALL", pName);
+    const tier = getRankTierLabel(me.playedCount, me.diff);
+    if (!latestSnapshotDataUrl) {
+      renderer.render(scene, camera);
+      try { latestSnapshotDataUrl = renderer.domElement.toDataURL("image/jpeg", 0.86); } catch {}
+    }
+    const cardCanvas = await renderSocialScorecardCanvas({
       playerName: pName,
       scoreMap,
       activeHole: hole,
       lang,
       snapshotDataUrl: latestSnapshotDataUrl,
-      campaignCode: code,
+      rankPos: myPos,
+      rankTier: tier,
     });
-    const prev = document.getElementById("share-preview-canvas");
-    const pctx = prev.getContext("2d");
-    pctx.clearRect(0, 0, prev.width, prev.height);
-    pctx.drawImage(lastCardCanvas, 0, 0, prev.width, prev.height);
-  };
-
-  nameInput.oninput = rebuild;
-  document.getElementById("btn-copy-emoji").onclick = async () => {
-    const txt = buildEmojiScorecard(nameInput.value.trim() || "Golfer", scoreMap, hole.id, lang);
-    try { await navigator.clipboard.writeText(txt); } catch { window.prompt("Copy Emoji Scorecard:", txt); }
-    document.getElementById("btn-copy-emoji").textContent = t.copiedEmoji;
-    setTimeout(() => { document.getElementById("btn-copy-emoji").textContent = t.copyEmoji; }, 2000);
-  };
-  document.getElementById("btn-copy-link").onclick = async () => {
-    const url = buildChallengeUrl(nameInput.value.trim() || "Golfer", hole.id, totalDiff);
-    try { await navigator.clipboard.writeText(url); } catch { window.prompt("Copy Challenge URL:", url); }
-    document.getElementById("btn-copy-link").textContent = t.copiedLink;
-    setTimeout(() => { document.getElementById("btn-copy-link").textContent = t.copyLink; }, 2000);
-  };
-  document.getElementById("btn-download-card").onclick = () => {
-    if (!lastCardCanvas) return;
     const a = document.createElement("a");
-    a.download = `kaeng-krachan-27h-${hole.id}.png`;
-    a.href = lastCardCanvas.toDataURL("image/png");
+    a.download = `kaeng-krachan-rank-${hole.id}.png`;
+    a.href = cardCanvas.toDataURL("image/png");
     a.click();
-  };
+  });
+}
 
-  await rebuild();
+async function openShareModal() {
+  bindRankModalEvents();
+  if (!latestSnapshotDataUrl) {
+    renderer.render(scene, camera);
+    try { latestSnapshotDataUrl = renderer.domElement.toDataURL("image/jpeg", 0.86); } catch {}
+  }
+  renderRankModal();
   document.getElementById("share-modal").classList.remove("is-hidden");
 }
 
@@ -1692,6 +1993,9 @@ document.getElementById("btn-lang").addEventListener("click", () => {
   lang = lang === "th" ? "en" : "th";
   document.documentElement.lang = lang;
   renderHUD();
+  if (!document.getElementById("share-modal").classList.contains("is-hidden")) {
+    renderRankModal();
+  }
 });
 
 document.getElementById("btn-mute").addEventListener("click", () => {

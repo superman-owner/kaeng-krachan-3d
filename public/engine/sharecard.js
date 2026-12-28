@@ -72,7 +72,7 @@ export function buildEmojiScorecard(playerName, scoreMap, currentHoleId, lang) {
 }
 
 /**
- * Renders a 1080x1350 Editorial Luxury Golf Scorecard PNG ready for IG Story / TikTok / LINE.
+ * Renders a 1080x1350 Spatial Sports Telemetry Rank Card PNG (Dark Forest Glass + Acid Lime #D2FA28).
  */
 export function renderSocialScorecardCanvas({
   playerName,
@@ -80,7 +80,8 @@ export function renderSocialScorecardCanvas({
   activeHole,
   lang,
   snapshotDataUrl,
-  campaignCode,
+  rankPos = 1,
+  rankTier = "CLUB PLAYER",
 }) {
   return new Promise((resolve) => {
     const W = 1080;
@@ -90,38 +91,53 @@ export function renderSocialScorecardCanvas({
     canvas.height = H;
     const ctx = canvas.getContext("2d");
 
+    const drawRoundRect = (x, y, w, h, r) => {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.closePath();
+    };
+
     const drawCard = (snapImg) => {
-      ctx.fillStyle = "#0D1914";
+      // Deep Forest Telemetry Backdrop
+      const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+      bgGrad.addColorStop(0, "#08120B");
+      bgGrad.addColorStop(0.55, "#0D1B12");
+      bgGrad.addColorStop(1, "#060D08");
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, W, H);
 
-      ctx.strokeStyle = "rgba(243, 239, 230, 0.18)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(42, 42, W - 84, H - 84);
+      // Subtle Top Brand Accent Pill
+      drawRoundRect(72, 74, 210, 44, 22);
+      ctx.fillStyle = "#D2FA28";
+      ctx.fill();
+      ctx.fillStyle = "#0A140D";
+      ctx.font = `800 18px ${APPLE_MONO}`;
+      ctx.fillText(`RANK #${rankPos} · ${rankTier.slice(0, 8)}`, 92, 102);
 
-      ctx.fillStyle = "#C6A463";
-      ctx.fillRect(76, 84, 64, 3);
-
-      ctx.fillStyle = "#C6A463";
+      ctx.fillStyle = "#8EA895";
       ctx.font = `600 19px ${APPLE_MONO}`;
-      ctx.fillText("KAENG KRACHAN COUNTRY CLUB  ·  REAL 27-HOLE PLAN", 76, 126);
+      ctx.fillText("KAENG KRACHAN 27H · SPATIAL TELEMETRY", 304, 102);
 
-      ctx.fillStyle = "#F3EFE6";
-      ctx.font = `700 42px ${APPLE_SANS}`;
-      ctx.fillText(lang === "th" ? CLUB_INFO.nameTh : CLUB_INFO.nameEn, 76, 182);
+      ctx.fillStyle = "#F4F8F4";
+      ctx.font = `700 44px ${APPLE_SANS}`;
+      ctx.fillText(lang === "th" ? CLUB_INFO.nameTh : CLUB_INFO.nameEn, 72, 176);
 
-      ctx.fillStyle = "#B2BDB5";
+      ctx.fillStyle = "#9DB4A4";
       ctx.font = `500 21px ${APPLE_SANS}`;
       ctx.fillText(
         lang === "th"
           ? "Mountain C (Jack Nicklaus) · Lake A · Valley B · จ.เพชรบุรี"
           : "Mountain C (Jack Nicklaus) · Lake A · Valley B · Phetchaburi",
-        76,
-        220
+        72,
+        214
       );
 
-      // 3D Live Course Snapshot
-      const imgX = 76, imgY = 252, imgW = W - 152, imgH = 410;
-      ctx.fillStyle = "#14241D";
+      // 3D Live Course Aerial Snapshot (rounded mask, borderless glass depth)
+      const imgX = 72, imgY = 248, imgW = W - 144, imgH = 420;
+      ctx.save();
+      drawRoundRect(imgX, imgY, imgW, imgH, 28);
+      ctx.clip();
+      ctx.fillStyle = "#112317";
       ctx.fillRect(imgX, imgY, imgW, imgH);
       if (snapImg) {
         const sr = snapImg.width / snapImg.height;
@@ -131,103 +147,76 @@ export function renderSocialScorecardCanvas({
         else { sh = snapImg.width / dr; sy = (snapImg.height - sh) * 0.5; }
         ctx.drawImage(snapImg, sx, sy, sw, sh, imgX, imgY, imgW, imgH);
       }
-      ctx.strokeStyle = "rgba(198, 164, 99, 0.45)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(imgX, imgY, imgW, imgH);
+      ctx.restore();
 
-      // Player Stats Header
+      // Player Stats Glass Panel
       const played = HOLES_27.filter((h) => scoreMap[h.id]);
       const totalStrokes = played.reduce((a, h) => a + scoreMap[h.id].strokes, 0);
       const totalPar = played.reduce((a, h) => a + h.par, 0);
       const diff = totalStrokes - totalPar;
 
-      ctx.fillStyle = "#B2BDB5";
-      ctx.font = `600 17px ${APPLE_MONO}`;
-      ctx.fillText("PLAYER", 76, 714);
-      ctx.fillText("HOLES PLAYED", 545, 714);
-      ctx.fillText("SCORE TO PAR", 795, 714);
+      drawRoundRect(72, 700, W - 144, 152, 24);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.055)";
+      ctx.fill();
 
-      ctx.fillStyle = "#F3EFE6";
+      ctx.fillStyle = "#8EA895";
+      ctx.font = `600 17px ${APPLE_MONO}`;
+      ctx.fillText("PLAYER", 104, 748);
+      ctx.fillText("HOLES", 560, 748);
+      ctx.fillText("TO PAR", 805, 748);
+
+      ctx.fillStyle = "#F4F8F4";
       ctx.font = `700 36px ${APPLE_SANS}`;
-      ctx.fillText((playerName || "KKCC GOLFER").slice(0, 18), 76, 764);
+      ctx.fillText((playerName || "KKCC GOLFER").slice(0, 18), 104, 804);
 
       ctx.font = `700 38px ${APPLE_MONO}`;
-      ctx.fillText(`${played.length} / 27`, 545, 764);
+      ctx.fillText(`${played.length}/27`, 560, 804);
 
-      ctx.fillStyle = diff <= 0 ? "#C6A463" : "#F3EFE6";
-      ctx.font = `700 42px ${APPLE_MONO}`;
-      ctx.fillText(played.length ? formatToPar(diff) : "—", 795, 764);
+      ctx.fillStyle = diff <= 0 ? "#D2FA28" : "#F4F8F4";
+      ctx.font = `800 44px ${APPLE_MONO}`;
+      ctx.fillText(played.length ? formatToPar(diff) : "E", 805, 806);
 
-      ctx.strokeStyle = "rgba(243, 239, 230, 0.16)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(76, 796);
-      ctx.lineTo(W - 76, 796);
-      ctx.stroke();
-
-      // 3-Course Progress Summary Table
-      let rowY = 844;
+      // 3-Course Progress Rows
+      let rowY = 890;
+      const dotColors = { C: "#F4C856", A: "#58D4FF", B: "#D2FA28" };
       for (const code of ["C", "A", "B"]) {
         const meta = COURSES_META[code];
         const ch = HOLES_27.filter((h) => h.course === code);
         const cp = ch.filter((h) => scoreMap[h.id]);
         const cDiff = cp.reduce((a, h) => a + (scoreMap[h.id].strokes - h.par), 0);
 
-        ctx.fillStyle = code === "C" || code === "B" ? "rgba(243, 239, 230, 0.04)" : "transparent";
-        ctx.fillRect(76, rowY - 34, W - 152, 68);
+        drawRoundRect(72, rowY, W - 144, 80, 18);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
+        ctx.fill();
 
-        ctx.fillStyle = "#C6A463";
-        ctx.font = `700 20px ${APPLE_MONO}`;
-        ctx.fillText(`COURSE ${code}`, 96, rowY + 6);
+        ctx.beginPath();
+        ctx.arc(108, rowY + 40, 7, 0, Math.PI * 2);
+        ctx.fillStyle = dotColors[code];
+        ctx.fill();
 
-        ctx.fillStyle = "#F3EFE6";
-        ctx.font = `600 23px ${APPLE_SANS}`;
-        ctx.fillText(lang === "th" ? meta.nameTh : meta.nameEn, 240, rowY + 6);
+        ctx.fillStyle = "#F4F8F4";
+        ctx.font = `600 24px ${APPLE_SANS}`;
+        ctx.fillText(lang === "th" ? meta.nameTh : meta.nameEn, 134, rowY + 48);
 
-        ctx.fillStyle = "#B2BDB5";
-        ctx.font = `600 19px ${APPLE_MONO}`;
-        ctx.fillText(`${cp.length}/9 HOLES · ${meta.blueTotal} YDS`, 610, rowY + 6);
+        ctx.fillStyle = "#8EA895";
+        ctx.font = `600 20px ${APPLE_MONO}`;
+        ctx.fillText(`${cp.length}/9 · ${meta.blueTotal} YDS`, 610, rowY + 48);
 
-        ctx.fillStyle = cp.length && cDiff <= 0 ? "#C6A463" : "#F3EFE6";
-        ctx.font = `700 24px ${APPLE_MONO}`;
-        ctx.fillText(cp.length ? formatToPar(cDiff) : "—", 900, rowY + 7);
+        ctx.fillStyle = cp.length && cDiff <= 0 ? "#D2FA28" : "#F4F8F4";
+        ctx.font = `700 26px ${APPLE_MONO}`;
+        ctx.fillText(cp.length ? formatToPar(cDiff) : "—", 895, rowY + 49);
 
-        rowY += 76;
+        rowY += 94;
       }
 
-      // Campaign Preview Code Box
-      const boxY = 1094;
-      ctx.fillStyle = "#14241D";
-      ctx.fillRect(76, boxY, W - 152, 128);
-      ctx.strokeStyle = "rgba(198, 164, 99, 0.45)";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(76, boxY, W - 152, 128);
-
-      ctx.fillStyle = "#C6A463";
-      ctx.font = `700 16px ${APPLE_MONO}`;
-      ctx.fillText("CAMPAIGN PREVIEW CODE (DEMO)", 106, boxY + 40);
-
-      ctx.fillStyle = "#F3EFE6";
-      ctx.font = `700 36px ${APPLE_MONO}`;
-      ctx.fillText(campaignCode, 106, boxY + 94);
-
-      ctx.fillStyle = "#B2BDB5";
-      ctx.font = `500 20px ${APPLE_SANS}`;
-      ctx.fillText(
-        lang === "th" ? `จองออกรอบจริง โทร ${CLUB_INFO.phone}` : `Tee-Time Booking: ${CLUB_INFO.phone}`,
-        580,
-        boxY + 56
-      );
-      ctx.fillText(
-        lang === "th" ? CLUB_INFO.distanceHuaHinTh : CLUB_INFO.distanceHuaHinEn,
-        580,
-        boxY + 92
-      );
-
-      ctx.fillStyle = "#8C9A90";
-      ctx.font = `600 17px ${APPLE_MONO}`;
-      ctx.fillText(`LAST PLAYED: ${activeHole.id} (PAR ${activeHole.par} · ${activeHole.blue} YDS)`, 76, H - 68);
-      ctx.fillText("12.8823° N, 99.7564° E", W - 308, H - 68);
+      // Footer Telemetry Bar
+      ctx.fillStyle = "#8EA895";
+      ctx.font = `600 18px ${APPLE_MONO}`;
+      ctx.fillText(`LAST HOLE: ${activeHole.id} (PAR ${activeHole.par} · ${activeHole.blue} YDS)`, 72, H - 96);
+      ctx.fillStyle = "#D2FA28";
+      ctx.fillText(`BOOKING ${CLUB_INFO.phone}`, 72, H - 62);
+      ctx.fillStyle = "#8EA895";
+      ctx.fillText("12.8823° N, 99.7564° E", W - 318, H - 62);
 
       resolve(canvas);
     };
