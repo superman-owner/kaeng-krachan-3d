@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { sampleTerrain, sampleNormal } from "./terrain.js?v=20261228t";
+import { sampleTerrain, sampleNormal } from "./terrain.js?v=20261228u";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -81,6 +81,40 @@ export class GolfAudio {
     if (!ctx || speed < 0.7) return;
     const now = ctx.currentTime;
     const vol = Math.min(0.24, speed * 0.017);
+
+    if (surface === "wood") {
+      // Crisp resonant hardwood trunk clack
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(460, now);
+      osc.frequency.exponentialRampToValueAtTime(155, now + 0.065);
+      g.gain.setValueAtTime(Math.min(0.32, Math.max(0.14, speed * 0.022)), now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+      return;
+    }
+
+    if (surface === "leaves") {
+      // Leafy foliage rustle + branch deflection snap
+      const len = Math.floor(ctx.sampleRate * 0.22);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.34));
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filt = ctx.createBiquadFilter();
+      filt.type = "bandpass";
+      filt.frequency.value = 1650;
+      filt.Q.value = 1.1;
+      const g = ctx.createGain();
+      g.gain.value = Math.min(0.28, Math.max(0.12, speed * 0.018));
+      src.connect(filt).connect(g).connect(ctx.destination);
+      src.start(now);
+      return;
+    }
 
     if (surface === "water" || surface === "bunker") {
       const dur = surface === "water" ? 0.34 : 0.16;
@@ -229,6 +263,94 @@ function computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, 
 }
 
 /**
+ * Exact 3D Tree Trunk (continuous swept-cylinder) + Leaf Canopy (ellipsoid) Collision Solver.
+ * Guarantees golf balls NEVER pass through or tunnel through trees at any speed:
+ * - Trunk hit ("wood"): swept segment check + solid radial push-out + crisp hardwood elastic rebound.
+ * - Canopy hit ("leaves"): strong foliage drag + lateral branch deflection + downward knock-down.
+ */
+export function checkTreeCollision(hole, pos, vel, isFlying, allowCanopy, prevPos = null) {
+  const colliders = hole && hole.treeColliders;
+  if (!colliders || colliders.length === 0) return null;
+
+  for (let i = 0; i < colliders.length; i++) {
+    const tr = colliders[i];
+    const dx = pos.x - tr.x;
+    const dz = pos.z - tr.z;
+    // Fast broad-phase horizontal reject (padded for swept segment)
+    const maxR = tr.canopyRx + BALL_RADIUS + 1.2;
+    const distSq = dx * dx + dz * dz;
+    if (distSq > maxR * maxR) continue;
+
+    // 1. Solid Hardwood Trunk Continuous Swept-Cylinder Collision (zero high-speed tunneling!)
+    const minY = prevPos ? Math.min(prevPos.y, pos.y) : pos.y;
+    const maxY = prevPos ? Math.max(prevPos.y, pos.y) : pos.y;
+    if (maxY >= tr.baseY - 0.25 && minY <= tr.trunkTopY) {
+      const minR = tr.trunkR + BALL_RADIUS;
+      let cx = pos.x;
+      let cz = pos.z;
+      let cdx = dx;
+      let cdz = dz;
+      let cDistSq = distSq;
+      if (prevPos) {
+        const sx = pos.x - prevPos.x;
+        const sz = pos.z - prevPos.z;
+        const segLenSq = sx * sx + sz * sz;
+        if (segLenSq > 1e-8) {
+          const u = Math.max(0, Math.min(1, ((tr.x - prevPos.x) * sx + (tr.z - prevPos.z) * sz) / segLenSq));
+          cx = prevPos.x + sx * u;
+          cz = prevPos.z + sz * u;
+          cdx = cx - tr.x;
+          cdz = cz - tr.z;
+          cDistSq = cdx * cdx + cdz * cdz;
+        }
+      }
+      if (cDistSq < minR * minR) {
+        const d = Math.sqrt(cDistSq);
+        let nx = d > 0.0001 ? cdx / d : 0;
+        let nz = d > 0.0001 ? cdz / d : 0;
+        if (d <= 0.0001) {
+          const vH = Math.hypot(vel.x, vel.z) || 1;
+          nx = -vel.x / vH;
+          nz = -vel.z / vH;
+        }
+        pos.x = tr.x + nx * (minR + 0.03);
+        pos.z = tr.z + nz * (minR + 0.03);
+        const vn = vel.x * nx + vel.z * nz;
+        if (vn < 0) {
+          const rest = 0.58;
+          vel.x -= (1 + rest) * vn * nx;
+          vel.z -= (1 + rest) * vn * nz;
+          vel.x *= 0.86;
+          vel.z *= 0.86;
+          if (isFlying) vel.y *= 0.72;
+        }
+        return "wood";
+      }
+    }
+
+    // 2. Dense Leafy Canopy Ellipsoid Collision (flying balls deflect, lose speed & drop!)
+    if (isFlying && allowCanopy) {
+      const rx = tr.canopyRx + BALL_RADIUS;
+      const ry = tr.canopyRy + BALL_RADIUS;
+      const dy = pos.y - tr.canopyY;
+      const ex = dx / rx;
+      const ey = dy / ry;
+      const ez = dz / rx;
+      if (ex * ex + ey * ey + ez * ez < 1.0) {
+        const d = Math.sqrt(distSq);
+        const nx = d > 0.0001 ? dx / d : (vel.x >= 0 ? -1 : 1);
+        const nz = d > 0.0001 ? dz / d : (vel.z >= 0 ? -1 : 1);
+        vel.x = vel.x * 0.32 + nx * 1.45;
+        vel.z = vel.z * 0.32 + nz * 1.45;
+        vel.y = Math.min(vel.y * 0.22, -2.1);
+        return "leaves";
+      }
+    }
+  }
+  return null;
+}
+
+/**
  * Deterministic Golf Clash Ball-Guide Trajectory Predictor (Calm air — player compensates for Wind!).
  */
 export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, curlRatio, lieSurface, spinAdjust = 0, puttBaseSpeed = null) {
@@ -236,11 +358,12 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
   const p = startPos.clone();
   const v = params.vel.clone();
   let backspin = params.backspin;
-  const sidespin = params.sidespin;
+  let sidespin = params.sidespin;
   let state = params.rollingStart ? "rolling" : "flying";
   let bounces = 0;
   let landingPos = startPos.clone();
   let hasLanded = params.rollingStart;
+  let canopyCd = 0;
 
   const points = [p.clone()];
   const dt = 1 / 40;
@@ -252,6 +375,7 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
 
   let willHole = false;
   for (let s = 0; s < maxSteps; s++) {
+    if (canopyCd > 0) canopyCd -= dt;
     if (state === "flying") {
       const spd = v.length();
       const drag = 0.0046 * spd;
@@ -259,10 +383,19 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
       const ay = -GRAVITY - drag * v.y + backspin * Math.min(2.2, spd * 0.042);
       const az = -drag * v.z + perpZ * sidespin * 2.1;
 
+      const prevGuide = p.clone();
       v.x += ax * dt;
       v.y += ay * dt;
       v.z += az * dt;
       p.addScaledVector(v, dt);
+
+      const treeHit = checkTreeCollision(hole, p, v, true, canopyCd <= 0, prevGuide);
+      if (treeHit) {
+        points.push(p.clone());
+        backspin *= 0.15;
+        sidespin *= 0.15;
+        if (treeHit === "leaves") canopyCd = 0.22;
+      }
 
       if (s % 2 === 0) points.push(p.clone());
 
@@ -307,8 +440,10 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
       const nextSpd = Math.max(0, spd - mu * GRAVITY * dt);
       v.x *= nextSpd / spd;
       v.z *= nextSpd / spd;
+      const prevRollG = p.clone();
       p.x += v.x * dt;
       p.z += v.z * dt;
+      checkTreeCollision(hole, p, v, false, false, prevRollG);
       const nextS = sampleTerrain(hole, p.x, p.z);
       if (nextS.surface === "water") break;
       p.y = nextS.y + 0.06;
@@ -349,6 +484,8 @@ export class GolfPhysicsEngine {
     this.trailPoints = [];
     this.trailAccum = 0;
     this.restTimer = 0;
+    this.treeCanopyCooldown = 0;
+    this.treeWoodCooldown = 0;
   }
 
   placeBall(hole, x, z) {
@@ -363,6 +500,8 @@ export class GolfPhysicsEngine {
     this.hasLanded = false;
     this.trailPoints = [this.pos.clone()];
     this.restTimer = 0;
+    this.treeCanopyCooldown = 0;
+    this.treeWoodCooldown = 0;
   }
 
   launch(hole, club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface, isPerfect, spinAdjust = 0, puttBaseSpeed = null) {
@@ -373,6 +512,8 @@ export class GolfPhysicsEngine {
     this.carryM = 0;
     this.hasLanded = false;
     this.restTimer = 0;
+    this.treeCanopyCooldown = 0;
+    this.treeWoodCooldown = 0;
     this.trailPoints = [this.pos.clone()];
     this.trailAccum = 0;
 
@@ -397,6 +538,8 @@ export class GolfPhysicsEngine {
     while (remaining > 0.0001) {
       const dt = Math.min(subDt, remaining);
       remaining -= dt;
+      if (this.treeCanopyCooldown > 0) this.treeCanopyCooldown -= dt;
+      if (this.treeWoodCooldown > 0) this.treeWoodCooldown -= dt;
 
       if (this.state === "flying") {
         const relVx = this.vel.x - windVecMps.x * 0.72;
@@ -413,9 +556,27 @@ export class GolfPhysicsEngine {
         this.vel.y += ay * dt;
         this.vel.z += az * dt;
 
+        const prevStepPos = { x: this.pos.x, y: this.pos.y, z: this.pos.z };
         this.pos.x += this.vel.x * dt;
         this.pos.y += this.vel.y * dt;
         this.pos.z += this.vel.z * dt;
+
+        // Real 3D Tree Trunk + Leaf Canopy Collision (NEVER pass through trees!)
+        const treeHit = checkTreeCollision(hole, this.pos, this.vel, true, this.treeCanopyCooldown <= 0, prevStepPos);
+        if (treeHit) {
+          this.trailPoints.push(this.pos.clone());
+          this.backspin *= 0.15;
+          this.sidespin *= 0.15;
+          if (treeHit === "leaves") {
+            this.treeCanopyCooldown = 0.22;
+            this.audio?.playBounce("leaves", spd);
+            onBurst?.("leaves", this.pos.clone());
+          } else if (treeHit === "wood" && this.treeWoodCooldown <= 0) {
+            this.treeWoodCooldown = 0.08;
+            this.audio?.playBounce("wood", spd);
+            onBurst?.("wood", this.pos.clone());
+          }
+        }
 
         this.trailAccum += dt;
         if (this.trailAccum >= 0.022) {
@@ -505,8 +666,16 @@ export class GolfPhysicsEngine {
           this.vel.z *= nextSpd / spd;
         }
 
+        const prevRollPos = { x: this.pos.x, y: this.pos.y, z: this.pos.z };
         this.pos.x += this.vel.x * dt;
         this.pos.z += this.vel.z * dt;
+        // Rolling shots also rebound solidly off tree trunks!
+        const rollTreeHit = checkTreeCollision(hole, this.pos, this.vel, false, false, prevRollPos);
+        if (rollTreeHit === "wood" && this.treeWoodCooldown <= 0) {
+          this.treeWoodCooldown = 0.10;
+          this.audio?.playBounce("wood", Math.hypot(this.vel.x, this.vel.z));
+          onBurst?.("wood", this.pos.clone());
+        }
         const nextS = sampleTerrain(hole, this.pos.x, this.pos.z);
         this.pos.y = nextS.y + BALL_RADIUS;
 

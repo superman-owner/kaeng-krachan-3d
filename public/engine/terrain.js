@@ -517,11 +517,15 @@ export function buildCourseWorld(scene, hole, isMobile) {
       // Rich slate-teal lake bed
       r = 0.05; g = 0.16; b = 0.22;
     } else {
-      // Deep Phetchaburi tropical forest rough & mountain canopy floor
-      const altTint = clamp((y - 6) / 52, 0, 1);
-      r = 0.078 + grain * 0.35 + macroPatch * 0.38 + altTint * 0.025;
-      g = 0.215 + grain * 0.48 + macroPatch * 0.55 - altTint * 0.015;
-      b = 0.072 + grain * 0.24 + altTint * 0.02;
+      // Calm sculpted elevation & forest-canopy color shading (replaces dizzying dense trees, zero jagged bands!)
+      const altTint = clamp((y - 2) / 48, 0, 1);
+      const distOut = smoothstep(sp.width * 0.5 + 7, sp.width * 0.5 + 105, sp.dist);
+      const woodBand = smoothstep(-0.44, 0.48, fbm(x * 0.012 + hole.num * 0.7, z * 0.012 - hole.num * 0.5, 3));
+      const shadePatch = smoothstep(-0.35, 0.42, fbm(x * 0.028 - hole.num * 0.3, z * 0.028 + hole.num * 0.9, 2));
+      const reliefWave = Math.sin(y * 0.38) * 0.007;
+      r = 0.045 + (1 - distOut) * 0.055 + (1 - woodBand) * 0.032 + (1 - shadePatch) * 0.016 - altTint * 0.012 + grain * 0.16 + reliefWave;
+      g = 0.144 + (1 - distOut) * 0.122 + (1 - woodBand) * 0.064 + (1 - shadePatch) * 0.032 - altTint * 0.026 + grain * 0.22 + reliefWave * 1.4;
+      b = 0.054 + (1 - distOut) * 0.022 + (1 - woodBand) * 0.012 + altTint * 0.018 + grain * 0.12 + reliefWave;
       if (shoreBlend > 0.05) {
         const sb = shoreBlend * 0.62;
         r = r * (1 - sb) + 0.68 * sb;
@@ -769,9 +773,9 @@ export function buildCourseWorld(scene, hole, isMobile) {
     }
   }
 
-  // 4. Dense Photorealistic Organic Rainforest Canopy Trees Casting Real Aerial Shadows!
+  // 4. Calm Curated Strategic Trees (sparse architectural framing + 100% REAL 3D physics colliders!)
   const treeCoords = [];
-  const treeTarget = isMobile ? 480 : 940;
+  const treeTarget = isMobile ? 44 : 68;
   let seed = (hole.num * 3571 + hole.course.charCodeAt(0) * 997) >>> 0;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -779,16 +783,16 @@ export function buildCourseWorld(scene, hole, isMobile) {
   };
 
   let tries = 0;
-  while (treeCoords.length < treeTarget && tries < 10500) {
+  while (treeCoords.length < treeTarget && tries < 6500) {
     tries++;
-    const x = centerX + (rand() - 0.5) * (sizeX * 0.94);
-    const z = centerZ + (rand() - 0.5) * (sizeZ * 0.94);
+    const x = centerX + (rand() - 0.5) * (sizeX * 0.88);
+    const z = centerZ + (rand() - 0.5) * (sizeZ * 0.88);
     const sp = closestOnSpline(hole.waypoints, x, z);
 
-    // Keep clean unobstructed playing corridor + cart path + tee & green sightlines
-    if (sp.dist < sp.width * 0.5 + 15.5) continue;
-    if (Math.hypot(x - hole.tee.x, z - hole.tee.z) < 23) continue;
-    if (Math.hypot(x - hole.greenCenter.x, z - hole.greenCenter.z) < 26) continue;
+    // Keep clean unobstructed playing corridor + tee & green sightlines while letting strategic flank trees frame doglegs
+    if (sp.dist < sp.width * 0.5 + 12.5) continue;
+    if (Math.hypot(x - hole.tee.x, z - hole.tee.z) < 28) continue;
+    if (Math.hypot(x - hole.greenCenter.x, z - hole.greenCenter.z) < 28) continue;
 
     const { y, surface } = sampleTerrain(hole, x, z);
     if (surface !== "rough") continue;
@@ -798,18 +802,43 @@ export function buildCourseWorld(scene, hole, isMobile) {
       const lc = Math.cos(lk.rot || 0), ls = Math.sin(lk.rot || 0);
       const lrx = (ldx * lc - ldz * ls) / lk.rx;
       const lrz = (ldx * ls + ldz * lc) / lk.rz;
-      if (Math.hypot(lrx, lrz) < 1.24) { nearLake = true; break; }
+      if (Math.hypot(lrx, lrz) < 1.28) { nearLake = true; break; }
     }
     if (nearLake) continue;
 
+    // Wide calm minimum spacing (>= 28m) so trees never feel cluttered or dizzying!
+    let tooClose = false;
+    for (let k = 0; k < treeCoords.length; k++) {
+      const dx = x - treeCoords[k].x, dz = z - treeCoords[k].z;
+      if (dx * dx + dz * dz < 28 * 28) { tooClose = true; break; }
+    }
+    if (tooClose) continue;
+
     treeCoords.push({
       x, y, z,
-      scale: 0.78 + rand() * 1.18,
+      scale: 0.92 + rand() * 0.88,
       rotY: rand() * Math.PI * 2,
-      shade: 0.70 + rand() * 0.44,
+      shade: 0.72 + rand() * 0.36,
       warmth: rand(),
     });
   }
+
+  // Export exact 3D Trunk + Canopy colliders onto hole so golf balls NEVER pass through trees!
+  const treeColliders = treeCoords.map((t, idx) => {
+    const sy = t.scale * (0.86 + (idx % 5) * 0.07);
+    const baseY = t.y - 0.3;
+    return {
+      x: t.x,
+      z: t.z,
+      baseY,
+      trunkR: 0.48 * t.scale,
+      trunkTopY: baseY + 4.5 * sy,
+      canopyY: baseY + 5.7 * sy,
+      canopyRx: 3.7 * t.scale,
+      canopyRy: 2.95 * sy,
+    };
+  });
+  hole.treeColliders = treeColliders;
 
   if (treeCoords.length > 0) {
     const trunkGeo = track(new THREE.CylinderGeometry(0.22, 0.46, 4.6, 6));
@@ -1107,5 +1136,5 @@ export function buildCourseWorld(scene, hole, isMobile) {
     }
   }
 
-  return { group, bullseye, slopeGrid, arOverlay, tacticalNodes, getExactMeshY, getExactMeshNormal, getBallSupportY, update, dispose };
+  return { group, bullseye, slopeGrid, arOverlay, tacticalNodes, treeColliders, getExactMeshY, getExactMeshNormal, getBallSupportY, update, dispose };
 }

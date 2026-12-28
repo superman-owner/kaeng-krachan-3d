@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228t";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228t";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261228t";
-import { GolfClashSling } from "./engine/sling.js?v=20261228t";
+} from "./data/holes27.js?v=20261228u";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228u";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261228u";
+import { GolfClashSling } from "./engine/sling.js?v=20261228u";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,7 +16,7 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228t";
+} from "./engine/sharecard.js?v=20261228u";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -321,22 +321,32 @@ function updateFlightComet(pts) {
   }
 }
 
-// Splash / Sand Burst Particles
+// Splash / Sand / Leaf Foliage / Hardwood Bark Burst Particles
 const particles = [];
 const particleGeo = new THREE.SphereGeometry(0.15, 6, 6);
 function spawnBurst(kind, origin) {
+  const color =
+    kind === "water" ? 0xd9f7ff :
+    kind === "leaves" ? 0x45a33a :
+    kind === "wood" ? 0xc8a172 : 0xe9dec2;
+  const count = kind === "water" ? 26 : kind === "leaves" ? 24 : kind === "wood" ? 14 : 18;
   const mat = new THREE.MeshBasicMaterial({
-    color: kind === "water" ? 0xd9f7ff : 0xe9dec2,
+    color,
     transparent: true,
     opacity: 0.92,
   });
-  for (let i = 0; i < (kind === "water" ? 26 : 18); i++) {
+  for (let i = 0; i < count; i++) {
     const m = new THREE.Mesh(particleGeo, mat);
     m.position.copy(origin);
+    if (kind === "leaves") m.scale.set(1.5, 0.35, 1.1);
+    else if (kind === "wood") m.scale.set(0.85, 0.85, 1.45);
     const a = Math.random() * Math.PI * 2;
-    const spd = 2.0 + Math.random() * 4.6;
+    const spd = kind === "leaves" ? (1.2 + Math.random() * 3.2) : (2.0 + Math.random() * 4.6);
+    const vy = kind === "leaves" ? (0.4 + Math.random() * 2.4) : (3.0 + Math.random() * 4.5);
+    const grav = kind === "leaves" ? 3.2 : 9.81;
+    const life = kind === "leaves" ? 1.15 : 0.85;
     scene.add(m);
-    particles.push({ mesh: m, vx: Math.cos(a) * spd, vy: 3.0 + Math.random() * 4.5, vz: Math.sin(a) * spd, life: 0.85, mat });
+    particles.push({ mesh: m, vx: Math.cos(a) * spd, vy, vz: Math.sin(a) * spd, grav, life, mat });
   }
 }
 
@@ -1294,7 +1304,7 @@ function renderHUD() {
 // ============================================================================
 // REAL 1:1 27-HOLE OVERWORLD MAP MODAL (PAN & ZOOM + 3 REAL LOOPS)
 // ============================================================================
-const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228s";
+const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228u";
 const OW_SIZE = 1000;
 const OW_CLUBHOUSE = { ox: 0.568, oy: 0.352 };
 const OW_DRIVING_RANGE = { ox: 0.605, oy: 0.1701 };
@@ -1731,11 +1741,11 @@ function animate() {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life -= dt;
-    p.vy -= 9.81 * dt;
+    p.vy -= (p.grav ?? 9.81) * dt;
     p.mesh.position.x += p.vx * dt;
     p.mesh.position.y += p.vy * dt;
     p.mesh.position.z += p.vz * dt;
-    p.mat.opacity = Math.max(0, p.life);
+    p.mat.opacity = Math.max(0, Math.min(1, p.life));
     if (p.life <= 0) {
       scene.remove(p.mesh);
       particles.splice(i, 1);
