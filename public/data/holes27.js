@@ -545,7 +545,7 @@ const RAW_HOLES_27 = [
     noteEn: "Sweeping 579-yard Par 5 descending into the wooded southern valley bowl.",
     doglegM: 28, sCurveM: -18, teeElevM: 6.5, midElevM: 1.5, fwWidth: 33,
     demTeeM: 76, demGreenM: 77,
-    mapPos: [0.616, 0.435],
+    mapPos: [0.620, 0.472],
     bunkers: [
       { t: 0.44, side: 18, rx: 8.0, rz: 5.0, rot: -0.2 },
       { t: 0.76, side: -18, rx: 7.6, rz: 5.0, rot: 0.3 },

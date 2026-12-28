@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228j";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228j";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228j";
-import { GolfClashSling } from "./engine/sling.js?v=20261228j";
+} from "./data/holes27.js?v=20261228k";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228k";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228k";
+import { GolfClashSling } from "./engine/sling.js?v=20261228k";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,7 +16,7 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228j";
+} from "./engine/sharecard.js?v=20261228k";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -970,20 +970,20 @@ function renderHUD() {
   }
 }
 
-const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228j";
+const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228k";
 const OW_SIZE = 1000;
-const OW_CLUBHOUSE = { ox: 0.5901, oy: 0.3677 };
+const OW_CLUBHOUSE = { ox: 0.568, oy: 0.352 };
 const OW_DRIVING_RANGE = { ox: 0.605, oy: 0.1701 };
 const OW_ZONES = [
-  { code: "C", ox: 0.285, oy: 0.515, th: "ภูเขา C · Nicklaus", en: "Mountain C · Nicklaus", sub: "3,406y · 71–98m" },
-  { code: "A", ox: 0.855, oy: 0.345, th: "ทะเลสาบ A · Lake",  en: "Lake A · Reservoir",   sub: "3,663y · 60–69m" },
-  { code: "B", ox: 0.445, oy: 0.720, th: "หุบเขา B · Valley",  en: "Valley B · Bowl",      sub: "3,668y · 67–83m" },
+  { code: "C", ox: 0.258, oy: 0.448, th: "ภูเขา C · Nicklaus", en: "Mountain C · Nicklaus", sub: "3,406y · 71–98m" },
+  { code: "A", ox: 0.865, oy: 0.340, th: "ทะเลสาบ A · Lake",  en: "Lake A · Reservoir",   sub: "3,663y · 60–69m" },
+  { code: "B", ox: 0.435, oy: 0.715, th: "หุบเขา B · Valley",  en: "Valley B · Bowl",      sub: "3,668y · 67–83m" },
 ];
 const OW_CAMERA_FOCUS = {
   ALL: { cx: 500, cy: 500, spanX: 980, spanY: 980 },
   C:   { cx: 280, cy: 390, spanX: 430, spanY: 490 },
-  A:   { cx: 820, cy: 585, spanX: 380, spanY: 575 },
-  B:   { cx: 595, cy: 610, spanX: 420, spanY: 600 },
+  A:   { cx: 836, cy: 585, spanX: 430, spanY: 595 },
+  B:   { cx: 590, cy: 615, spanX: 430, spanY: 615 },
 };
 
 let owFocusMode = "ALL";
