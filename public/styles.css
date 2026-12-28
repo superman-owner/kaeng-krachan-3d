@@ -24,10 +24,13 @@
   --gc-crimson: #f24452;
   --gc-white: #ffffff;
   --gc-ink-soft: #4e6685;
-  /* Strict iPhone / Apple HIG Font System (SF Pro Display/Text/TH + Tabular Numerals — zero Windows Consolas typewriter fallback!) */
-  --font-apple-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro TH", "Sukhumvit Set", "Thonburi", "Inter", "Anuphan", "IBM Plex Sans Thai", sans-serif;
-  --font-apple-num: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Rounded", "SF Pro Text", "Inter", "Anuphan", sans-serif;
-  --font-apple-mono: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, "IBM Plex Mono", "Anuphan", monospace;
+  /* True Apple iOS Font System:
+     - On iPhone/iPad/Mac: native SF Pro Display/Text + SF Pro TH (Sukhumvit Set / Thonburi)
+     - On Windows/Android: exact loaded @fontsource variable @font-face names "Inter Variable" (SF Pro Eng/Num twin) + "Anuphan Variable" (loopless SF Pro Thai twin)
+     - Zero fallback to Windows Tahoma / Leelawadee UI, zero faux-bold / faux-italic synthesis! */
+  --font-apple-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro TH", "Sukhumvit Set", "Thonburi", "Inter Variable", "Anuphan Variable", sans-serif;
+  --font-apple-num: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Rounded", "SF Pro Text", "SF Pro TH", "Inter Variable", "Anuphan Variable", sans-serif;
+  --font-apple-mono: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, "IBM Plex Mono", "Anuphan Variable", monospace;
   --font-game: var(--font-apple-sans);
   --font-num: var(--font-apple-num);
   /* Crisp multi-directional anime text-stroke shadow readable on BOTH bright sky & dark trees! */
@@ -53,7 +56,10 @@ html, body {
   background: #2272c7;
   color: var(--gc-white);
   font-family: var(--font-game);
+  font-synthesis: none;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   user-select: none;
   touch-action: none;
 }
@@ -137,13 +143,13 @@ html, body {
 
 .gc-crest-meta { display: flex; flex-direction: column; text-align: left; line-height: 1.1; }
 .gc-cm-par {
-  font-family: var(--font-num); font-size: 14px; font-weight: 900; font-style: italic;
-  color: #ffffff; letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
+  font-family: var(--font-num); font-size: 14px; font-weight: 800;
+  color: #ffffff; letter-spacing: -0.015em; font-variant-numeric: tabular-nums;
   text-shadow: var(--anime-stroke);
 }
 .gc-cm-course {
-  font-size: 9.5px; font-weight: 800; color: var(--gc-gold);
-  letter-spacing: 0.07em; margin-top: 2px;
+  font-size: 9.5px; font-weight: 700; color: var(--gc-gold);
+  letter-spacing: 0.05em; margin-top: 2px;
   text-shadow: var(--anime-stroke);
 }
 
@@ -165,13 +171,13 @@ html, body {
 }
 .gc-wind-readout { display: flex; flex-direction: column; line-height: 1; }
 .gc-wind-num {
-  font-family: var(--font-num); font-size: 20px; font-weight: 900; font-style: italic;
-  color: #ffffff; font-variant-numeric: tabular-nums;
+  font-family: var(--font-num); font-size: 20px; font-weight: 800;
+  color: #ffffff; font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
   text-shadow: var(--anime-stroke-lg);
 }
 .gc-wind-unit {
-  font-family: var(--font-num); font-size: 9px; font-weight: 800;
-  color: #d6f4ff; letter-spacing: 0.12em; margin-top: 2px;
+  font-family: var(--font-num); font-size: 9px; font-weight: 700;
+  color: #d6f4ff; letter-spacing: 0.1em; margin-top: 2px;
   text-shadow: var(--anime-stroke);
 }
 
@@ -228,7 +234,7 @@ html, body {
   border: 2px solid var(--gc-ink);
   border-bottom: 4px solid #30476e;
   box-shadow: 0 4px 10px rgba(10, 22, 42, 0.28);
-  font-family: var(--font-game); font-size: 11.5px; font-weight: 900;
+  font-family: var(--font-game); font-size: 12px; font-weight: 700;
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   cursor: pointer; transition: transform 0.12s ease;
 }
@@ -270,7 +276,7 @@ html, body {
   box-shadow: 0 6px 16px rgba(10, 22, 42, 0.36);
   max-width: calc(100vw - 24px);
 }
-.gc-cb-text { font-size: 12px; font-weight: 800; color: var(--gc-ink); }
+.gc-cb-text { font-size: 12px; font-weight: 700; color: var(--gc-ink); }
 .gc-cb-btn {
   height: 26px; padding: 0 12px; border-radius: 13px; border: 2px solid var(--gc-ink);
   background: var(--gc-gold); color: var(--gc-ink);
@@ -291,8 +297,8 @@ html, body {
   to   { opacity: 1; transform: translateX(-50%) skewX(-7deg) scale(1); }
 }
 .gc-bb-main {
-  font-family: var(--font-num); font-size: 30px; font-weight: 900; font-style: italic;
-  color: #ffe259; letter-spacing: 0.03em; line-height: 1.05;
+  font-family: var(--font-num); font-size: 30px; font-weight: 800;
+  color: #ffe259; letter-spacing: -0.01em; line-height: 1.05;
   text-shadow:
     -2.5px -2.5px 0 #16243e,
      2.5px -2.5px 0 #16243e,
@@ -413,12 +419,12 @@ html, body {
   filter: drop-shadow(0 6px 10px rgba(10, 22, 42, 0.48));
 }
 .gc-club-name {
-  font-family: var(--font-num); font-size: 11px; font-weight: 900; font-style: italic;
-  color: #ffffff; letter-spacing: 0.04em; line-height: 1; margin-top: -4px;
+  font-family: var(--font-num); font-size: 11px; font-weight: 800;
+  color: #ffffff; letter-spacing: 0.02em; line-height: 1; margin-top: -4px;
   text-shadow: var(--anime-stroke);
 }
 .gc-club-yds {
-  font-family: var(--font-num); font-size: 12.5px; font-weight: 900; font-style: italic;
+  font-family: var(--font-num); font-size: 12.5px; font-weight: 800;
   color: var(--gc-gold); font-variant-numeric: tabular-nums; margin-top: 1px;
   text-shadow: var(--anime-stroke);
 }
@@ -488,7 +494,7 @@ html, body {
   display: flex; flex-direction: column; gap: 8px;
 }
 .gc-hb-badge {
-  font-family: var(--font-num); font-size: 28px; font-weight: 900; font-style: italic;
+  font-family: var(--font-num); font-size: 28px; font-weight: 800;
   color: #f5a61c; text-shadow: var(--anime-stroke);
 }
 .gc-hb-meta { font-family: var(--font-num); font-size: 12.5px; font-weight: 800; color: #365278; }
@@ -592,7 +598,7 @@ html, body {
   text-shadow: 0 1px 2px rgba(8, 36, 22, 0.7);
 }
 .gc-modal-title {
-  font-family: var(--font-apple-sans); font-size: 18px; font-weight: 800;
+  font-family: var(--font-apple-sans); font-size: 18px; font-weight: 700;
   color: #ffffff; margin-top: 1px; letter-spacing: -0.015em;
   text-shadow: 0 2px 0 rgba(12, 34, 24, 0.65);
 }
@@ -628,11 +634,13 @@ html, body {
   height: 36px; padding: 0 6px; border-radius: 12px;
   background: #ffffff;
   border: 2px solid #9ab2cc; border-bottom: 4px solid #7f9ab8;
-  color: var(--gc-ink); font-family: var(--font-apple-sans); font-size: 11.5px; font-weight: 800;
+  color: var(--gc-ink); font-family: var(--font-apple-sans); font-size: 11.5px; font-weight: 700;
   font-variant-numeric: tabular-nums;
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
   cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: transform 0.12s ease;
 }
+.gc-tab-star { width: 15px; height: 15px; flex-shrink: 0; display: block; }
 .gc-ctab:active { transform: translateY(1px); }
 .gc-ctab.active {
   background: linear-gradient(180deg, #ffe26b 0%, #f5b92a 100%);
@@ -651,7 +659,7 @@ html, body {
 .gc-saga-world {
   position: relative;
   width: 100%;
-  height: 1480px;
+  height: 1660px;
   overflow: hidden;
 }
 .gc-saga-bg {
@@ -680,34 +688,27 @@ html, body {
 .gc-stage-node:hover { transform: translate(-50%, -50%) scale(1.06); }
 .gc-stage-node:active { transform: translate(-50%, -50%) scale(0.94); }
 
-/* 3 Arcing Golden Stars Above Each Stage Node */
+/* 3 Arcing Hand-Painted 2.5D Anime WebP Stars Above Each Stage Node (ZERO Unicode Emoji!) */
 .gc-sn-stars {
   display: flex;
   align-items: flex-end;
-  gap: 3px;
-  margin-bottom: -4px;
-  z-index: 2;
+  justify-content: center;
+  gap: 1px;
+  margin-bottom: -6px;
+  z-index: 3;
   pointer-events: none;
 }
-.gc-sn-star {
-  font-size: 15px;
-  line-height: 1;
-  color: #ffd84a;
-  text-shadow:
-    -1.2px -1.2px 0 #5e2b09,
-     1.2px -1.2px 0 #5e2b09,
-    -1.2px  1.2px 0 #5e2b09,
-     1.2px  1.2px 0 #5e2b09,
-     0      2px   3px rgba(22, 36, 62, 0.45);
+.gc-sn-star-img {
+  width: 24px;
+  height: 24px;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(16, 30, 48, 0.38));
 }
-.gc-sn-star.mid { font-size: 19px; transform: translateY(-3px); }
-.gc-sn-star.off {
-  color: rgba(255, 252, 240, 0.55);
-  text-shadow:
-    -1px -1px 0 rgba(22, 36, 62, 0.45),
-     1px -1px 0 rgba(22, 36, 62, 0.45),
-    -1px  1px 0 rgba(22, 36, 62, 0.45),
-     1px  1px 0 rgba(22, 36, 62, 0.45);
+.gc-sn-star-img.mid {
+  width: 30px;
+  height: 30px;
+  transform: translateY(-4px);
 }
 
 /* Plump 3D-Beveled Glossy Candy-Crush Circular Stage Button */
@@ -771,22 +772,22 @@ html, body {
 .gc-sn-code {
   font-family: var(--font-num);
   font-size: 20px;
-  font-weight: 900;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: -0.025em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 0 rgba(22, 36, 62, 0.55);
+  text-shadow: 0 2px 0 rgba(22, 36, 62, 0.52);
 }
 .gc-stage-node.is-active .gc-sn-code {
-  font-size: 23px;
+  font-size: 22px;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 .gc-sn-score-mini {
   font-family: var(--font-num);
-  font-size: 10px;
-  font-weight: 900;
+  font-size: 10.5px;
+  font-weight: 700;
   margin-top: 2px;
-  padding: 0 5px;
+  padding: 0 6px;
   border-radius: 6px;
   background: rgba(22, 36, 62, 0.24);
   font-variant-numeric: tabular-nums;
@@ -796,32 +797,36 @@ html, body {
   color: var(--gc-ink);
 }
 
-/* Signature Hole Mini Golden Crown Badge */
-.gc-sn-crown {
+/* Signature Hole 2.5D Anime Royal Gold Crown Sprite (ZERO Emoji!) */
+.gc-sn-crown-img {
   position: absolute;
-  top: -11px;
-  right: -8px;
-  font-size: 17px;
-  filter: drop-shadow(0 2px 3px rgba(22, 36, 62, 0.55));
+  top: -18px;
+  right: -14px;
+  width: 34px;
+  height: 34px;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(22, 36, 62, 0.46));
   pointer-events: none;
+  z-index: 4;
 }
 
-/* Bouncing Active Stage Flag Pin Avatar + "PLAY!" Bubble */
+/* Bouncing Active Stage Pin Bubble (Crisp iOS SF Pro / Anuphan Variable weight 700, zero faux-bold!) */
 .gc-sn-play-pin {
   position: absolute;
-  top: -36px;
+  top: -32px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 3px 10px;
+  padding: 3px 11px;
   border-radius: 12px;
   background: linear-gradient(180deg, #ff5967 0%, #d42032 100%);
   color: #ffffff;
   border: 2.5px solid var(--gc-ink);
-  box-shadow: 0 4px 10px rgba(10, 22, 42, 0.4);
-  font-family: var(--font-num);
-  font-size: 10.5px;
-  font-weight: 900;
-  letter-spacing: 0.06em;
+  box-shadow: 0 4px 10px rgba(10, 22, 42, 0.38);
+  font-family: var(--font-apple-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   animation: gcPinBounce 1.1s ease-in-out infinite alternate;
 }
@@ -839,31 +844,32 @@ html, body {
 }
 @keyframes gcPinBounce {
   from { transform: translateX(-50%) translateY(0); }
-  to   { transform: translateX(-50%) translateY(-5px); }
+  to   { transform: translateX(-50%) translateY(-4px); }
 }
 
 /* Compact Floating Pill Tag Beneath Stage Orb */
 .gc-sn-tag {
   margin-top: 6px;
-  padding: 2px 9px;
+  padding: 2px 10px;
   border-radius: 10px;
   background: rgba(255, 252, 240, 0.96);
   color: var(--gc-ink);
   border: 2px solid var(--gc-ink);
   box-shadow: 0 3px 0 rgba(22, 36, 62, 0.28);
   font-family: var(--font-num);
-  font-size: 10.5px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-/* World Title & Start Gate Floating Landmarks Inside Saga Path */
+/* World Title Floating Banner Inside Saga Path */
 .gc-saga-banner {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  padding: 5px 16px;
+  padding: 5px 15px;
   border-radius: 16px;
   background: var(--gc-ivory);
   color: var(--gc-ink);
@@ -872,10 +878,28 @@ html, body {
   box-shadow: 0 6px 14px rgba(10, 22, 42, 0.3);
   font-family: var(--font-apple-sans);
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
   z-index: 2;
   pointer-events: none;
+}
+.gc-banner-ico { width: 17px; height: 17px; flex-shrink: 0; display: block; }
+
+/* Hand-Painted 2.5D Anime Thai Resort Clubhouse Anchored at Trail Start Below Hole 1 */
+.gc-saga-clubhouse {
+  position: absolute;
+  left: 50%;
+  top: 1584px;
+  transform: translate(-50%, -50%);
+  width: 176px;
+  height: auto;
+  display: block;
+  z-index: 2;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 12px rgba(12, 36, 22, 0.34));
 }
 
 /* SCORECARD & BOOKING (MATCHING BRIGHT IVORY GAME BOARD!) */
@@ -912,7 +936,7 @@ html, body {
 .gc-btn-green, .gc-btn-slate {
   width: 100%; height: 44px; border-radius: 14px;
   display: inline-flex; align-items: center; justify-content: center;
-  font-family: var(--font-apple-sans); font-size: 14px; font-weight: 800;
+  font-family: var(--font-apple-sans); font-size: 14px; font-weight: 700;
   text-decoration: none; cursor: pointer;
 }
 .gc-btn-green {
