@@ -215,6 +215,7 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
   const perpX = Math.cos(aimYawRad);
   const perpZ = Math.sin(aimYawRad);
 
+  let willHole = false;
   for (let s = 0; s < maxSteps; s++) {
     if (state === "flying") {
       const spd = v.length();
@@ -270,12 +271,22 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
       v.z *= nextSpd / spd;
       p.x += v.x * dt;
       p.z += v.z * dt;
-      p.y = sampleTerrain(hole, p.x, p.z).y + 0.08;
+      p.y = sampleTerrain(hole, p.x, p.z).y + 0.06;
       if (s % 2 === 0) points.push(p.clone());
       landingPos.copy(p);
+
+      // Stop putting guide cleanly right inside the cup and signal gold "lined-up!" highlight!
+      if (club.isPutter) {
+        const pinDist = Math.hypot(p.x - hole.pin.x, p.z - hole.pin.z);
+        if (pinDist <= 0.21 && nextSpd <= 3.2) {
+          points.push(new THREE.Vector3(hole.pin.x, sampleTerrain(hole, hole.pin.x, hole.pin.z).y + 0.05, hole.pin.z));
+          willHole = true;
+          break;
+        }
+      }
     }
   }
-  return { points, landingPos };
+  return { points, landingPos, willHole };
 }
 
 /**

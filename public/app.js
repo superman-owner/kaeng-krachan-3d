@@ -68,6 +68,7 @@ let windAngleDeg = 48;
 let spinAdjust = 0; // -1 (Max Backspin) .. +1 (Max Topspin)
 let targetPos = new THREE.Vector3();
 let liveCurlRatio = 0;
+let liveAimOffsetRad = 0;
 let livePullPower = 1.0;
 let isHoledOut = false;
 let latestSnapshotDataUrl = null;
@@ -231,20 +232,24 @@ function getAimYaw() {
 // GOLF CLASH PULL-BACK THUMB SLING WIDGET
 // ============================================================================
 const sling = new GolfClashSling(document.getElementById("sling-canvas"), {
-  onPullChange({ active, power, curl }) {
+  onPullChange({ active, power, curl, aimOffsetRad }) {
     livePullPower = active ? Math.max(0.18, power) : 1.0;
     liveCurlRatio = active ? curl : 0;
+    liveAimOffsetRad = active ? (aimOffsetRad || 0) : 0;
     updateBallGuide();
   },
   onCancel() {
     livePullPower = 1.0;
     liveCurlRatio = 0;
+    liveAimOffsetRad = 0;
     updateBallGuide();
   },
-  onRelease({ power, curl, needleErr, tag, isPerfect }) {
+  onRelease({ power, curl, aimOffsetRad, needleErr, tag, isPerfect }) {
+    const finalOffset = aimOffsetRad || 0;
     livePullPower = 1.0;
     liveCurlRatio = 0;
-    fireGolfShot(power, curl, needleErr, tag, isPerfect);
+    liveAimOffsetRad = 0;
+    fireGolfShot(power, curl, finalOffset, needleErr, tag, isPerfect);
   },
 });
 
@@ -387,21 +392,38 @@ function updateBallGuide() {
     ? Math.min(1.0, Math.max(0.18, Math.pow(distToTargetM / 28, 0.72)))
     : Math.min(1.0, Math.max(0.22, distToTargetM / Math.max(10, maxClubM)));
 
-  const sim = simulateBallGuide(hole, physics.pos, club, getAimYaw(), basePower * livePullPower, liveCurlRatio, lie, spinAdjust);
+  const sim = simulateBallGuide(
+    hole,
+    physics.pos,
+    club,
+    getAimYaw() + liveAimOffsetRad,
+    basePower * livePullPower,
+    liveCurlRatio,
+    lie,
+    spinAdjust
+  );
+  // Keep guide points cleanly above rendered GPU mesh surface so line never clips through sloped greens!
+  for (const pt of sim.points) {
+    const gy = activeWorld.getExactMeshY(pt.x, pt.z) + 0.04;
+    if (pt.y < gy) pt.y = gy;
+  }
   guideGeo.setFromPoints(sim.points);
+  // Flash BRIGHT GOLD when putting line drops right into the cup!
+  guideMat.color.setHex(sim.willHole ? 0xffdf59 : 0x6ff8ff);
   guideLine.visible = true;
 
-  const ty = sampleTerrain(hole, targetPos.x, targetPos.z).y;
+  const ty = activeWorld.getExactMeshY(targetPos.x, targetPos.z);
   activeWorld.bullseye.position.set(targetPos.x, Math.max(ty, hole.waterLevel) + 0.14, targetPos.z);
-  activeWorld.bullseye.scale.setScalar(club.isPutter ? 0.24 : 1.0);
-  activeWorld.bullseye.visible = true;
+  activeWorld.bullseye.scale.setScalar(1.0);
+  // Hide large 5-ring fairway bullseye on putts so cup & flagstick stay crystal clear!
+  activeWorld.bullseye.visible = !club.isPutter;
   activeWorld.slopeGrid.visible = lie === "green" || (lie === "fringe" && club.isPutter);
 }
 
 // ============================================================================
 // SHOT EXECUTION & RESOLUTION
 // ============================================================================
-function fireGolfShot(pullPower, curlRatio, needleErr, tag, isPerfect) {
+function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerfect) {
   const hole = getHole();
   const club = getClub();
   const lie = sampleTerrain(hole, physics.pos.x, physics.pos.z).surface;
@@ -428,7 +450,7 @@ function fireGolfShot(pullPower, curlRatio, needleErr, tag, isPerfect) {
   const curlTxt = Math.abs(curlRatio) > 0.18 ? (curlRatio < 0 ? " · FADE" : " · DRAW") : "";
   showCallout(tagTxt, `${club.name}${curlTxt}`, 1800);
 
-  physics.launch(hole, club, getAimYaw(), basePower * pullPower, curlRatio, needleErr, lie, isPerfect, spinAdjust);
+  physics.launch(hole, club, getAimYaw() + aimOffsetRad, basePower * pullPower, curlRatio, needleErr, lie, isPerfect, spinAdjust);
   renderHUD();
 }
 

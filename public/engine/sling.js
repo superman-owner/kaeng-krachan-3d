@@ -128,9 +128,14 @@ export class GolfClashSling {
         tag = this.needlePos < 0 ? "greatLeft" : "greatRight";
       }
 
+      const aimOffsetRad = this.isPutter
+        ? -this.curlRatio * 0.62
+        : -this.curlRatio * 0.16;
+
       const payload = {
         power: this.powerRatio,
         curl: this.isPutter ? 0 : this.curlRatio,
+        aimOffsetRad,
         needleErr: effectiveErr,
         tag,
         isPerfect,
@@ -160,20 +165,22 @@ export class GolfClashSling {
       this.powerRatio = 1.0 + extra * 0.12;
     }
 
-    if (this.isPutter) {
-      this.ballX = this.cx;
-      this.curlRatio = 0;
-    } else {
-      const clampedDx = Math.max(-this.maxCurlX, Math.min(this.maxCurlX, pt.x - this.cx));
-      this.ballX = this.cx + clampedDx;
-      this.curlRatio = clampedDx / this.maxCurlX;
-    }
+    // Allow smooth horizontal left/right slingshot steering on BOTH putts (aim direction!) and full shots (aim + Draw/Fade curl!)
+    const clampedDx = Math.max(-this.maxCurlX, Math.min(this.maxCurlX, pt.x - this.cx));
+    this.ballX = this.cx + clampedDx;
+    this.curlRatio = clampedDx / this.maxCurlX;
     this.ballY = clampedY;
+
+    // Slingshot intuition: pulling ball RIGHT aims LEFT (-), pulling ball LEFT aims RIGHT (+)
+    const aimOffsetRad = this.isPutter
+      ? -this.curlRatio * 0.62   // +/- ~35.5 deg directional aiming while pulling back on putts!
+      : -this.curlRatio * 0.16;  // +/- ~9 deg subtle launch steer + full Draw/Fade curl on iron/wood shots!
 
     this.cb.onPullChange?.({
       active: rawDy > 10,
       power: this.powerRatio,
-      curl: this.curlRatio,
+      curl: this.isPutter ? 0 : this.curlRatio,
+      aimOffsetRad,
       overpower: this.powerRatio > 1.02,
     });
   }
@@ -366,10 +373,16 @@ export class GolfClashSling {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      if (!this.isPutter && Math.abs(this.curlRatio) > 0.14) {
-        const pct = Math.round(Math.abs(this.curlRatio) * 100);
-        const lbl = this.curlRatio < 0 ? `FADE ↷ ${pct}%` : `↶ DRAW ${pct}%`;
-        ctx.font = "800 12px 'Inter', sans-serif";
+      if (Math.abs(this.curlRatio) > 0.08) {
+        let lbl;
+        if (this.isPutter) {
+          const deg = Math.round(Math.abs(this.curlRatio) * 35.5);
+          lbl = this.curlRatio < 0 ? `เล็งขวา ↷ ${deg}°` : `↶ ${deg}° เล็งซ้าย`;
+        } else {
+          const pct = Math.round(Math.abs(this.curlRatio) * 100);
+          lbl = this.curlRatio < 0 ? `FADE ↷ ${pct}%` : `↶ DRAW ${pct}%`;
+        }
+        ctx.font = "800 12px 'Anuphan', 'Inter', sans-serif";
         ctx.textAlign = "center";
         ctx.lineWidth = 3.5;
         ctx.strokeStyle = "rgba(8, 18, 14, 0.9)";
