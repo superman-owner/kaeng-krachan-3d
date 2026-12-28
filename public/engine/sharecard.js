@@ -1,5 +1,8 @@
 import { CLUB_INFO, HOLES_27, COURSES_META } from "../data/holes27.js";
 
+const APPLE_SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro TH", "Sukhumvit Set", "Thonburi", "Inter", "Anuphan", sans-serif';
+const APPLE_MONO = '"SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, "IBM Plex Mono", "Anuphan", monospace';
+
 export function formatToPar(diff) {
   if (diff === 0) return "E";
   return diff > 0 ? `+${diff}` : `${diff}`;
@@ -99,15 +102,15 @@ export function renderSocialScorecardCanvas({
       ctx.fillRect(76, 84, 64, 3);
 
       ctx.fillStyle = "#C6A463";
-      ctx.font = "600 19px 'IBM Plex Mono', monospace";
+      ctx.font = `600 19px ${APPLE_MONO}`;
       ctx.fillText("KAENG KRACHAN COUNTRY CLUB  ·  REAL 27-HOLE PLAN", 76, 126);
 
       ctx.fillStyle = "#F3EFE6";
-      ctx.font = "600 42px 'Anuphan', 'Inter', sans-serif";
+      ctx.font = `700 42px ${APPLE_SANS}`;
       ctx.fillText(lang === "th" ? CLUB_INFO.nameTh : CLUB_INFO.nameEn, 76, 182);
 
       ctx.fillStyle = "#B2BDB5";
-      ctx.font = "400 21px 'Anuphan', 'Inter', sans-serif";
+      ctx.font = `500 21px ${APPLE_SANS}`;
       ctx.fillText(
         lang === "th"
           ? "Mountain C (Jack Nicklaus) · Lake A · Valley B · จ.เพชรบุรี"
@@ -139,20 +142,20 @@ export function renderSocialScorecardCanvas({
       const diff = totalStrokes - totalPar;
 
       ctx.fillStyle = "#B2BDB5";
-      ctx.font = "500 17px 'IBM Plex Mono', monospace";
+      ctx.font = `600 17px ${APPLE_MONO}`;
       ctx.fillText("PLAYER", 76, 714);
       ctx.fillText("HOLES PLAYED", 545, 714);
       ctx.fillText("SCORE TO PAR", 795, 714);
 
       ctx.fillStyle = "#F3EFE6";
-      ctx.font = "600 36px 'Anuphan', 'Inter', sans-serif";
+      ctx.font = `700 36px ${APPLE_SANS}`;
       ctx.fillText((playerName || "KKCC GOLFER").slice(0, 18), 76, 764);
 
-      ctx.font = "600 38px 'IBM Plex Mono', monospace";
+      ctx.font = `700 38px ${APPLE_MONO}`;
       ctx.fillText(`${played.length} / 27`, 545, 764);
 
       ctx.fillStyle = diff <= 0 ? "#C6A463" : "#F3EFE6";
-      ctx.font = "600 42px 'IBM Plex Mono', monospace";
+      ctx.font = `700 42px ${APPLE_MONO}`;
       ctx.fillText(played.length ? formatToPar(diff) : "—", 795, 764);
 
       ctx.strokeStyle = "rgba(243, 239, 230, 0.16)";
@@ -174,19 +177,19 @@ export function renderSocialScorecardCanvas({
         ctx.fillRect(76, rowY - 34, W - 152, 68);
 
         ctx.fillStyle = "#C6A463";
-        ctx.font = "600 20px 'IBM Plex Mono', monospace";
+        ctx.font = `700 20px ${APPLE_MONO}`;
         ctx.fillText(`COURSE ${code}`, 96, rowY + 6);
 
         ctx.fillStyle = "#F3EFE6";
-        ctx.font = "500 23px 'Anuphan', 'Inter', sans-serif";
+        ctx.font = `600 23px ${APPLE_SANS}`;
         ctx.fillText(lang === "th" ? meta.nameTh : meta.nameEn, 240, rowY + 6);
 
         ctx.fillStyle = "#B2BDB5";
-        ctx.font = "500 19px 'IBM Plex Mono', monospace";
+        ctx.font = `600 19px ${APPLE_MONO}`;
         ctx.fillText(`${cp.length}/9 HOLES · ${meta.blueTotal} YDS`, 610, rowY + 6);
 
         ctx.fillStyle = cp.length && cDiff <= 0 ? "#C6A463" : "#F3EFE6";
-        ctx.font = "600 24px 'IBM Plex Mono', monospace";
+        ctx.font = `700 24px ${APPLE_MONO}`;
         ctx.fillText(cp.length ? formatToPar(cDiff) : "—", 900, rowY + 7);
 
         rowY += 76;
@@ -201,15 +204,15 @@ export function renderSocialScorecardCanvas({
       ctx.strokeRect(76, boxY, W - 152, 128);
 
       ctx.fillStyle = "#C6A463";
-      ctx.font = "600 16px 'IBM Plex Mono', monospace";
+      ctx.font = `700 16px ${APPLE_MONO}`;
       ctx.fillText("CAMPAIGN PREVIEW CODE (DEMO)", 106, boxY + 40);
 
       ctx.fillStyle = "#F3EFE6";
-      ctx.font = "600 36px 'IBM Plex Mono', monospace";
+      ctx.font = `700 36px ${APPLE_MONO}`;
       ctx.fillText(campaignCode, 106, boxY + 94);
 
       ctx.fillStyle = "#B2BDB5";
-      ctx.font = "400 20px 'Anuphan', 'Inter', sans-serif";
+      ctx.font = `500 20px ${APPLE_SANS}`;
       ctx.fillText(
         lang === "th" ? `จองออกรอบจริง โทร ${CLUB_INFO.phone}` : `Tee-Time Booking: ${CLUB_INFO.phone}`,
         580,
@@ -222,7 +225,7 @@ export function renderSocialScorecardCanvas({
       );
 
       ctx.fillStyle = "#8C9A90";
-      ctx.font = "500 17px 'IBM Plex Mono', monospace";
+      ctx.font = `600 17px ${APPLE_MONO}`;
       ctx.fillText(`LAST PLAYED: ${activeHole.id} (PAR ${activeHole.par} · ${activeHole.blue} YDS)`, 76, H - 68);
       ctx.fillText("12.8823° N, 99.7564° E", W - 308, H - 68);
 

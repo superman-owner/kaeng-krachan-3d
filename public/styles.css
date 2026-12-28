@@ -12,33 +12,37 @@
 
 :root {
   --gc-ink: #16243e;
-  --gc-forest: #0f3828;
-  --gc-forest-deep: #092319;
+  --gc-forest: #126940;
+  --gc-forest-deep: #0b472b;
   --gc-emerald: #1eb86b;
   --gc-emerald-dark: #0e7a48;
   --gc-gold: #ffd44d;
   --gc-gold-deep: #b86a12;
   --gc-ivory: #fffcf0;
+  --gc-board: #f7f3e3;
   --gc-cyan: #6bf2ff;
   --gc-crimson: #f24452;
   --gc-white: #ffffff;
-  --gc-ink-soft: #d5eae0;
-  --font-game: "Anuphan", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-num: "Inter", "Anuphan", sans-serif;
+  --gc-ink-soft: #4e6685;
+  /* Strict iPhone / Apple HIG Font System (Text & Tabular Numerals!) */
+  --font-apple-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro TH", "Sukhumvit Set", "Thonburi", "Inter", "Anuphan", "IBM Plex Sans Thai", sans-serif;
+  --font-apple-mono: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, "IBM Plex Mono", "Anuphan", monospace;
+  --font-game: var(--font-apple-sans);
+  --font-num: var(--font-apple-mono);
   /* Crisp multi-directional anime text-stroke shadow readable on BOTH bright sky & dark trees! */
   --anime-stroke:
     -1.5px -1.5px 0 #16243e,
      1.5px -1.5px 0 #16243e,
     -1.5px  1.5px 0 #16243e,
      1.5px  1.5px 0 #16243e,
-     0      3px   6px rgba(10, 20, 38, 0.58);
+     0      3px   6px rgba(10, 20, 38, 0.55);
   --anime-stroke-lg:
     -2px -2px 0 #16243e,
      2px -2px 0 #16243e,
     -2px  2px 0 #16243e,
      2px  2px 0 #16243e,
-     0    4px 10px rgba(10, 20, 38, 0.65);
-  color-scheme: dark;
+     0    4px 10px rgba(10, 20, 38, 0.62);
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -503,131 +507,198 @@ html, body {
 }
 
 /* ============================================================================
-   SPORTS GAME MODALS (27-HOLE TOUR MAP / SCORECARD / BOOKING)
+   2.5D ANIME MOBILE GAME MODALS (SUNLIT IVORY GAME BOARD — ZERO DARK SAAS!)
    ============================================================================ */
 .gc-modal-backdrop {
   position: fixed; inset: 0; z-index: 60;
-  background: rgba(12, 24, 42, 0.76);
+  background: rgba(14, 30, 52, 0.68);
   display: flex; align-items: center; justify-content: center;
-  padding: 14px;
+  padding: 12px;
 }
 .gc-modal {
-  width: 480px; max-width: 100%; max-height: calc(100vh - 28px);
-  background: var(--gc-forest);
-  border: 2.5px solid rgba(255, 232, 160, 0.55);
-  border-radius: 18px; display: flex; flex-direction: column; overflow: hidden;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6);
+  width: 490px; max-width: 100%; max-height: calc(100vh - 24px);
+  background: var(--gc-board);
+  color: var(--gc-ink);
+  border: 3px solid var(--gc-ink);
+  border-bottom: 7px solid #283f66;
+  border-radius: 22px; display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 20px 44px rgba(10, 22, 42, 0.52);
 }
-.gc-modal-wide { width: 840px; }
+.gc-modal-wide { width: 820px; }
 
 .gc-modal-head {
-  padding: 14px 18px;
-  background: var(--gc-forest-deep);
-  border-bottom: 1.5px solid rgba(255, 255, 255, 0.14);
+  padding: 12px 16px;
+  background: linear-gradient(180deg, #1ea362 0%, #116940 100%);
+  border-bottom: 3px solid var(--gc-ink);
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
-.gc-modal-kicker { font-family: var(--font-num); font-size: 10px; font-weight: 800; color: var(--gc-gold); letter-spacing: 0.09em; }
-.gc-modal-title { font-size: 17px; font-weight: 800; color: #ffffff; margin-top: 2px; }
-.gc-modal-close {
-  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.14); border: 1.5px solid rgba(255, 255, 255, 0.25);
-  color: #ffffff; font-size: 20px; cursor: pointer; display: grid; place-items: center;
+.gc-mh-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.gc-mh-icon {
+  width: 40px; height: 40px; flex-shrink: 0; display: block;
+  filter: drop-shadow(0 3px 5px rgba(10, 24, 18, 0.45));
 }
+.gc-modal-kicker {
+  font-family: var(--font-apple-mono); font-size: 10.5px; font-weight: 700;
+  color: #fff3b0; letter-spacing: 0.08em;
+  text-shadow: 0 1px 2px rgba(8, 36, 22, 0.7);
+}
+.gc-modal-title {
+  font-family: var(--font-apple-sans); font-size: 18px; font-weight: 800;
+  color: #ffffff; margin-top: 1px; letter-spacing: -0.015em;
+  text-shadow: 0 2px 0 rgba(12, 34, 24, 0.65);
+}
+.gc-modal-close {
+  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(180deg, #ff636f 0%, #d92638 100%);
+  border: 2.5px solid var(--gc-ink); border-bottom: 4px solid #801020;
+  color: #ffffff; font-family: var(--font-apple-sans); font-size: 21px; font-weight: 800;
+  cursor: pointer; display: grid; place-items: center; line-height: 1;
+  box-shadow: 0 3px 8px rgba(10, 22, 42, 0.3);
+  transition: transform 0.12s ease;
+}
+.gc-modal-close:active { transform: scale(0.92); }
 
 .gc-modal-body {
-  padding: 14px 16px; overflow-y: auto;
+  padding: 14px 16px 16px; overflow-y: auto;
   display: flex; flex-direction: column; gap: 12px;
 }
 .gc-modal-body > * { flex-shrink: 0; }
-.gc-modal-sub { font-size: 12.5px; color: var(--gc-ink-soft); line-height: 1.45; }
-.gc-tech-note { font-size: 11px; color: #96b8a8; line-height: 1.45; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 8px; }
+.gc-modal-sub { font-size: 13px; font-weight: 500; color: var(--gc-ink-soft); line-height: 1.45; }
 
+/* Illustrated 2.5D Resort Course Map Frame */
 .gc-estate-wrap {
-  border-radius: 12px; overflow: hidden;
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  background: #0b1b14; min-height: 164px;
+  border-radius: 16px; overflow: hidden;
+  border: 2.5px solid var(--gc-ink);
+  box-shadow: inset 0 2px 6px rgba(10, 28, 20, 0.2), 0 4px 0 rgba(22, 36, 62, 0.16);
+  background: #48b864; min-height: 164px;
 }
 #estate-map-canvas { width: 100%; height: auto; aspect-ratio: 900 / 440; display: block; cursor: pointer; }
 
-.gc-course-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+/* Tactile 3D-Beveled Game Tour Tabs */
+.gc-course-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .gc-ctab {
-  height: 36px; padding: 0 8px; border-radius: 10px;
-  background: rgba(255, 255, 255, 0.09); border: 1.5px solid rgba(255, 255, 255, 0.18);
-  color: var(--gc-ink-soft); font-family: var(--font-game); font-size: 12px; font-weight: 700;
+  height: 40px; padding: 0 10px; border-radius: 13px;
+  background: #ffffff;
+  border: 2px solid #9ab2cc; border-bottom: 4px solid #7f9ab8;
+  color: var(--gc-ink); font-family: var(--font-apple-sans); font-size: 12.5px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
   cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: transform 0.12s ease;
 }
+.gc-ctab:active { transform: translateY(1px); }
 .gc-ctab.active {
-  background: var(--gc-gold); color: var(--gc-ink); border-color: var(--gc-gold);
+  background: linear-gradient(180deg, #ffe26b 0%, #f5b92a 100%);
+  color: var(--gc-ink); border-color: var(--gc-ink); border-bottom-color: #a8640c;
+  font-weight: 800;
 }
 
-.gc-hole-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* Tactile 2.5D Game Stage Level Tiles (C1..C9 / A1..A9 / B1..B9) */
+.gc-hole-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
 .gc-hcard {
-  padding: 10px; border-radius: 12px; text-align: left;
-  background: rgba(255, 255, 255, 0.07); border: 1.5px solid rgba(255, 255, 255, 0.16);
-  color: #ffffff; font-family: var(--font-game); cursor: pointer;
-  display: flex; flex-direction: column; gap: 3px;
+  padding: 10px 11px; border-radius: 14px; text-align: left;
+  background: #ffffff;
+  border: 2px solid #c3d4e3; border-bottom: 4.5px solid #9db4cb;
+  color: var(--gc-ink); font-family: var(--font-apple-sans); cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px;
+  transition: transform 0.12s ease, border-color 0.15s ease;
 }
-.gc-hcard:hover { border-color: var(--gc-cyan); }
-.gc-hcard.active { border-color: var(--gc-gold); background: rgba(255, 212, 77, 0.16); }
-.gc-hc-top { display: flex; justify-content: space-between; align-items: center; }
-.gc-hc-id { font-family: var(--font-num); font-size: 13.5px; font-weight: 900; color: var(--gc-gold); }
-.gc-hc-par { font-family: var(--font-num); font-size: 11px; font-weight: 700; color: var(--gc-ink-soft); }
-.gc-hc-yds { font-family: var(--font-num); font-size: 11.5px; font-weight: 700; }
-.gc-hc-shape { font-size: 11px; color: #a6c8b6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gc-hc-score { font-family: var(--font-num); font-size: 11px; font-weight: 800; color: var(--gc-cyan); }
+.gc-hcard:hover { border-color: #1eb86b; transform: translateY(-1px); }
+.gc-hcard:active { transform: translateY(1px); }
+.gc-hcard.active {
+  background: linear-gradient(180deg, #fffbe2 0%, #fff2b8 100%);
+  border-color: var(--gc-ink); border-bottom-color: #b87314;
+  box-shadow: 0 0 0 2px rgba(255, 212, 77, 0.55);
+}
+.gc-hc-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.gc-hc-id {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 8px; border-radius: 8px;
+  background: var(--gc-forest); color: #ffffff;
+  font-family: var(--font-apple-mono); font-size: 12.5px; font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.gc-hcard.active .gc-hc-id { background: var(--gc-ink); color: var(--gc-gold); }
+.gc-hc-stars { font-size: 12px; letter-spacing: 1px; color: #f5a61c; }
+.gc-hc-stars .off { color: #d4dce6; }
+.gc-hc-mid { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: 2px; }
+.gc-hc-yds {
+  font-family: var(--font-apple-mono); font-size: 14px; font-weight: 800;
+  color: var(--gc-ink); font-variant-numeric: tabular-nums;
+}
+.gc-hc-par {
+  font-family: var(--font-apple-mono); font-size: 11px; font-weight: 700;
+  color: var(--gc-ink-soft); font-variant-numeric: tabular-nums;
+}
+.gc-hc-shape { font-size: 11.5px; font-weight: 500; color: #546d8a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-hc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
+.gc-hc-score {
+  display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 7px;
+  background: #eaf6f0; color: #0e7a48;
+  font-family: var(--font-apple-mono); font-size: 11px; font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.gc-hc-score.over { background: #fdeeee; color: #c42838; }
+.gc-hc-score.unplayed { background: #edf2f7; color: #5b728e; }
+.gc-hc-play {
+  font-family: var(--font-apple-mono); font-size: 10px; font-weight: 800;
+  color: #11804b; letter-spacing: 0.04em;
+}
 
-/* SCORECARD & BOOKING */
+/* SCORECARD & BOOKING (MATCHING BRIGHT IVORY GAME BOARD!) */
 .gc-share-grid { display: grid; grid-template-columns: 250px 1fr; gap: 16px; align-items: start; }
-.gc-card-preview canvas { width: 100%; height: auto; display: block; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.22); }
+.gc-card-preview canvas { width: 100%; height: auto; display: block; border-radius: 12px; border: 2.5px solid var(--gc-ink); box-shadow: 0 6px 16px rgba(10, 22, 42, 0.2); }
 .gc-card-controls { display: flex; flex-direction: column; gap: 10px; }
 .gc-field { display: flex; flex-direction: column; gap: 4px; }
-.gc-field label { font-family: var(--font-num); font-size: 10px; font-weight: 800; color: var(--gc-gold); letter-spacing: 0.08em; }
+.gc-field label { font-family: var(--font-apple-mono); font-size: 10.5px; font-weight: 800; color: #116940; letter-spacing: 0.06em; }
 .gc-input {
-  width: 100%; height: 38px; padding: 0 12px; border-radius: 10px;
-  background: rgba(255, 255, 255, 0.12); border: 1.5px solid rgba(255, 255, 255, 0.24);
-  color: #ffffff; font-family: var(--font-game); font-size: 14px; font-weight: 600;
+  width: 100%; height: 40px; padding: 0 12px; border-radius: 12px;
+  background: #ffffff; border: 2px solid #9ab2cc;
+  color: var(--gc-ink); font-family: var(--font-apple-sans); font-size: 14.5px; font-weight: 600;
   outline: none; user-select: text;
 }
-.gc-input:focus { border-color: var(--gc-cyan); }
+.gc-input:focus { border-color: #1eb86b; }
 .gc-emoji-box {
-  padding: 10px 12px; border-radius: 10px;
-  background: var(--gc-forest-deep); border: 1px solid rgba(255,255,255,0.14);
-  font-family: ui-monospace, monospace; font-size: 11.5px; line-height: 1.5;
-  color: #e6f6ee; white-space: pre-wrap; word-break: break-all; user-select: text;
+  padding: 10px 12px; border-radius: 12px;
+  background: #ffffff; border: 2px solid #c9d8e6;
+  font-family: var(--font-apple-mono); font-size: 11.5px; line-height: 1.5;
+  color: var(--gc-ink); white-space: pre-wrap; word-break: break-all; user-select: text;
 }
 .gc-voucher-box {
-  padding: 10px 12px; border-radius: 10px;
-  background: rgba(255, 212, 77, 0.12); border: 1.5px solid rgba(255, 212, 77, 0.5);
+  padding: 10px 12px; border-radius: 12px;
+  background: linear-gradient(180deg, #fffbe2 0%, #fff2bd 100%);
+  border: 2px solid #d4941e;
   display: flex; flex-direction: column; gap: 3px;
 }
-.gc-voucher-tag { font-family: var(--font-num); font-size: 9.5px; font-weight: 800; color: var(--gc-gold); }
-.gc-voucher-code { font-family: var(--font-num); font-size: 18px; font-weight: 900; color: #ffffff; }
-.gc-voucher-note { font-size: 11px; color: var(--gc-ink-soft); }
+.gc-voucher-tag { font-family: var(--font-apple-mono); font-size: 9.5px; font-weight: 800; color: #9c580a; }
+.gc-voucher-code { font-family: var(--font-apple-mono); font-size: 18px; font-weight: 800; color: var(--gc-ink); font-variant-numeric: tabular-nums; }
+.gc-voucher-note { font-size: 11.5px; color: #546d8a; }
 
 .gc-modal-actions { display: flex; flex-direction: column; gap: 8px; }
 .gc-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .gc-btn-green, .gc-btn-slate {
-  width: 100%; height: 42px; border-radius: 12px;
+  width: 100%; height: 44px; border-radius: 14px;
   display: inline-flex; align-items: center; justify-content: center;
-  font-family: var(--font-game); font-size: 13.5px; font-weight: 800;
+  font-family: var(--font-apple-sans); font-size: 14px; font-weight: 800;
   text-decoration: none; cursor: pointer;
 }
 .gc-btn-green {
   background: linear-gradient(180deg, #35de80 0%, #17a359 100%); color: #ffffff;
-  border: 2px solid var(--gc-ink); border-bottom: 4px solid #0b5732;
+  border: 2px solid var(--gc-ink); border-bottom: 4.5px solid #0b5732;
+  text-shadow: 0 1px 2px rgba(9, 44, 24, 0.65);
 }
 .gc-btn-slate {
-  background: rgba(255, 255, 255, 0.14); color: #ffffff;
-  border: 1.5px solid rgba(255, 255, 255, 0.26);
+  background: #ffffff; color: var(--gc-ink);
+  border: 2px solid #9ab2cc; border-bottom: 4px solid #7f9ab8;
 }
 
-.gc-kv-list { background: rgba(255,255,255,0.08); border-radius: 12px; padding: 2px 12px; }
-.gc-kv-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.12); font-size: 13px; }
+.gc-kv-list { background: #ffffff; border: 2px solid #c9d8e6; border-radius: 14px; padding: 2px 14px; }
+.gc-kv-row { display: flex; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid #e3ecf4; font-size: 13.5px; }
 .gc-kv-row:last-child { border-bottom: none; }
-.gc-kv-row span { color: var(--gc-ink-soft); }
-.gc-rate-box { padding: 11px 13px; border-radius: 10px; background: rgba(255,212,77,0.12); border-left: 3px solid var(--gc-gold); }
-.gc-rate-head { font-size: 13px; font-weight: 700; color: #fff; }
-.gc-rate-note { font-size: 11px; color: var(--gc-ink-soft); margin-top: 4px; }
+.gc-kv-row span { color: var(--gc-ink-soft); font-weight: 500; }
+.gc-kv-row strong { font-family: var(--font-apple-sans); color: var(--gc-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.gc-rate-box { padding: 11px 13px; border-radius: 12px; background: #fff9db; border: 2px solid #e6b84c; }
+.gc-rate-head { font-size: 13.5px; font-weight: 700; color: var(--gc-ink); }
+.gc-rate-note { font-size: 11.5px; color: #546d8a; margin-top: 4px; }
 
 @media (max-width: 768px) {
   .gc-course-tabs { grid-template-columns: 1fr; }

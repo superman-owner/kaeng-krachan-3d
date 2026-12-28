@@ -8,6 +8,9 @@
 //   - Overpower red energy pulse + spark shake past 100%
 // ============================================================================
 
+const APPLE_SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro TH", "Sukhumvit Set", "Thonburi", "Inter", "Anuphan", sans-serif';
+const APPLE_MONO = '"SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, "IBM Plex Mono", "Anuphan", monospace';
+
 export class GolfClashSling {
   constructor(canvas, callbacks) {
     this.canvas = canvas;
@@ -298,8 +301,8 @@ export class GolfClashSling {
       ctx.strokeStyle = "#16243e";
       ctx.stroke();
 
-      // Bold Outlined Sports Power Label
-      ctx.font = "900 13.5px 'Inter', 'Anuphan', sans-serif";
+      // Bold Outlined Sports Power Label (iPhone SF Mono Tabular!)
+      ctx.font = `800 13.5px ${APPLE_MONO}`;
       ctx.textAlign = "center";
       ctx.lineWidth = 4.5;
       ctx.strokeStyle = "#16243e";
@@ -369,10 +372,10 @@ export class GolfClashSling {
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      ctx.font = "700 12px 'Anuphan', 'Inter', sans-serif";
+      ctx.font = `700 12.5px ${APPLE_SANS}`;
       ctx.textAlign = "center";
       ctx.lineWidth = 3.5;
-      ctx.strokeStyle = "rgba(8, 18, 14, 0.85)";
+      ctx.strokeStyle = "rgba(22, 36, 62, 0.9)";
       const prompt = this.isPutter ? "ลากลงเพื่อพัตต์" : "ลากลูกถอยหลังเพื่อตี";
       ctx.strokeText(prompt, this.cx, this.fullPowerY + 52);
       ctx.fillStyle = "#ffffff";
@@ -402,10 +405,10 @@ export class GolfClashSling {
           const pct = Math.round(Math.abs(this.curlRatio) * 100);
           lbl = this.curlRatio < 0 ? `FADE ↷ ${pct}%` : `↶ DRAW ${pct}%`;
         }
-        ctx.font = "800 12px 'Anuphan', 'Inter', sans-serif";
+        ctx.font = `800 12.5px ${APPLE_MONO}`;
         ctx.textAlign = "center";
         ctx.lineWidth = 3.5;
-        ctx.strokeStyle = "rgba(8, 18, 14, 0.9)";
+        ctx.strokeStyle = "#16243e";
         ctx.strokeText(lbl, this.ballX, this.ballY + 42);
         ctx.fillStyle = "#ffd95c";
         ctx.fillText(lbl, this.ballX, this.ballY + 42);

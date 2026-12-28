@@ -21,6 +21,8 @@ import {
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
 const STORAGE_KEY = "kkcc_27h_scores_v2";
+const APPLE_SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro TH", "Sukhumvit Set", "Thonburi", "Inter", "Anuphan", sans-serif';
+const APPLE_MONO = '"SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, "IBM Plex Mono", "Anuphan", monospace';
 
 // Pre-Rendered 2.5D Anime WebP Club Head Icons (< 10 KB each, preloaded for 0ms swap!)
 const CLUB_ICON_MAP = {
@@ -827,78 +829,213 @@ function drawEstatePlanMap() {
   const ctx = canvas.getContext("2d");
   const W = canvas.width, H = canvas.height;
 
-  ctx.fillStyle = "#0e241b";
+  // 1) Sunlit 2.5D Anime Tropical Golf Valley Base (ZERO dark radar wireframe!)
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0.0, "#50be68");
+  bg.addColorStop(0.5, "#65d172");
+  bg.addColorStop(1.0, "#46b460");
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 6; i++) {
+  // Subtle mowed resort contour bands across the valley
+  ctx.fillStyle = "rgba(255, 255, 224, 0.09)";
+  for (let i = 0; i < 12; i++) {
     ctx.beginPath();
-    ctx.ellipse(W * 0.16, H * 0.48, 95 + i * 72, 130 + i * 52, -0.18, 0, Math.PI * 2);
+    ctx.ellipse(W * 0.45, H * 0.55, 110 + i * 76, 68 + i * 44, -0.14, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255, 252, 224, 0.14)";
+    ctx.lineWidth = 10;
     ctx.stroke();
   }
 
-  const drawPond = (nx, ny, rx, ry, rot = 0) => {
-    ctx.fillStyle = "rgba(35, 152, 196, 0.72)";
+  // 2) West Jack Nicklaus Mountain Foothills (Layered sunlit emerald ridges!)
+  const drawHill = (cx, cy, rx, ry, col) => {
+    ctx.fillStyle = col;
     ctx.beginPath();
-    ctx.ellipse(nx * W, ny * H, rx, ry, rot, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx, ry, -0.22, 0, Math.PI * 2);
     ctx.fill();
   };
-  drawPond(0.88, 0.28, 56, 36, -0.15);
-  drawPond(0.72, 0.34, 24, 15, 0.2);
-  drawPond(0.71, 0.47, 22, 14, -0.3);
-  drawPond(0.78, 0.53, 18, 12, 0.1);
-  drawPond(0.70, 0.69, 26, 12, 0.15);
+  drawHill(W * 0.14, H * 0.44, 240, 210, "#379e54");
+  drawHill(W * 0.12, H * 0.36, 175, 145, "#2d8c49");
+  drawHill(W * 0.08, H * 0.72, 170, 130, "#359851");
+  // South Valley B wooded amphitheater rim
+  drawHill(W * 0.54, H * 0.94, 290, 95, "#369b53");
 
-  const loopColors = { C: "#f5c842", A: "#52d1f7", B: "#6be87c" };
+  // 3) East Sparkling Turquoise Kaeng Krachan Lakes & Cream Sand Shores
+  const drawPond = (nx, ny, rx, ry, rot = 0) => {
+    ctx.save();
+    ctx.translate(nx * W, ny * H);
+    ctx.rotate(rot);
+    // Warm cream sandy beach shoreline
+    ctx.fillStyle = "#f7ecc8";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx + 5, ry + 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Sparkling turquoise reservoir water
+    const wg = ctx.createRadialGradient(-rx * 0.25, -ry * 0.25, 4, 0, 0, rx * 1.1);
+    wg.addColorStop(0, "#70e4ff");
+    wg.addColorStop(0.55, "#26a3e8");
+    wg.addColorStop(1, "#1670b8");
+    ctx.fillStyle = wg;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#164e82";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Crisp anime water glint streaks
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-rx * 0.42, -ry * 0.2);
+    ctx.lineTo(rx * 0.12, -ry * 0.2);
+    ctx.moveTo(-rx * 0.15, ry * 0.18);
+    ctx.lineTo(rx * 0.32, ry * 0.18);
+    ctx.stroke();
+    ctx.restore();
+  };
+  drawPond(0.87, 0.30, 62, 40, -0.15);
+  drawPond(0.73, 0.33, 27, 17, 0.2);
+  drawPond(0.72, 0.47, 25, 16, -0.3);
+  drawPond(0.80, 0.55, 22, 14, 0.1);
+  drawPond(0.71, 0.70, 30, 14, 0.15);
+
+  // 4) Cute 2.5D Anime Tree Clusters Framing Mountain & Valley Borders
+  const trees = [
+    [0.05,0.22,12],[0.09,0.28,14],[0.06,0.44,13],[0.10,0.58,15],[0.07,0.74,14],[0.15,0.82,13],
+    [0.24,0.86,12],[0.36,0.88,14],[0.44,0.22,11],[0.50,0.20,13],[0.60,0.21,12],[0.88,0.74,14],
+    [0.93,0.62,13],[0.92,0.84,15],[0.82,0.86,12],[0.34,0.68,12],[0.18,0.18,11]
+  ];
+  for (const [tx, ty, tr] of trees) {
+    const x = tx * W, y = ty * H;
+    ctx.fillStyle = "rgba(18, 62, 34, 0.28)";
+    ctx.beginPath(); ctx.ellipse(x + 3, y + tr * 0.65, tr * 0.9, tr * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#1b7a42";
+    ctx.strokeStyle = "#124228";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, tr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#62db78";
+    ctx.beginPath(); ctx.arc(x - tr * 0.25, y - tr * 0.25, tr * 0.55, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 5) Winding 2.5D Tour Fairway Trails (Ivory outline + Course Color!)
+  const loopColors = { C: "#ffbe2e", A: "#26a8f0", B: "#22b866" };
   for (const code of ["C", "A", "B"]) {
     const ch = getCourseHoles(code);
-    ctx.strokeStyle = loopColors[code];
-    ctx.globalAlpha = code === activeCourseTab ? 0.95 : 0.42;
-    ctx.lineWidth = code === activeCourseTab ? 3.5 : 2.0;
+    const isAct = code === activeCourseTab;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.globalAlpha = isAct ? 1.0 : 0.48;
     ctx.beginPath();
     ch.forEach((h, idx) => {
       const x = h.mapPos[0] * W, y = h.mapPos[1] * H;
       if (idx === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
-    ctx.stroke();
+    if (isAct) {
+      ctx.strokeStyle = "#fffcf0";
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.strokeStyle = "#16243e";
+      ctx.lineWidth = 6.5;
+      ctx.stroke();
+      ctx.strokeStyle = loopColors[code];
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = "#fffcf0";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([6, 6]);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
-  ctx.globalAlpha = 1;
 
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(W * 0.515 - 6, H * 0.43 - 6, 12, 12);
-  ctx.font = "800 12px 'Inter', sans-serif";
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
-  ctx.fillText("CLUBHOUSE", W * 0.515, H * 0.43 - 12);
+  // 6) Cute Illustrated 2.5D Clubhouse Pavilion (Positioned cleanly at 0.545, 0.365 — ZERO overlap with C9!)
+  const chx = W * 0.545, chy = H * 0.365;
+  ctx.fillStyle = "rgba(16, 42, 28, 0.3)";
+  ctx.beginPath(); ctx.ellipse(chx, chy + 14, 20, 7, 0, 0, Math.PI * 2); ctx.fill();
+  // Ivory walls
+  ctx.fillStyle = "#fffcf0";
+  ctx.strokeStyle = "#16243e";
+  ctx.lineWidth = 2.4;
+  ctx.fillRect(chx - 13, chy - 2, 26, 14);
+  ctx.strokeRect(chx - 13, chy - 2, 26, 14);
+  // Warm Terracotta Roof
+  ctx.fillStyle = "#e85d44";
+  ctx.beginPath();
+  ctx.moveTo(chx - 18, chy);
+  ctx.lineTo(chx, chy - 14);
+  ctx.lineTo(chx + 18, chy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Clean Pill Tag ABOVE Roof (Zero collision with C9 or A1!)
+  const drawPillLabel = (txt, px, py, bgCol, txtCol = "#16243e") => {
+    ctx.font = `800 11px ${APPLE_MONO}`;
+    const tw = ctx.measureText(txt).width + 18;
+    const th = 22;
+    ctx.fillStyle = bgCol;
+    ctx.strokeStyle = "#16243e";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(px - tw * 0.5, py - th * 0.5, tw, th, 11);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = txtCol;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(txt, px, py + 0.5);
+  };
+  drawPillLabel("CLUBHOUSE", chx, chy - 26, "#fffcf0", "#16243e");
 
-  ctx.font = "800 13px 'Inter', sans-serif";
-  ctx.fillStyle = "#f5c842";
-  ctx.fillText("MOUNTAIN C · JACK NICKLAUS (82–108m)", W * 0.25, 28);
-  ctx.fillStyle = "#52d1f7";
-  ctx.fillText("LAKE A · EAST RESERVOIR", W * 0.76, 28);
-  ctx.fillStyle = "#6be87c";
-  ctx.fillText("VALLEY B · SOUTH BOWL", W * 0.55, H - 14);
+  // Clean Zone Pill Banners (iPhone SF Mono!)
+  drawPillLabel("MOUNTAIN C · JACK NICKLAUS", W * 0.24, 24, "#ffe26b", "#16243e");
+  drawPillLabel("LAKE A · EAST RESERVOIR", W * 0.77, 24, "#7ae4ff", "#16243e");
+  drawPillLabel("VALLEY B · SOUTH BOWL", W * 0.55, H - 20, "#96f2a8", "#16243e");
 
+  // 7) Tactile 2.5D Game Stage Nodes (C1..C9, A1..A9, B1..B9)
   const curId = getHole().id;
   for (const h of HOLES_27) {
     const x = h.mapPos[0] * W, y = h.mapPos[1] * H;
     const isCur = h.id === curId;
     const isTab = h.course === activeCourseTab;
-    const r = isCur ? 14 : isTab ? 11 : 7.5;
+    const isPlayed = !!scoreMap[h.id];
+    const r = isCur ? 17 : isTab ? 13.5 : 8.5;
+
+    // Grounded drop shadow
+    ctx.fillStyle = "rgba(16, 34, 52, 0.34)";
+    ctx.beginPath();
+    ctx.arc(x, y + 3, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing golden halo ring around currently selected hole
+    if (isCur) {
+      ctx.beginPath();
+      ctx.arc(x, y, r + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = "#fffcf0";
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    }
 
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = isCur ? "#ffffff" : scoreMap[h.id] ? "#f5c842" : "#0e2236";
+    ctx.fillStyle = isCur
+      ? "#fffcf0"
+      : isPlayed
+        ? "#ffd44d"
+        : isTab
+          ? "#16243e"
+          : "rgba(22, 36, 62, 0.72)";
     ctx.fill();
-    ctx.lineWidth = isCur ? 3 : 2;
-    ctx.strokeStyle = loopColors[h.course];
+    ctx.lineWidth = isCur ? 3.2 : 2.4;
+    ctx.strokeStyle = isCur ? "#16243e" : isTab ? "#fffcf0" : loopColors[h.course];
     ctx.stroke();
 
     if (isTab || isCur) {
-      ctx.font = "800 10px 'Inter', sans-serif";
-      ctx.fillStyle = isCur || scoreMap[h.id] ? "#0e2236" : "#ffffff";
+      ctx.font = `800 ${isCur ? 11.5 : 10}px ${APPLE_MONO}`;
+      ctx.fillStyle = isCur || isPlayed ? "#16243e" : "#ffffff";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(h.id, x, y + 0.5);
@@ -996,27 +1133,48 @@ function renderHUD() {
 
 function render27HoleModal() {
   const t = I18N[lang];
-  document.getElementById("map-modal-title").textContent = t.mapModalTitle;
-  document.getElementById("map-tech-note").textContent = t.mapNote;
+  document.getElementById("map-modal-title").textContent =
+    lang === "th" ? "เลือกหลุมออกรอบ 27 หลุม" : "Select 27-Hole Tour Stage";
 
+  const tabLabels = {
+    C: lang === "th" ? "Mountain C" : "Mountain C",
+    A: lang === "th" ? "Lake A" : "Lake A",
+    B: lang === "th" ? "Valley B" : "Valley B",
+  };
   document.querySelectorAll(".gc-ctab").forEach((tab) => {
-    tab.classList.toggle("active", tab.dataset.course === activeCourseTab);
+    const code = tab.dataset.course;
+    tab.classList.toggle("active", code === activeCourseTab);
+    const done = getCourseHoles(code).filter((h) => scoreMap[h.id]).length;
+    tab.textContent = `${tabLabels[code]} · ${done}/9 ★`;
   });
 
   const curId = getHole().id;
   const grid = document.getElementById("hole-grid");
   grid.innerHTML = getCourseHoles(activeCourseTab).map((h) => {
     const sc = scoreMap[h.id];
-    const scoreBadge = sc ? `${sc.strokes} (${formatToPar(sc.strokes - h.par)})` : `HCP ${h.hcp}`;
+    const diff = sc ? sc.strokes - h.par : null;
+    const starsCount = !sc ? 0 : diff <= -1 ? 3 : diff === 0 ? 2 : 1;
+    const starsHtml = [1, 2, 3]
+      .map((n) => (n <= starsCount ? "★" : '<span class="off">★</span>'))
+      .join("");
+    const scoreCls = !sc ? "unplayed" : diff > 0 ? "over" : "";
+    const scoreBadge = sc ? `${sc.strokes} (${formatToPar(diff)})` : `HCP ${h.hcp}`;
+    const playLbl = h.id === curId ? (lang === "th" ? "กำลังเล่น" : "PLAYING") : "PLAY ▶";
     return `
       <button class="gc-hcard ${h.id === curId ? "active" : ""}" data-hid="${h.id}" type="button">
         <div class="gc-hc-top">
           <span class="gc-hc-id">${h.id}${h.signature ? " ★" : ""}</span>
+          <span class="gc-hc-stars" aria-label="${starsCount} stars">${starsHtml}</span>
+        </div>
+        <div class="gc-hc-mid">
+          <span class="gc-hc-yds">${h.blue}y</span>
           <span class="gc-hc-par">PAR ${h.par}</span>
         </div>
-        <div class="gc-hc-yds">Blue ${h.blue}y · W ${h.white}y</div>
         <div class="gc-hc-shape">${lang === "th" ? h.shapeTh : h.shapeEn}</div>
-        <div class="gc-hc-score">${scoreBadge}</div>
+        <div class="gc-hc-foot">
+          <span class="gc-hc-score ${scoreCls}">${scoreBadge}</span>
+          <span class="gc-hc-play">${playLbl}</span>
+        </div>
       </button>
     `;
   }).join("");
