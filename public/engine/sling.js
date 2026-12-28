@@ -8,9 +8,6 @@
 //   - Overpower red energy pulse + spark shake past 100%
 // ============================================================================
 
-const APPLE_SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro TH", "Sukhumvit Set", "Thonburi", "Inter", "Anuphan", sans-serif';
-const APPLE_NUM  = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Rounded", "SF Pro Text", "Inter", "Anuphan", sans-serif';
-
 export class GolfClashSling {
   constructor(canvas, callbacks) {
     this.canvas = canvas;
@@ -216,7 +213,7 @@ export class GolfClashSling {
     const shakeY = isOver ? (Math.random() - 0.5) * 3.5 : 0;
 
     // ------------------------------------------------------------------------
-    // 1. GOLF CLASH WIDE BEVELED FAN ACCURACY METER (Matches App Store Frame 1!)
+    // 1. PURE VISUAL 2.5D ACCURACY FAN (ZERO % / OVERPOWER TEXT — PURE GAME FEEL!)
     // ------------------------------------------------------------------------
     if (this.dragging && this.powerRatio >= 0.16) {
       const fx = this.cx;
@@ -228,12 +225,20 @@ export class GolfClashSling {
       const a0 = mid - span;
       const a1 = mid + span;
 
+      const buildFanPath = () => {
+        ctx.beginPath();
+        ctx.arc(fx, fy, rOuter, a0, a1);
+        ctx.arc(fx, fy, rInner, a1, a0, true);
+        ctx.closePath();
+      };
+
       ctx.save();
-      // Fan silhouette path (thick curved wing shape!)
-      ctx.beginPath();
-      ctx.arc(fx, fy, rOuter, a0, a1);
-      ctx.arc(fx, fy, rInner, a1, a0, true);
-      ctx.closePath();
+      // Fiery glow halo behind fan during overpower (pure visual tension, zero text!)
+      if (isOver) {
+        ctx.shadowColor = "rgba(255, 76, 54, 0.85)";
+        ctx.shadowBlur = 16;
+      }
+      buildFanPath();
 
       // Vibrant 2.5D Anime Accuracy Fan Gradient
       const g = ctx.createLinearGradient(fx - 106, fy - rOuter, fx + 106, fy - rOuter);
@@ -246,19 +251,22 @@ export class GolfClashSling {
       g.addColorStop(1.00, "#ef414e");
       ctx.fillStyle = g;
       ctx.fill();
+      ctx.shadowBlur = 0;
 
-      // Glossy Anime Upper Specular Sweep inside Fan Crown
+      // Seamless Glossy Anime Upper Specular Sweep clipped cleanly INSIDE fan (no stray stroke!)
       ctx.save();
+      buildFanPath();
       ctx.clip();
       ctx.beginPath();
       ctx.arc(fx, fy, rOuter - 2, a0, a1);
-      ctx.arc(fx, fy, (rOuter + rInner) * 0.5 + 4, a1, a0, true);
+      ctx.arc(fx, fy, (rOuter + rInner) * 0.5 + 3, a1, a0, true);
       ctx.closePath();
-      ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.32)";
       ctx.fill();
       ctx.restore();
 
-      // Crisp Deep Anime Indigo Ink Outline
+      // Clean Unbroken Outer Anime Indigo Ink Outline
+      buildFanPath();
       ctx.lineWidth = 3.8;
       ctx.strokeStyle = "#16243e";
       ctx.stroke();
@@ -300,54 +308,53 @@ export class GolfClashSling {
       ctx.lineWidth = 2.4;
       ctx.strokeStyle = "#16243e";
       ctx.stroke();
-
-      // Bold Outlined Sports Power Label (iPhone SF Pro Display!)
-      ctx.font = `800 13.5px ${APPLE_NUM}`;
-      ctx.textAlign = "center";
-      ctx.lineWidth = 4.5;
-      ctx.strokeStyle = "#16243e";
-      const pct = Math.round(this.powerRatio * 100);
-      const txt = isOver ? `OVERPOWER ${pct}%` : `${pct}%`;
-      ctx.strokeText(txt, fx, fy - rInner + 20);
-      ctx.fillStyle = isOver ? "#ff7666" : "#fffcf0";
-      ctx.fillText(txt, fx, fy - rInner + 20);
       ctx.restore();
     }
 
     // ------------------------------------------------------------------------
-    // 2. PULSING TURQUOISE-CYAN GOLF CLASH POWER TARGET RING
+    // 2. TACTILE TURQUOISE / GOLD-LOCK / FIERY-OVERPOWER TARGET RING (ZERO % TEXT!)
     // ------------------------------------------------------------------------
     const pulse = 1.0 + Math.sin(this.clock * 4.5) * 0.05;
     const ringR = 34 * (this.dragging ? 1.0 : pulse);
     ctx.save();
 
-    // Outer translucent electric cyan / red energy halo ring
+    // Animated Overpower fiery pulse wave rings when pulled past 100%!
+    if (isOver) {
+      const waveT = (this.clock * 2.8) % 1.0;
+      ctx.beginPath();
+      ctx.arc(this.cx, this.fullPowerY, ringR + 8 + waveT * 22, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255, 92, 58, ${(1 - waveT) * 0.72})`;
+      ctx.lineWidth = 4.5 * (1 - waveT * 0.6);
+      ctx.stroke();
+    }
+
+    // Outer translucent electric cyan / gold-sweet-spot / red-overpower halo ring
     ctx.beginPath();
     ctx.arc(this.cx, this.fullPowerY, ringR + 8, 0, Math.PI * 2);
     ctx.strokeStyle = isOver
-      ? "rgba(255, 84, 62, 0.55)"
+      ? "rgba(255, 84, 62, 0.78)"
       : isNearFull
-        ? "rgba(86, 245, 224, 0.72)"
-        : "rgba(92, 232, 214, 0.34)";
-    ctx.lineWidth = isNearFull || isOver ? 7 : 5;
+        ? "rgba(255, 224, 92, 0.85)"
+        : "rgba(92, 232, 214, 0.36)";
+    ctx.lineWidth = isNearFull || isOver ? 7.5 : 5;
     ctx.stroke();
 
     // Main circular power socket
     ctx.beginPath();
     ctx.arc(this.cx, this.fullPowerY, ringR, 0, Math.PI * 2);
     ctx.fillStyle = isOver
-      ? "rgba(226, 58, 44, 0.28)"
+      ? "rgba(232, 58, 44, 0.30)"
       : isNearFull
-        ? "rgba(62, 230, 210, 0.30)"
-        : "rgba(9, 26, 22, 0.32)";
+        ? "rgba(92, 238, 160, 0.28)"
+        : "rgba(9, 26, 22, 0.28)";
     ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = isOver ? "#ff6b57" : isNearFull ? "#8afef0" : "#56e5d5";
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = isOver ? "#ff6b57" : isNearFull ? "#ffe36b" : "#56e5d5";
     ctx.stroke();
 
     // Crisp target cross inside socket
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = isNearFull ? "rgba(255, 248, 200, 0.92)" : "rgba(255, 255, 255, 0.68)";
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(this.cx - 9, this.fullPowerY);
     ctx.lineTo(this.cx + 9, this.fullPowerY);
@@ -355,63 +362,79 @@ export class GolfClashSling {
     ctx.lineTo(this.cx, this.fullPowerY + 9);
     ctx.stroke();
 
-    // Animated Downward Pull-Prompt Chevrons (when idle — zero text box needed!)
+    // Clean Wordless Bouncing Downward Pull-Prompt Chevrons (when idle — pure visual intuition!)
     if (!this.dragging) {
-      const bob = Math.sin(this.clock * 4.2) * 4.0;
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 3;
+      const bob = Math.sin(this.clock * 4.4) * 4.5;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       for (let k = 0; k < 2; k++) {
         const cy = this.restY + 34 + k * 11 + bob;
-        ctx.globalAlpha = k === 0 ? 0.92 : 0.55;
+        ctx.globalAlpha = k === 0 ? 0.95 : 0.6;
+        ctx.strokeStyle = "#16243e";
+        ctx.lineWidth = 5.5;
         ctx.beginPath();
         ctx.moveTo(this.cx - 9, cy - 4);
         ctx.lineTo(this.cx, cy + 4);
         ctx.lineTo(this.cx + 9, cy - 4);
         ctx.stroke();
+        ctx.strokeStyle = "#fffcf0";
+        ctx.lineWidth = 3;
+        ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      ctx.font = `700 12.5px ${APPLE_SANS}`;
-      ctx.textAlign = "center";
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = "rgba(22, 36, 62, 0.9)";
-      const prompt = this.isPutter ? "ลากลงเพื่อพัตต์" : "ลากลูกถอยหลังเพื่อตี";
-      ctx.strokeText(prompt, this.cx, this.fullPowerY + 52);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(prompt, this.cx, this.fullPowerY + 52);
     }
 
     // ------------------------------------------------------------------------
-    // 3. LIVE CURL BENDING ARROWS (LEFT = FADE, RIGHT = DRAW)
+    // 3. GOLF CLASH BENDING CURVED CURL ARROWS (PURE VISUAL — ZERO % TEXT!)
     // ------------------------------------------------------------------------
     if (this.dragging && this.powerRatio > 0.1) {
-      // Elastic cyan-gold tension tether
+      // Elastic glowing tension tether
       ctx.beginPath();
       ctx.moveTo(this.cx, this.restY);
       ctx.lineTo(this.ballX + shakeX, this.ballY + shakeY);
       ctx.lineWidth = 3;
       ctx.setLineDash([5, 5]);
-      ctx.strokeStyle = isOver ? "#ff6854" : "#70f5e6";
+      ctx.strokeStyle = isOver ? "#ff6854" : isNearFull ? "#ffe36b" : "#70f5e6";
       ctx.stroke();
       ctx.setLineDash([]);
 
-      if (Math.abs(this.curlRatio) > 0.08) {
-        let lbl;
-        if (this.isPutter) {
-          const deg = Math.round(Math.abs(this.curlRatio) * 35.5);
-          lbl = this.curlRatio < 0 ? `เล็งขวา ↷ ${deg}°` : `↶ ${deg}° เล็งซ้าย`;
-        } else {
-          const pct = Math.round(Math.abs(this.curlRatio) * 100);
-          lbl = this.curlRatio < 0 ? `FADE ↷ ${pct}%` : `↶ DRAW ${pct}%`;
-        }
-        ctx.font = `800 12.5px ${APPLE_NUM}`;
-        ctx.textAlign = "center";
-        ctx.lineWidth = 3.5;
+      // Draw iconic Golf Clash curved directional arrow sweeping cleanly beside the pulled ball!
+      if (Math.abs(this.curlRatio) > 0.10) {
+        const mag = Math.min(1.0, Math.abs(this.curlRatio));
+        const dir = this.curlRatio > 0 ? 1 : -1; // Pulling right (+1) curls left (Draw); pulling left (-1) curls right (Fade)
+        const bx0 = this.ballX + shakeX;
+        const by0 = this.ballY + shakeY;
+        const rArc = 38 + mag * 8;
+        const startA = dir > 0 ? Math.PI * 0.20 : Math.PI * 0.80;
+        const sweep = (0.45 + mag * 0.55) * Math.PI * (dir > 0 ? -1 : 1);
+        const endA = startA + sweep;
+
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(bx0, by0, rArc, startA, endA, dir > 0);
         ctx.strokeStyle = "#16243e";
-        ctx.strokeText(lbl, this.ballX, this.ballY + 42);
-        ctx.fillStyle = "#ffd95c";
-        ctx.fillText(lbl, this.ballX, this.ballY + 42);
+        ctx.lineWidth = 7.5;
+        ctx.stroke();
+        ctx.strokeStyle = this.isPutter ? "#70f5e6" : "#ffe059";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Crisp arrowhead at the sweeping tip
+        const ax = bx0 + Math.cos(endA) * rArc;
+        const ay = by0 + Math.sin(endA) * rArc;
+        const tanA = endA + (dir > 0 ? -Math.PI * 0.5 : Math.PI * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(ax + Math.cos(tanA) * 8, ay + Math.sin(tanA) * 8);
+        ctx.lineTo(ax + Math.cos(tanA + 2.4) * 9, ay + Math.sin(tanA + 2.4) * 9);
+        ctx.lineTo(ax + Math.cos(tanA - 2.4) * 9, ay + Math.sin(tanA - 2.4) * 9);
+        ctx.closePath();
+        ctx.fillStyle = this.isPutter ? "#70f5e6" : "#ffe059";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#16243e";
+        ctx.stroke();
+        ctx.restore();
       }
     }
 

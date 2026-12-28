@@ -449,6 +449,8 @@ function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerf
     : Math.min(1.0, Math.max(0.22, distToTargetM / Math.max(10, maxClubM)));
 
   strokesOnHole += 1;
+  const launchYaw = getAimYaw() + aimOffsetRad;
+  flightDir.set(Math.sin(launchYaw), 0, -Math.cos(launchYaw)).normalize();
   camMode = "flight";
   teePeg.visible = false;
   document.getElementById("spin-popover").classList.add("is-hidden");
@@ -464,7 +466,7 @@ function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerf
   const curlTxt = Math.abs(curlRatio) > 0.18 ? (curlRatio < 0 ? " · FADE" : " · DRAW") : "";
   showCallout(tagTxt, `${club.name}${curlTxt}`, 1800);
 
-  physics.launch(hole, club, getAimYaw() + aimOffsetRad, basePower * pullPower, curlRatio, needleErr, lie, isPerfect, spinAdjust);
+  physics.launch(hole, club, launchYaw, basePower * pullPower, curlRatio, needleErr, lie, isPerfect, spinAdjust);
   renderHUD();
 }
 
@@ -568,12 +570,15 @@ function hideCallout() {
 }
 
 // ============================================================================
-// CAMERA CHOREOGRAPHY + IN-WORLD 3D PIN DISTANCE TAG PROJECTION
+// BALL-LOCKED CAMERA CHOREOGRAPHY + IN-WORLD 3D PIN DISTANCE TAG PROJECTION
 // ============================================================================
 const desiredCamPos = new THREE.Vector3();
 const desiredCamLook = new THREE.Vector3();
 const smoothLook = new THREE.Vector3();
+const flightDir = new THREE.Vector3(0, 0, -1);
+const ballNdcVec = new THREE.Vector3();
 const pinProjVec = new THREE.Vector3();
+let slingLookBiasY = 0;
 const pinTagEl = document.getElementById("pin-flag-tag");
 const pinYdsEl = document.getElementById("pin-flag-yds");
 
@@ -598,28 +603,45 @@ function updateProjectedPinTag() {
   pinYdsEl.textContent = distM < 25 ? `${distM.toFixed(1)}m` : `${Math.round(distM * YARDS_PER_M)}y`;
 }
 
-function computeCameraTargets() {
+function computeCameraTargets(dt = 0.016) {
   const hole = getHole();
   const yaw = getAimYaw();
   const dirX = Math.sin(yaw), dirZ = -Math.cos(yaw);
   const surf = sampleTerrain(hole, physics.pos.x, physics.pos.z).surface;
   const distToPin = physics.getDistanceToPinM(hole);
+  const ballGroundY = activeWorld
+    ? activeWorld.getExactMeshY(physics.pos.x, physics.pos.z)
+    : sampleTerrain(hole, physics.pos.x, physics.pos.z).y;
+  const ballY = Math.max(physics.pos.y, ballGroundY + BALL_RADIUS);
 
   if (camMode === "flight") {
+    // Gently steer flight heading only when moving cleanly forward (NEVER whips on hills/bunkers!)
     const vx = physics.vel.x, vz = physics.vel.z;
     const hSpd = Math.hypot(vx, vz);
-    const bx = hSpd > 0.8 ? -vx / hSpd : -dirX;
-    const bz = hSpd > 0.8 ? -vz / hSpd : -dirZ;
-    const nearG = distToPin < 28 && physics.hasLanded;
-    const back = nearG ? 10.0 : 18.5;
-    const up = nearG ? 5.0 : 8.2;
-    const cx = physics.pos.x + bx * back;
-    const cz = physics.pos.z + bz * back;
-    desiredCamPos.set(cx, Math.max(physics.pos.y + up, sampleTerrain(hole, cx, cz).y + 2.8), cz);
+    if (hSpd > 3.5) {
+      const blend = 1 - Math.exp(-2.2 * dt);
+      flightDir.x += (vx / hSpd - flightDir.x) * blend;
+      flightDir.z += (vz / hSpd - flightDir.z) * blend;
+      const fl = Math.hypot(flightDir.x, flightDir.z) || 1;
+      flightDir.x /= fl;
+      flightDir.z /= fl;
+    }
+
+    const alt = Math.max(0, ballY - ballGroundY);
+    const nearGreen = (distToPin < 30 && physics.hasLanded) || (distToPin < 16);
+    // Dynamically pull back & rise with altitude so high wedge/driver arcs NEVER leave portrait frame!
+    const back = nearGreen ? Math.max(7.2, Math.min(13.5, distToPin * 0.42 + 5.0)) : 11.2 + alt * 0.56;
+    const up = nearGreen ? Math.max(3.6, alt * 0.45 + 4.4) : 3.8 + alt * 0.40;
+    const cx = physics.pos.x - flightDir.x * back;
+    const cz = physics.pos.z - flightDir.z * back;
+    const camGround = sampleTerrain(hole, cx, cz).y;
+    desiredCamPos.set(cx, Math.max(ballY + up, camGround + 2.6), cz);
+
+    // Lock gaze TIGHTLY onto the golf ball itself (+ tiny forward lead) so ball NEVER escapes focus!
     desiredCamLook.set(
-      THREE.MathUtils.lerp(physics.pos.x, targetPos.x, 0.25),
-      THREE.MathUtils.lerp(physics.pos.y, targetPos.y + 0.8, 0.2),
-      THREE.MathUtils.lerp(physics.pos.z, targetPos.z, 0.25)
+      physics.pos.x + flightDir.x * (nearGreen ? 0.6 : 1.5),
+      ballY + 0.35,
+      physics.pos.z + flightDir.z * (nearGreen ? 0.6 : 1.5)
     );
     return;
   }
@@ -636,25 +658,29 @@ function computeCameraTargets() {
     return;
   }
 
-  // Hero Golf Clash Low-Angle Behind-the-Ball Camera!
+  // Hero Behind-the-Ball Camera: mathematically framed so 3D ball ALWAYS stays clearly visible ABOVE the sling!
   const isPutting = surf === "green" || distToPin < 22;
-  const back = isPutting ? Math.min(7.8, Math.max(4.4, distToPin * 0.42)) : 9.4;
-  const up = isPutting ? 2.4 : 3.2;
+  const back = isPutting ? Math.min(7.8, Math.max(4.8, distToPin * 0.44)) : 10.2;
+  const up = isPutting ? 2.35 : 2.85;
   const cx = physics.pos.x - dirX * back;
   const cz = physics.pos.z - dirZ * back;
-  desiredCamPos.set(cx, Math.max(physics.pos.y + up, sampleTerrain(hole, cx, cz).y + 1.8), cz);
+  const camGround = sampleTerrain(hole, cx, cz).y;
+  desiredCamPos.set(cx, Math.max(ballY + up, camGround + 1.8), cz);
 
-  const lookDist = isPutting ? Math.min(distToPin + 1.5, 16) : 64;
+  const lookDist = isPutting ? Math.min(distToPin + 1.5, 16) : 56;
   const lx = physics.pos.x + dirX * lookDist;
   const lz = physics.pos.z + dirZ * lookDist;
-  const ly = isPutting
-    ? sampleTerrain(hole, hole.pin.x, hole.pin.z).y + 0.3
-    : THREE.MathUtils.lerp(physics.pos.y, sampleTerrain(hole, targetPos.x, targetPos.z).y, 0.6) + 2.2;
-  desiredCamLook.set(lx, ly, lz);
+  const rawLookY = isPutting
+    ? sampleTerrain(hole, hole.pin.x, hole.pin.z).y - 0.15
+    : THREE.MathUtils.lerp(ballY, sampleTerrain(hole, targetPos.x, targetPos.z).y, 0.45) - 1.1;
+  // Clamp vertical look pitch relative to ballY + persistent NDC framing bias so steep hills NEVER hide ball behind sling!
+  const clampedLookY = THREE.MathUtils.clamp(rawLookY, ballY - 6.0, ballY + 0.6) + slingLookBiasY;
+  desiredCamLook.set(lx, clampedLookY, lz);
 }
 
 function snapCamera(immediate = false) {
-  computeCameraTargets();
+  slingLookBiasY = 0;
+  computeCameraTargets(0.016);
   if (immediate) {
     camera.position.copy(desiredCamPos);
     smoothLook.copy(desiredCamLook);
@@ -824,244 +850,8 @@ function drawHoleMiniMap() {
   ctx.stroke();
 }
 
-function drawEstatePlanMap() {
-  const canvas = document.getElementById("estate-map-canvas");
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width, H = canvas.height;
-
-  // 1) Sunlit 2.5D Anime Tropical Golf Valley Base (ZERO dark radar wireframe!)
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0.0, "#50be68");
-  bg.addColorStop(0.5, "#65d172");
-  bg.addColorStop(1.0, "#46b460");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
-  // Subtle mowed resort contour bands across the valley
-  ctx.fillStyle = "rgba(255, 255, 224, 0.09)";
-  for (let i = 0; i < 12; i++) {
-    ctx.beginPath();
-    ctx.ellipse(W * 0.45, H * 0.55, 110 + i * 76, 68 + i * 44, -0.14, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(255, 252, 224, 0.14)";
-    ctx.lineWidth = 10;
-    ctx.stroke();
-  }
-
-  // 2) West Jack Nicklaus Mountain Foothills (Layered sunlit emerald ridges!)
-  const drawHill = (cx, cy, rx, ry, col) => {
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, -0.22, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  drawHill(W * 0.14, H * 0.44, 240, 210, "#379e54");
-  drawHill(W * 0.12, H * 0.36, 175, 145, "#2d8c49");
-  drawHill(W * 0.08, H * 0.72, 170, 130, "#359851");
-  // South Valley B wooded amphitheater rim
-  drawHill(W * 0.54, H * 0.94, 290, 95, "#369b53");
-
-  // 3) East Sparkling Turquoise Kaeng Krachan Lakes & Cream Sand Shores
-  const drawPond = (nx, ny, rx, ry, rot = 0) => {
-    ctx.save();
-    ctx.translate(nx * W, ny * H);
-    ctx.rotate(rot);
-    // Warm cream sandy beach shoreline
-    ctx.fillStyle = "#f7ecc8";
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx + 5, ry + 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Sparkling turquoise reservoir water
-    const wg = ctx.createRadialGradient(-rx * 0.25, -ry * 0.25, 4, 0, 0, rx * 1.1);
-    wg.addColorStop(0, "#70e4ff");
-    wg.addColorStop(0.55, "#26a3e8");
-    wg.addColorStop(1, "#1670b8");
-    ctx.fillStyle = wg;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#164e82";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    // Crisp anime water glint streaks
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(-rx * 0.42, -ry * 0.2);
-    ctx.lineTo(rx * 0.12, -ry * 0.2);
-    ctx.moveTo(-rx * 0.15, ry * 0.18);
-    ctx.lineTo(rx * 0.32, ry * 0.18);
-    ctx.stroke();
-    ctx.restore();
-  };
-  drawPond(0.87, 0.30, 62, 40, -0.15);
-  drawPond(0.73, 0.33, 27, 17, 0.2);
-  drawPond(0.72, 0.47, 25, 16, -0.3);
-  drawPond(0.80, 0.55, 22, 14, 0.1);
-  drawPond(0.71, 0.70, 30, 14, 0.15);
-
-  // 4) Cute 2.5D Anime Tree Clusters Framing Mountain & Valley Borders
-  const trees = [
-    [0.05,0.22,12],[0.09,0.28,14],[0.06,0.44,13],[0.10,0.58,15],[0.07,0.74,14],[0.15,0.82,13],
-    [0.24,0.86,12],[0.36,0.88,14],[0.44,0.22,11],[0.50,0.20,13],[0.60,0.21,12],[0.88,0.74,14],
-    [0.93,0.62,13],[0.92,0.84,15],[0.82,0.86,12],[0.34,0.68,12],[0.18,0.18,11]
-  ];
-  for (const [tx, ty, tr] of trees) {
-    const x = tx * W, y = ty * H;
-    ctx.fillStyle = "rgba(18, 62, 34, 0.28)";
-    ctx.beginPath(); ctx.ellipse(x + 3, y + tr * 0.65, tr * 0.9, tr * 0.45, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#1b7a42";
-    ctx.strokeStyle = "#124228";
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(x, y, tr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#62db78";
-    ctx.beginPath(); ctx.arc(x - tr * 0.25, y - tr * 0.25, tr * 0.55, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // 5) Winding 2.5D Tour Fairway Trails (Ivory outline + Course Color!)
-  const loopColors = { C: "#ffbe2e", A: "#26a8f0", B: "#22b866" };
-  for (const code of ["C", "A", "B"]) {
-    const ch = getCourseHoles(code);
-    const isAct = code === activeCourseTab;
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.globalAlpha = isAct ? 1.0 : 0.48;
-    ctx.beginPath();
-    ch.forEach((h, idx) => {
-      const x = h.mapPos[0] * W, y = h.mapPos[1] * H;
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    if (isAct) {
-      ctx.strokeStyle = "#fffcf0";
-      ctx.lineWidth = 10;
-      ctx.stroke();
-      ctx.strokeStyle = "#16243e";
-      ctx.lineWidth = 6.5;
-      ctx.stroke();
-      ctx.strokeStyle = loopColors[code];
-      ctx.lineWidth = 4;
-      ctx.stroke();
-    } else {
-      ctx.strokeStyle = "#fffcf0";
-      ctx.lineWidth = 4;
-      ctx.setLineDash([6, 6]);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // 6) Cute Illustrated 2.5D Clubhouse Pavilion (Positioned cleanly at 0.545, 0.365 — ZERO overlap with C9!)
-  const chx = W * 0.545, chy = H * 0.365;
-  ctx.fillStyle = "rgba(16, 42, 28, 0.3)";
-  ctx.beginPath(); ctx.ellipse(chx, chy + 14, 20, 7, 0, 0, Math.PI * 2); ctx.fill();
-  // Ivory walls
-  ctx.fillStyle = "#fffcf0";
-  ctx.strokeStyle = "#16243e";
-  ctx.lineWidth = 2.4;
-  ctx.fillRect(chx - 13, chy - 2, 26, 14);
-  ctx.strokeRect(chx - 13, chy - 2, 26, 14);
-  // Warm Terracotta Roof
-  ctx.fillStyle = "#e85d44";
-  ctx.beginPath();
-  ctx.moveTo(chx - 18, chy);
-  ctx.lineTo(chx, chy - 14);
-  ctx.lineTo(chx + 18, chy);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  // Clean Pill Tag ABOVE Roof (Zero collision with C9 or A1!)
-  const drawPillLabel = (txt, px, py, bgCol, txtCol = "#16243e") => {
-    ctx.font = `800 11.5px ${APPLE_NUM}`;
-    const tw = ctx.measureText(txt).width + 18;
-    const th = 22;
-    ctx.fillStyle = bgCol;
-    ctx.strokeStyle = "#16243e";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(px - tw * 0.5, py - th * 0.5, tw, th, 11);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = txtCol;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(txt, px, py + 0.5);
-  };
-  drawPillLabel("CLUBHOUSE", chx, chy - 26, "#fffcf0", "#16243e");
-
-  // Clean Zone Pill Banners (iPhone SF Mono!)
-  drawPillLabel("MOUNTAIN C · JACK NICKLAUS", W * 0.24, 24, "#ffe26b", "#16243e");
-  drawPillLabel("LAKE A · EAST RESERVOIR", W * 0.77, 24, "#7ae4ff", "#16243e");
-  drawPillLabel("VALLEY B · SOUTH BOWL", W * 0.55, H - 20, "#96f2a8", "#16243e");
-
-  // 7) Tactile 2.5D Game Stage Nodes (C1..C9, A1..A9, B1..B9)
-  const curId = getHole().id;
-  for (const h of HOLES_27) {
-    const x = h.mapPos[0] * W, y = h.mapPos[1] * H;
-    const isCur = h.id === curId;
-    const isTab = h.course === activeCourseTab;
-    const isPlayed = !!scoreMap[h.id];
-    const r = isCur ? 17 : isTab ? 13.5 : 8.5;
-
-    // Grounded drop shadow
-    ctx.fillStyle = "rgba(16, 34, 52, 0.34)";
-    ctx.beginPath();
-    ctx.arc(x, y + 3, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Glowing golden halo ring around currently selected hole
-    if (isCur) {
-      ctx.beginPath();
-      ctx.arc(x, y, r + 5, 0, Math.PI * 2);
-      ctx.strokeStyle = "#fffcf0";
-      ctx.lineWidth = 3.5;
-      ctx.stroke();
-    }
-
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = isCur
-      ? "#fffcf0"
-      : isPlayed
-        ? "#ffd44d"
-        : isTab
-          ? "#16243e"
-          : "rgba(22, 36, 62, 0.72)";
-    ctx.fill();
-    ctx.lineWidth = isCur ? 3.2 : 2.4;
-    ctx.strokeStyle = isCur ? "#16243e" : isTab ? "#fffcf0" : loopColors[h.course];
-    ctx.stroke();
-
-    if (isTab || isCur) {
-      ctx.font = `800 ${isCur ? 11.5 : 10.5}px ${APPLE_NUM}`;
-      ctx.fillStyle = isCur || isPlayed ? "#16243e" : "#ffffff";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(h.id, x, y + 0.5);
-    }
-  }
-}
-
-document.getElementById("estate-map-canvas").addEventListener("click", (e) => {
-  const canvas = e.currentTarget;
-  const rect = canvas.getBoundingClientRect();
-  const mx = ((e.clientX - rect.left) / rect.width) * canvas.width;
-  const my = ((e.clientY - rect.top) / rect.height) * canvas.height;
-  let best = null, bestD = 26;
-  for (let i = 0; i < HOLES_27.length; i++) {
-    const h = HOLES_27[i];
-    const d = Math.hypot(h.mapPos[0] * canvas.width - mx, h.mapPos[1] * canvas.height - my);
-    if (d < bestD) { bestD = d; best = i; }
-  }
-  if (best !== null) {
-    document.getElementById("map-modal").classList.add("is-hidden");
-    loadHole(best);
-  }
-});
-
 // ============================================================================
-// HUD & MODALS
+// HUD & CANDY CRUSH WINDING 27-HOLE SAGA MAP RENDERER (3 SCENIC WORLDS, ZERO GRID!)
 // ============================================================================
 function renderHUD() {
   const t = I18N[lang];
@@ -1131,10 +921,142 @@ function renderHUD() {
   }
 }
 
+const SAGA_NODES_XY = [
+  // Winding vertical S-curve from bottom Hole 1 (Clubhouse Start) up to top Hole 9 (Summit Finish)!
+  { x: 50, y: 1060 }, // Hole 1
+  { x: 26, y: 950  }, // Hole 2
+  { x: 64, y: 840  }, // Hole 3
+  { x: 76, y: 720  }, // Hole 4
+  { x: 34, y: 615  }, // Hole 5
+  { x: 24, y: 500  }, // Hole 6
+  { x: 66, y: 395  }, // Hole 7
+  { x: 72, y: 275  }, // Hole 8
+  { x: 46, y: 155  }, // Hole 9
+];
+
+function buildSagaScenerySvg(courseCode) {
+  // Smooth cubic Bezier winding road passing cleanly through all 9 SAGA_NODES_XY points (viewBox 0 0 400 1200)
+  const pts = SAGA_NODES_XY.map((p) => [p.x * 4, p.y]);
+  let pathD = `M ${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[i + 1];
+    const cy = (y0 + y1) * 0.5;
+    pathD += ` C ${x0} ${cy}, ${x1} ${cy}, ${x1} ${y1}`;
+  }
+
+  const themes = {
+    C: {
+      bgTop: "#49b86c", bgMid: "#62cf72", bgBot: "#3aa65c",
+      hill1: "#2f8f4e", hill2: "#3ca65a",
+      roadBorder: "#6b471e", roadFill: "#f7e5b4", roadCenter: "#fff8df",
+      water: "#2ca8eb",
+      extraScenery: `
+        <!-- Dramatic Jack Nicklaus Mountain Ridges & Terraced Emerald Hills -->
+        <path d="M 0 0 L 400 0 L 400 220 Q 290 155, 195 215 Q 95 275, 0 185 Z" fill="#2c824c" opacity="0.72"/>
+        <ellipse cx="42" cy="340" rx="115" ry="90" fill="#359c56" opacity="0.65"/>
+        <ellipse cx="365" cy="540" rx="120" ry="110" fill="#2e8e4f" opacity="0.62"/>
+        <ellipse cx="36" cy="790" rx="110" ry="95" fill="#329452" opacity="0.62"/>
+        <ellipse cx="355" cy="960" rx="108" ry="86" fill="#2d8c4d" opacity="0.58"/>
+        <!-- Sparkling Mountain Tarn Pond near Hole C7 -->
+        <ellipse cx="104" cy="355" rx="64" ry="38" fill="#f7ecc8"/>
+        <ellipse cx="104" cy="355" rx="57" ry="32" fill="#2ca8eb" stroke="#164e82" stroke-width="3"/>
+        <path d="M 76 348 L 116 348 M 96 364 L 130 364" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+      `,
+    },
+    A: {
+      bgTop: "#3fb8a8", bgMid: "#5ad488", bgBot: "#42ba70",
+      hill1: "#2da67a", hill2: "#3ec27a",
+      roadBorder: "#6b471e", roadFill: "#f8e8be", roadCenter: "#fffbe6",
+      water: "#26a8f0",
+      extraScenery: `
+        <!-- Sparkling Kaeng Krachan East Reservoir Lagoons & Sandy Beaches -->
+        <ellipse cx="330" cy="180" rx="112" ry="74" fill="#f7ecc8"/>
+        <ellipse cx="330" cy="180" rx="103" ry="66" fill="#26a8f0" stroke="#164e82" stroke-width="3.5"/>
+        <path d="M 276 168 L 348 168 M 308 192 L 368 192" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
+        <ellipse cx="70" cy="495" rx="106" ry="72" fill="#f7ecc8"/>
+        <ellipse cx="70" cy="495" rx="97" ry="64" fill="#26a8f0" stroke="#164e82" stroke-width="3.5"/>
+        <path d="M 28 486 L 96 486 M 54 508 L 110 508" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
+        <ellipse cx="335" cy="790" rx="108" ry="68" fill="#f7ecc8"/>
+        <ellipse cx="335" cy="790" rx="99" ry="60" fill="#26a8f0" stroke="#164e82" stroke-width="3.5"/>
+        <path d="M 288 780 L 352 780 M 310 802 L 366 802" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
+      `,
+    },
+    B: {
+      bgTop: "#44b362", bgMid: "#6bd46e", bgBot: "#3aa156",
+      hill1: "#2d8a47", hill2: "#3b9e52",
+      roadBorder: "#6b471e", roadFill: "#f6e4b2", roadCenter: "#fff7dc",
+      water: "#2aa8e8",
+      extraScenery: `
+        <!-- Lush Valley B Rainforest Bowl & Winding Stream -->
+        <path d="M 380 280 Q 210 380, 120 490 Q 40 600, 340 730 Q 420 790, 360 930" fill="none" stroke="#f7ecc8" stroke-width="40" stroke-linecap="round"/>
+        <path d="M 380 280 Q 210 380, 120 490 Q 40 600, 340 730 Q 420 790, 360 930" fill="none" stroke="#2aa8e8" stroke-width="28" stroke-linecap="round"/>
+        <path d="M 380 280 Q 210 380, 120 490 Q 40 600, 340 730 Q 420 790, 360 930" fill="none" stroke="#a6f0ff" stroke-width="5" stroke-dasharray="14 26" stroke-linecap="round" opacity="0.72"/>
+      `,
+    },
+  };
+  const th = themes[courseCode] || themes.C;
+
+  // Stylized 2.5D anime tree clusters placed cleanly off the winding path
+  const treeCoords = [
+    [42,140,18],[346,120,20],[364,255,17],[46,270,19],[356,395,21],[42,415,17],
+    [352,620,19],[48,665,20],[354,845,18],[48,895,20],[342,1025,21],[58,1055,18],
+    [220,280,15],[188,520,16],[225,745,15],[155,955,16]
+  ];
+  const treesSvg = treeCoords.map(([tx, ty, r]) => `
+    <g>
+      <ellipse cx="${tx + 4}" cy="${ty + r * 0.72}" rx="${r * 0.9}" ry="${r * 0.45}" fill="#123d24" opacity="0.28"/>
+      <circle cx="${tx}" cy="${ty}" r="${r}" fill="#1b8245" stroke="#134529" stroke-width="3"/>
+      <circle cx="${tx - r * 0.28}" cy="${ty - r * 0.28}" r="${r * 0.56}" fill="#68e07c"/>
+    </g>
+  `).join("");
+
+  // Cute 2.5D Clubhouse Gate at Bottom Start (below Hole 1!)
+  const clubhouseSvg = `
+    <g transform="translate(200, 1146)">
+      <ellipse cx="0" cy="18" rx="44" ry="12" fill="#123d24" opacity="0.28"/>
+      <rect x="-26" y="-4" width="52" height="24" rx="4" fill="#fffcf0" stroke="#16243e" stroke-width="3.2"/>
+      <rect x="-8" y="4" width="16" height="16" rx="3" fill="#8f5424" stroke="#16243e" stroke-width="2.2"/>
+      <polygon points="-36,0 0,-26 36,0" fill="#e85843" stroke="#16243e" stroke-width="3.2" stroke-linejoin="round"/>
+      <circle cx="0" cy="-12" r="4.5" fill="#ffd84d" stroke="#16243e" stroke-width="1.8"/>
+    </g>
+  `;
+
+  return `
+    <svg class="gc-saga-bg" viewBox="0 0 400 1200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sgBg" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="${th.bgTop}"/>
+          <stop offset="52%" stop-color="${th.bgMid}"/>
+          <stop offset="100%" stop-color="${th.bgBot}"/>
+        </linearGradient>
+      </defs>
+      <rect width="400" height="1200" fill="url(#sgBg)"/>
+      <!-- Soft mowed diagonal golf stripes -->
+      <g opacity="0.09" stroke="#ffffff" stroke-width="28">
+        <line x1="-60" y1="120" x2="460" y2="20"/>
+        <line x1="-60" y1="280" x2="460" y2="180"/>
+        <line x1="-60" y1="440" x2="460" y2="340"/>
+        <line x1="-60" y1="600" x2="460" y2="500"/>
+        <line x1="-60" y1="760" x2="460" y2="660"/>
+        <line x1="-60" y1="920" x2="460" y2="820"/>
+        <line x1="-60" y1="1080" x2="460" y2="980"/>
+      </g>
+      ${th.extraScenery}
+      <!-- Winding Candy-Crush Fairway Cobblestone Trail! -->
+      <path d="${pathD}" fill="none" stroke="rgba(16, 42, 28, 0.25)" stroke-width="42" stroke-linecap="round" transform="translate(0, 6)"/>
+      <path d="${pathD}" fill="none" stroke="${th.roadBorder}" stroke-width="38" stroke-linecap="round"/>
+      <path d="${pathD}" fill="none" stroke="${th.roadFill}" stroke-width="30" stroke-linecap="round"/>
+      <path d="${pathD}" fill="none" stroke="${th.roadCenter}" stroke-width="6" stroke-dasharray="14 14" stroke-linecap="round" opacity="0.9"/>
+      ${treesSvg}
+      ${clubhouseSvg}
+    </svg>
+  `;
+}
+
 function render27HoleModal() {
-  const t = I18N[lang];
   document.getElementById("map-modal-title").textContent =
-    lang === "th" ? "เลือกหลุมออกรอบ 27 หลุม" : "Select 27-Hole Tour Stage";
+    lang === "th" ? "เส้นทางด่าน 27 หลุม" : "27-Hole Saga Tour";
 
   const tabLabels = {
     C: lang === "th" ? "ภูเขา C" : "Mountain C",
@@ -1149,37 +1071,60 @@ function render27HoleModal() {
   });
 
   const curId = getHole().id;
-  const grid = document.getElementById("hole-grid");
-  grid.innerHTML = getCourseHoles(activeCourseTab).map((h) => {
+  const holes = getCourseHoles(activeCourseTab);
+  const world = document.getElementById("saga-world");
+
+  const courseBannerTxt =
+    activeCourseTab === "C"
+      ? (lang === "th" ? "🏔️ คอร์สภูเขา · Jack Nicklaus" : "🏔️ Mountain C · Jack Nicklaus")
+      : activeCourseTab === "A"
+        ? (lang === "th" ? "💧 คอร์สทะเลสาบ · East Reservoir" : "💧 Lake A · East Reservoir")
+        : (lang === "th" ? "🌿 คอร์สหุบเขา · Rainforest Bowl" : "🌿 Valley B · Rainforest Bowl");
+
+  const nodesHtml = holes.map((h, i) => {
+    const pos = SAGA_NODES_XY[i] || { x: 50, y: 1000 - i * 110 };
     const sc = scoreMap[h.id];
     const diff = sc ? sc.strokes - h.par : null;
-    const starsCount = !sc ? 0 : diff <= -1 ? 3 : diff === 0 ? 2 : 1;
-    const starsHtml = [1, 2, 3]
-      .map((n) => (n <= starsCount ? "★" : '<span class="off">★</span>'))
-      .join("");
-    const scoreCls = !sc ? "unplayed" : diff > 0 ? "over" : "";
-    const scoreBadge = sc ? `${sc.strokes} (${formatToPar(diff)})` : `HCP ${h.hcp}`;
-    const playLbl = h.id === curId ? (lang === "th" ? "กำลังเล่น" : "PLAYING") : "PLAY ▶";
+    const isCur = h.id === curId;
+    const stars = !sc ? 0 : diff <= -1 ? 3 : diff === 0 ? 2 : 1;
+    const cls = [
+      "gc-stage-node",
+      isCur ? "is-active" : "",
+      sc && diff <= 0 ? "is-done" : "",
+      sc && diff > 0 ? "is-over" : "",
+    ].filter(Boolean).join(" ");
+
+    const starsHtml = [1, 2, 3].map((n) => {
+      const m = n === 2 ? " mid" : "";
+      const off = n > stars ? " off" : "";
+      return `<span class="gc-sn-star${m}${off}">★</span>`;
+    }).join("");
+
+    const miniScore = sc ? `<span class="gc-sn-score-mini">${formatToPar(diff)}</span>` : "";
+    const crown = h.signature ? `<span class="gc-sn-crown" aria-hidden="true">👑</span>` : "";
+    const playPin = isCur ? `<span class="gc-sn-play-pin">${lang === "th" ? "ด่านนี้!" : "PLAY!"}</span>` : "";
+
     return `
-      <button class="gc-hcard ${h.id === curId ? "active" : ""}" data-hid="${h.id}" type="button">
-        <div class="gc-hc-top">
-          <span class="gc-hc-id">${h.id}${h.signature ? " ★" : ""}</span>
-          <span class="gc-hc-stars" aria-label="${starsCount} stars">${starsHtml}</span>
+      <button class="${cls}" data-hid="${h.id}" type="button" style="left:${pos.x}%;top:${pos.y}px">
+        ${playPin}
+        <div class="gc-sn-stars">${starsHtml}</div>
+        <div class="gc-sn-orb">
+          ${crown}
+          <span class="gc-sn-code">${h.id}</span>
+          ${miniScore}
         </div>
-        <div class="gc-hc-mid">
-          <span class="gc-hc-yds">${h.blue}y</span>
-          <span class="gc-hc-par">PAR ${h.par}</span>
-        </div>
-        <div class="gc-hc-shape">${lang === "th" ? h.shapeTh : h.shapeEn}</div>
-        <div class="gc-hc-foot">
-          <span class="gc-hc-score ${scoreCls}">${scoreBadge}</span>
-          <span class="gc-hc-play">${playLbl}</span>
-        </div>
+        <span class="gc-sn-tag">PAR ${h.par} · ${h.blue}y</span>
       </button>
     `;
   }).join("");
 
-  grid.querySelectorAll(".gc-hcard").forEach((btn) => {
+  world.innerHTML = `
+    ${buildSagaScenerySvg(activeCourseTab)}
+    <div class="gc-saga-banner" style="top:18px">${courseBannerTxt}</div>
+    ${nodesHtml}
+  `;
+
+  world.querySelectorAll(".gc-stage-node").forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = HOLES_27.findIndex((h) => h.id === btn.dataset.hid);
       document.getElementById("map-modal").classList.add("is-hidden");
@@ -1187,7 +1132,15 @@ function render27HoleModal() {
     });
   });
 
-  drawEstatePlanMap();
+  // Smoothly scroll the winding Candy-Crush road right to the active hole (or Hole 1 at bottom!)
+  const vp = document.getElementById("saga-viewport");
+  requestAnimationFrame(() => {
+    const activeEl = world.querySelector(".gc-stage-node.is-active") || world.querySelector(".gc-stage-node");
+    if (activeEl && vp) {
+      const targetTop = Math.max(0, activeEl.offsetTop - vp.clientHeight * 0.55);
+      vp.scrollTo({ top: targetTop, behavior: "instant" });
+    }
+  });
 }
 
 let lastCardCanvas = null;
@@ -1372,11 +1325,30 @@ function animate() {
     syncBallVisual();
   }
 
-  computeCameraTargets();
-  const lerpK = camMode === "flight" ? 1 - Math.exp(-5.4 * dt) : 1 - Math.exp(-7.2 * dt);
-  camera.position.lerp(desiredCamPos, lerpK);
-  smoothLook.lerp(desiredCamLook, lerpK);
+  computeCameraTargets(dt);
+  const posK = camMode === "flight" ? 1 - Math.exp(-9.5 * dt) : 1 - Math.exp(-7.5 * dt);
+  const lookK = camMode === "flight" ? 1 - Math.exp(-18.0 * dt) : 1 - Math.exp(-10.0 * dt);
+  camera.position.lerp(desiredCamPos, posK);
+  smoothLook.lerp(desiredCamLook, lookK);
   camera.lookAt(smoothLook);
+
+  // Hard Screen-Space Ball Focus Guard:
+  // 1) In flight: mathematically guarantees the golf ball NEVER escapes central camera focus on fast drives/bounces!
+  // 2) In sling: smoothly adjusts persistent slingLookBiasY so 3D ball ALWAYS stays clearly framed above the sling!
+  if (ballMesh.visible) {
+    ballNdcVec.copy(ballMesh.position).project(camera);
+    if (camMode === "flight") {
+      if (ballNdcVec.z > 1 || Math.abs(ballNdcVec.x) > 0.48 || ballNdcVec.y < -0.42 || ballNdcVec.y > 0.48) {
+        smoothLook.lerp(ballMesh.position, 0.72);
+        camera.lookAt(smoothLook);
+      }
+    } else if (camMode === "sling") {
+      if (ballNdcVec.y < -0.38 || ballNdcVec.y > -0.14) {
+        const err = ballNdcVec.y < -0.38 ? (ballNdcVec.y + 0.30) : (ballNdcVec.y + 0.18);
+        slingLookBiasY = THREE.MathUtils.clamp(slingLookBiasY + err * 24.0 * dt, -14.0, 8.0);
+      }
+    }
+  }
 
   renderer.render(scene, camera);
   updateProjectedPinTag();

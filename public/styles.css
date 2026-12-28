@@ -525,7 +525,55 @@ html, body {
   border-radius: 22px; display: flex; flex-direction: column; overflow: hidden;
   box-shadow: 0 20px 44px rgba(10, 22, 42, 0.52);
 }
+/* Custom Game-Themed Slim Scrollbars (ZERO ugly Windows grey boxy scrollbars!
+   Note: scrollbar-width/scrollbar-color scoped strictly to non-webkit browsers so Chrome/Edge/Safari use pill ::-webkit-scrollbar!) */
+@supports not selector(::-webkit-scrollbar) {
+  .gc-modal-body,
+  .gc-saga-viewport,
+  .gc-club-drawer {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(24, 152, 90, 0.62) transparent;
+  }
+}
+.gc-modal-body::-webkit-scrollbar,
+.gc-saga-viewport::-webkit-scrollbar,
+.gc-club-drawer::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.gc-modal-body::-webkit-scrollbar-track,
+.gc-saga-viewport::-webkit-scrollbar-track,
+.gc-club-drawer::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 8px 0;
+}
+.gc-modal-body::-webkit-scrollbar-thumb,
+.gc-club-drawer::-webkit-scrollbar-thumb {
+  background: rgba(22, 138, 82, 0.54);
+  border-radius: 999px;
+}
+.gc-modal-body::-webkit-scrollbar-thumb:hover,
+.gc-club-drawer::-webkit-scrollbar-thumb:hover {
+  background: rgba(22, 138, 82, 0.85);
+}
+.gc-saga-viewport::-webkit-scrollbar-thumb {
+  background: rgba(255, 252, 240, 0.78);
+  border: 1.5px solid rgba(22, 36, 62, 0.42);
+  border-radius: 999px;
+}
+.gc-saga-viewport::-webkit-scrollbar-thumb:hover {
+  background: #ffe059;
+}
+.gc-modal-body::-webkit-scrollbar-button,
+.gc-saga-viewport::-webkit-scrollbar-button,
+.gc-club-drawer::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .gc-modal-wide { width: 820px; }
+.gc-modal-saga { width: 430px; height: min(86vh, 740px); max-height: calc(100vh - 24px); }
 
 .gc-modal-head {
   padding: 12px 16px;
@@ -566,22 +614,21 @@ html, body {
 .gc-modal-body > * { flex-shrink: 0; }
 .gc-modal-sub { font-size: 13px; font-weight: 500; color: var(--gc-ink-soft); line-height: 1.45; }
 
-/* Illustrated 2.5D Resort Course Map Frame */
-.gc-estate-wrap {
-  border-radius: 16px; overflow: hidden;
-  border: 2.5px solid var(--gc-ink);
-  box-shadow: inset 0 2px 6px rgba(10, 28, 20, 0.2), 0 4px 0 rgba(22, 36, 62, 0.16);
-  background: #48b864; min-height: 164px;
+/* ============================================================================
+   CANDY CRUSH SAGA WINDING 27-HOLE STAGE PATH (ZERO CARD GRID!)
+   ============================================================================ */
+.gc-saga-tabs-bar {
+  padding: 10px 12px;
+  background: var(--gc-board);
+  border-bottom: 2.5px solid #d5e2ec;
+  flex-shrink: 0;
 }
-#estate-map-canvas { width: 100%; height: auto; aspect-ratio: 900 / 440; display: block; cursor: pointer; }
-
-/* Tactile 3D-Beveled Game Tour Tabs */
-.gc-course-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gc-course-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .gc-ctab {
-  height: 40px; padding: 0 10px; border-radius: 13px;
+  height: 36px; padding: 0 6px; border-radius: 12px;
   background: #ffffff;
   border: 2px solid #9ab2cc; border-bottom: 4px solid #7f9ab8;
-  color: var(--gc-ink); font-family: var(--font-apple-sans); font-size: 12.5px; font-weight: 700;
+  color: var(--gc-ink); font-family: var(--font-apple-sans); font-size: 11.5px; font-weight: 800;
   font-variant-numeric: tabular-nums;
   cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: transform 0.12s ease;
@@ -590,59 +637,242 @@ html, body {
 .gc-ctab.active {
   background: linear-gradient(180deg, #ffe26b 0%, #f5b92a 100%);
   color: var(--gc-ink); border-color: var(--gc-ink); border-bottom-color: #a8640c;
-  font-weight: 800;
 }
 
-/* Tactile 2.5D Game Stage Level Tiles (C1..C9 / A1..A9 / B1..B9) */
-.gc-hole-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
-.gc-hcard {
-  padding: 10px 11px; border-radius: 14px; text-align: left;
-  background: #ffffff;
-  border: 2px solid #c3d4e3; border-bottom: 4.5px solid #9db4cb;
-  color: var(--gc-ink); font-family: var(--font-apple-sans); cursor: pointer;
-  display: flex; flex-direction: column; gap: 4px;
-  transition: transform 0.12s ease, border-color 0.15s ease;
+.gc-saga-viewport {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+  -webkit-overflow-scrolling: touch;
+  background: #48b864;
 }
-.gc-hcard:hover { border-color: #1eb86b; transform: translateY(-1px); }
-.gc-hcard:active { transform: translateY(1px); }
-.gc-hcard.active {
-  background: linear-gradient(180deg, #fffbe2 0%, #fff2b8 100%);
-  border-color: var(--gc-ink); border-bottom-color: #b87314;
-  box-shadow: 0 0 0 2px rgba(255, 212, 77, 0.55);
+
+.gc-saga-world {
+  position: relative;
+  width: 100%;
+  height: 1200px;
+  overflow: hidden;
 }
-.gc-hc-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.gc-hc-id {
-  display: inline-flex; align-items: center; gap: 3px;
-  padding: 2px 8px; border-radius: 8px;
-  background: var(--gc-forest); color: #ffffff;
-  font-family: var(--font-num); font-size: 12.5px; font-weight: 800;
+.gc-saga-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Winding Candy-Crush Stage Medallion Node */
+.gc-stage-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  z-index: 3;
+  transition: transform 0.14s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+.gc-stage-node:hover { transform: translate(-50%, -50%) scale(1.06); }
+.gc-stage-node:active { transform: translate(-50%, -50%) scale(0.94); }
+
+/* 3 Arcing Golden Stars Above Each Stage Node */
+.gc-sn-stars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  margin-bottom: -4px;
+  z-index: 2;
+  pointer-events: none;
+}
+.gc-sn-star {
+  font-size: 15px;
+  line-height: 1;
+  color: #ffd84a;
+  text-shadow:
+    -1.2px -1.2px 0 #5e2b09,
+     1.2px -1.2px 0 #5e2b09,
+    -1.2px  1.2px 0 #5e2b09,
+     1.2px  1.2px 0 #5e2b09,
+     0      2px   3px rgba(22, 36, 62, 0.45);
+}
+.gc-sn-star.mid { font-size: 19px; transform: translateY(-3px); }
+.gc-sn-star.off {
+  color: rgba(255, 252, 240, 0.55);
+  text-shadow:
+    -1px -1px 0 rgba(22, 36, 62, 0.45),
+     1px -1px 0 rgba(22, 36, 62, 0.45),
+    -1px  1px 0 rgba(22, 36, 62, 0.45),
+     1px  1px 0 rgba(22, 36, 62, 0.45);
+}
+
+/* Plump 3D-Beveled Glossy Candy-Crush Circular Stage Button */
+.gc-sn-orb {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 3.5px solid var(--gc-ink);
+  box-shadow:
+    0 6px 0 rgba(22, 36, 62, 0.45),
+    0 10px 18px rgba(10, 26, 42, 0.34),
+    inset 0 5px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -5px 0 rgba(0, 0, 0, 0.16);
+  background: linear-gradient(180deg, #74d9ff 0%, #2a95e8 100%);
+  color: #ffffff;
+}
+.gc-sn-orb::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 14px;
+  width: 24px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.52);
+  transform: rotate(-18deg);
+  pointer-events: none;
+}
+
+.gc-stage-node.is-done .gc-sn-orb {
+  background: linear-gradient(180deg, #52e88c 0%, #16a859 100%);
+}
+.gc-stage-node.is-over .gc-sn-orb {
+  background: linear-gradient(180deg, #ffbe5c 0%, #e87a24 100%);
+}
+.gc-stage-node.is-active .gc-sn-orb {
+  width: 74px;
+  height: 74px;
+  background: linear-gradient(180deg, #ffea78 0%, #f5a61c 100%);
+  color: var(--gc-ink);
+  box-shadow:
+    0 0 0 6px rgba(255, 246, 178, 0.65),
+    0 7px 0 #7a4408,
+    0 12px 22px rgba(10, 26, 42, 0.45),
+    inset 0 6px 0 rgba(255, 255, 255, 0.65);
+  animation: gcNodePulse 1.5s ease-in-out infinite;
+}
+@keyframes gcNodePulse {
+  0%, 100% { box-shadow: 0 0 0 5px rgba(255, 246, 178, 0.72), 0 7px 0 #7a4408, 0 12px 22px rgba(10,26,42,0.45), inset 0 6px 0 rgba(255,255,255,0.65); }
+  50%      { box-shadow: 0 0 0 11px rgba(255, 246, 178, 0.25), 0 7px 0 #7a4408, 0 14px 24px rgba(10,26,42,0.5), inset 0 6px 0 rgba(255,255,255,0.65); }
+}
+
+.gc-sn-code {
+  font-family: var(--font-num);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 rgba(22, 36, 62, 0.55);
+}
+.gc-stage-node.is-active .gc-sn-code {
+  font-size: 23px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.gc-sn-score-mini {
+  font-family: var(--font-num);
+  font-size: 10px;
+  font-weight: 900;
+  margin-top: 2px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: rgba(22, 36, 62, 0.24);
   font-variant-numeric: tabular-nums;
 }
-.gc-hcard.active .gc-hc-id { background: var(--gc-ink); color: var(--gc-gold); }
-.gc-hc-stars { font-size: 12px; letter-spacing: 1px; color: #f5a61c; }
-.gc-hc-stars .off { color: #d4dce6; }
-.gc-hc-mid { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: 2px; }
-.gc-hc-yds {
-  font-family: var(--font-num); font-size: 15px; font-weight: 800;
-  color: var(--gc-ink); font-variant-numeric: tabular-nums;
+.gc-stage-node.is-active .gc-sn-score-mini {
+  background: rgba(22, 36, 62, 0.14);
+  color: var(--gc-ink);
 }
-.gc-hc-par {
-  font-family: var(--font-num); font-size: 11px; font-weight: 700;
-  color: var(--gc-ink-soft); font-variant-numeric: tabular-nums;
+
+/* Signature Hole Mini Golden Crown Badge */
+.gc-sn-crown {
+  position: absolute;
+  top: -11px;
+  right: -8px;
+  font-size: 17px;
+  filter: drop-shadow(0 2px 3px rgba(22, 36, 62, 0.55));
+  pointer-events: none;
 }
-.gc-hc-shape { font-size: 11.5px; font-weight: 500; color: #546d8a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gc-hc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
-.gc-hc-score {
-  display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 7px;
-  background: #eaf6f0; color: #0e7a48;
-  font-family: var(--font-num); font-size: 11px; font-weight: 800;
+
+/* Bouncing Active Stage Flag Pin Avatar + "PLAY!" Bubble */
+.gc-sn-play-pin {
+  position: absolute;
+  top: -42px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ff5967 0%, #d42032 100%);
+  color: #ffffff;
+  border: 2.5px solid var(--gc-ink);
+  box-shadow: 0 4px 10px rgba(10, 22, 42, 0.4);
+  font-family: var(--font-num);
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  animation: gcPinBounce 1.1s ease-in-out infinite alternate;
+}
+.gc-sn-play-pin::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%) rotate(45deg);
+  width: 9px;
+  height: 9px;
+  background: #d42032;
+  border-right: 2.5px solid var(--gc-ink);
+  border-bottom: 2.5px solid var(--gc-ink);
+}
+@keyframes gcPinBounce {
+  from { transform: translateX(-50%) translateY(0); }
+  to   { transform: translateX(-50%) translateY(-5px); }
+}
+
+/* Compact Floating Pill Tag Beneath Stage Orb */
+.gc-sn-tag {
+  margin-top: 6px;
+  padding: 2px 9px;
+  border-radius: 10px;
+  background: rgba(255, 252, 240, 0.96);
+  color: var(--gc-ink);
+  border: 2px solid var(--gc-ink);
+  box-shadow: 0 3px 0 rgba(22, 36, 62, 0.28);
+  font-family: var(--font-num);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.gc-hc-score.over { background: #fdeeee; color: #c42838; }
-.gc-hc-score.unplayed { background: #edf2f7; color: #5b728e; }
-.gc-hc-play {
-  font-family: var(--font-num); font-size: 10.5px; font-weight: 800;
-  color: #11804b; letter-spacing: 0.03em;
+
+/* World Title & Start Gate Floating Landmarks Inside Saga Path */
+.gc-saga-banner {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 16px;
+  border-radius: 16px;
+  background: var(--gc-ivory);
+  color: var(--gc-ink);
+  border: 2.5px solid var(--gc-ink);
+  border-bottom: 4.5px solid #30476e;
+  box-shadow: 0 6px 14px rgba(10, 22, 42, 0.3);
+  font-family: var(--font-apple-sans);
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  z-index: 2;
+  pointer-events: none;
 }
 
 /* SCORECARD & BOOKING (MATCHING BRIGHT IVORY GAME BOARD!) */
@@ -704,7 +934,6 @@ html, body {
 @media (max-width: 768px) {
   .gc-course-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
   .gc-ctab { height: 36px; padding: 0 5px; font-size: 11px; border-radius: 11px; }
-  .gc-hole-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gc-share-grid { grid-template-columns: 1fr; }
   .gc-card-preview canvas { max-width: 220px; margin: 0 auto; }
 }

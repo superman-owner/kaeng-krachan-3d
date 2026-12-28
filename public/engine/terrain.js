@@ -527,15 +527,7 @@ export function buildCourseWorld(scene, hole, isMobile) {
     group.add(trunks, crownsLo, crownsHi);
   }
 
-  // 5. Blue Championship Tee Markers
-  const teeY = getExactMeshY(hole.tee.x, hole.tee.z);
-  const teeMarkGeo = track(new THREE.SphereGeometry(0.16, 12, 10));
-  const teeMarkMat = track(new THREE.MeshStandardMaterial({ color: 0x2a76d2, metalness: 0.35, roughness: 0.28 }));
-  const mL = new THREE.Mesh(teeMarkGeo, teeMarkMat);
-  mL.position.set(hole.tee.x - 2.6, getExactMeshY(hole.tee.x - 2.6, hole.tee.z) + 0.14, hole.tee.z);
-  const mR = new THREE.Mesh(teeMarkGeo, teeMarkMat);
-  mR.position.set(hole.tee.x + 2.6, getExactMeshY(hole.tee.x + 2.6, hole.tee.z) + 0.14, hole.tee.z);
-  group.add(mL, mR);
+  // 5. (Blue tee marker spheres removed for clean, unobstructed portrait mobile tee view)
 
   // 6. Cup Liner + Fluttering Yellow-Gold Championship Flagstick (flush on exact triangle surface + slope!)
   const pinY = getExactMeshY(hole.pin.x, hole.pin.z);
