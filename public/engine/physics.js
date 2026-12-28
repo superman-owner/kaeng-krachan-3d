@@ -260,18 +260,23 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
       }
     } else {
       const samp = sampleTerrain(hole, p.x, p.z);
+      if (samp.surface === "water" || (club.isPutter && Math.hypot(p.x - startPos.x, p.z - startPos.z) > 34)) {
+        break;
+      }
       const n = sampleNormal(hole, p.x, p.z);
-      const mu = samp.surface === "green" ? 0.115 : 0.28;
+      const mu = samp.surface === "green" ? 0.115 : samp.surface === "bunker" ? 1.8 : 0.34;
       v.x += n.x * GRAVITY * 0.72 * dt;
       v.z += n.z * GRAVITY * 0.72 * dt;
       const spd = Math.hypot(v.x, v.z);
-      if (spd < 0.15) break;
+      if (spd < 0.18) break;
       const nextSpd = Math.max(0, spd - mu * GRAVITY * dt);
       v.x *= nextSpd / spd;
       v.z *= nextSpd / spd;
       p.x += v.x * dt;
       p.z += v.z * dt;
-      p.y = sampleTerrain(hole, p.x, p.z).y + 0.06;
+      const nextS = sampleTerrain(hole, p.x, p.z);
+      if (nextS.surface === "water") break;
+      p.y = nextS.y + 0.06;
       if (s % 2 === 0) points.push(p.clone());
       landingPos.copy(p);
 
