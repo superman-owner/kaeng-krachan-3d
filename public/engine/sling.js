@@ -9,7 +9,7 @@
 // ============================================================================
 
 const APPLE_SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro TH", "Sukhumvit Set", "Thonburi", "Inter", "Anuphan", sans-serif';
-const APPLE_MONO = '"SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, "IBM Plex Mono", "Anuphan", monospace';
+const APPLE_NUM  = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Rounded", "SF Pro Text", "Inter", "Anuphan", sans-serif';
 
 export class GolfClashSling {
   constructor(canvas, callbacks) {
@@ -301,8 +301,8 @@ export class GolfClashSling {
       ctx.strokeStyle = "#16243e";
       ctx.stroke();
 
-      // Bold Outlined Sports Power Label (iPhone SF Mono Tabular!)
-      ctx.font = `800 13.5px ${APPLE_MONO}`;
+      // Bold Outlined Sports Power Label (iPhone SF Pro Display!)
+      ctx.font = `800 13.5px ${APPLE_NUM}`;
       ctx.textAlign = "center";
       ctx.lineWidth = 4.5;
       ctx.strokeStyle = "#16243e";
@@ -405,7 +405,7 @@ export class GolfClashSling {
           const pct = Math.round(Math.abs(this.curlRatio) * 100);
           lbl = this.curlRatio < 0 ? `FADE ↷ ${pct}%` : `↶ DRAW ${pct}%`;
         }
-        ctx.font = `800 12.5px ${APPLE_MONO}`;
+        ctx.font = `800 12.5px ${APPLE_NUM}`;
         ctx.textAlign = "center";
         ctx.lineWidth = 3.5;
         ctx.strokeStyle = "#16243e";

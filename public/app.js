@@ -22,7 +22,7 @@ const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
 const STORAGE_KEY = "kkcc_27h_scores_v2";
 const APPLE_SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro TH", "Sukhumvit Set", "Thonburi", "Inter", "Anuphan", sans-serif';
-const APPLE_MONO = '"SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, "IBM Plex Mono", "Anuphan", monospace';
+const APPLE_NUM  = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Rounded", "SF Pro Text", "Inter", "Anuphan", sans-serif';
 
 // Pre-Rendered 2.5D Anime WebP Club Head Icons (< 10 KB each, preloaded for 0ms swap!)
 const CLUB_ICON_MAP = {
@@ -973,7 +973,7 @@ function drawEstatePlanMap() {
   ctx.stroke();
   // Clean Pill Tag ABOVE Roof (Zero collision with C9 or A1!)
   const drawPillLabel = (txt, px, py, bgCol, txtCol = "#16243e") => {
-    ctx.font = `800 11px ${APPLE_MONO}`;
+    ctx.font = `800 11.5px ${APPLE_NUM}`;
     const tw = ctx.measureText(txt).width + 18;
     const th = 22;
     ctx.fillStyle = bgCol;
@@ -1034,7 +1034,7 @@ function drawEstatePlanMap() {
     ctx.stroke();
 
     if (isTab || isCur) {
-      ctx.font = `800 ${isCur ? 11.5 : 10}px ${APPLE_MONO}`;
+      ctx.font = `800 ${isCur ? 11.5 : 10.5}px ${APPLE_NUM}`;
       ctx.fillStyle = isCur || isPlayed ? "#16243e" : "#ffffff";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -1137,15 +1137,15 @@ function render27HoleModal() {
     lang === "th" ? "เลือกหลุมออกรอบ 27 หลุม" : "Select 27-Hole Tour Stage";
 
   const tabLabels = {
-    C: lang === "th" ? "Mountain C" : "Mountain C",
-    A: lang === "th" ? "Lake A" : "Lake A",
-    B: lang === "th" ? "Valley B" : "Valley B",
+    C: lang === "th" ? "ภูเขา C" : "Mountain C",
+    A: lang === "th" ? "ทะเลสาบ A" : "Lake A",
+    B: lang === "th" ? "หุบเขา B" : "Valley B",
   };
   document.querySelectorAll(".gc-ctab").forEach((tab) => {
     const code = tab.dataset.course;
     tab.classList.toggle("active", code === activeCourseTab);
     const done = getCourseHoles(code).filter((h) => scoreMap[h.id]).length;
-    tab.textContent = `${tabLabels[code]} · ${done}/9 ★`;
+    tab.textContent = `${tabLabels[code]} ${done}/9 ★`;
   });
 
   const curId = getHole().id;

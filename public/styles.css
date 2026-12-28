@@ -24,11 +24,12 @@
   --gc-crimson: #f24452;
   --gc-white: #ffffff;
   --gc-ink-soft: #4e6685;
-  /* Strict iPhone / Apple HIG Font System (Text & Tabular Numerals!) */
+  /* Strict iPhone / Apple HIG Font System (SF Pro Display/Text/TH + Tabular Numerals — zero Windows Consolas typewriter fallback!) */
   --font-apple-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro TH", "Sukhumvit Set", "Thonburi", "Inter", "Anuphan", "IBM Plex Sans Thai", sans-serif;
+  --font-apple-num: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Rounded", "SF Pro Text", "Inter", "Anuphan", sans-serif;
   --font-apple-mono: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, "IBM Plex Mono", "Anuphan", monospace;
   --font-game: var(--font-apple-sans);
-  --font-num: var(--font-apple-mono);
+  --font-num: var(--font-apple-num);
   /* Crisp multi-directional anime text-stroke shadow readable on BOTH bright sky & dark trees! */
   --anime-stroke:
     -1.5px -1.5px 0 #16243e,
@@ -538,7 +539,7 @@ html, body {
   filter: drop-shadow(0 3px 5px rgba(10, 24, 18, 0.45));
 }
 .gc-modal-kicker {
-  font-family: var(--font-apple-mono); font-size: 10.5px; font-weight: 700;
+  font-family: var(--font-num); font-size: 10.5px; font-weight: 800;
   color: #fff3b0; letter-spacing: 0.08em;
   text-shadow: 0 1px 2px rgba(8, 36, 22, 0.7);
 }
@@ -614,7 +615,7 @@ html, body {
   display: inline-flex; align-items: center; gap: 3px;
   padding: 2px 8px; border-radius: 8px;
   background: var(--gc-forest); color: #ffffff;
-  font-family: var(--font-apple-mono); font-size: 12.5px; font-weight: 800;
+  font-family: var(--font-num); font-size: 12.5px; font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 .gc-hcard.active .gc-hc-id { background: var(--gc-ink); color: var(--gc-gold); }
@@ -622,11 +623,11 @@ html, body {
 .gc-hc-stars .off { color: #d4dce6; }
 .gc-hc-mid { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: 2px; }
 .gc-hc-yds {
-  font-family: var(--font-apple-mono); font-size: 14px; font-weight: 800;
+  font-family: var(--font-num); font-size: 15px; font-weight: 800;
   color: var(--gc-ink); font-variant-numeric: tabular-nums;
 }
 .gc-hc-par {
-  font-family: var(--font-apple-mono); font-size: 11px; font-weight: 700;
+  font-family: var(--font-num); font-size: 11px; font-weight: 700;
   color: var(--gc-ink-soft); font-variant-numeric: tabular-nums;
 }
 .gc-hc-shape { font-size: 11.5px; font-weight: 500; color: #546d8a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -634,14 +635,14 @@ html, body {
 .gc-hc-score {
   display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 7px;
   background: #eaf6f0; color: #0e7a48;
-  font-family: var(--font-apple-mono); font-size: 11px; font-weight: 800;
+  font-family: var(--font-num); font-size: 11px; font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 .gc-hc-score.over { background: #fdeeee; color: #c42838; }
 .gc-hc-score.unplayed { background: #edf2f7; color: #5b728e; }
 .gc-hc-play {
-  font-family: var(--font-apple-mono); font-size: 10px; font-weight: 800;
-  color: #11804b; letter-spacing: 0.04em;
+  font-family: var(--font-num); font-size: 10.5px; font-weight: 800;
+  color: #11804b; letter-spacing: 0.03em;
 }
 
 /* SCORECARD & BOOKING (MATCHING BRIGHT IVORY GAME BOARD!) */
@@ -701,7 +702,8 @@ html, body {
 .gc-rate-note { font-size: 11.5px; color: #546d8a; margin-top: 4px; }
 
 @media (max-width: 768px) {
-  .gc-course-tabs { grid-template-columns: 1fr; }
+  .gc-course-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .gc-ctab { height: 36px; padding: 0 5px; font-size: 11px; border-radius: 11px; }
   .gc-hole-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gc-share-grid { grid-template-columns: 1fr; }
   .gc-card-preview canvas { max-width: 220px; margin: 0 auto; }
