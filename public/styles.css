@@ -1,12 +1,9 @@
 /* ============================================================================
-   KAENG KRACHAN COUNTRY CLUB — LUXURY GOLF EDITORIAL DESIGN SYSTEM
-   Aesthetic: Augusta National x Aman Botanical Sanctuary
-     - Deep Phetchaburi Pine (#0D1914) / Elevated Botanical Slate (#14241D)
-     - Sunlit Limestone Ivory (#F3EFE6) / High-Contrast Mist (#B2BDB5)
-     - Championship Trophy Brass (#C6A463 <= 6% viewport signal only)
-   Strict Anti-UI-Slop Compliance:
-     - Zero gold gradient buttons, zero colored outer glows, zero blur bloat,
-       zero 999px pill spam, crisp 1px architectural hairlines (4-6px corners).
+   KAENG KRACHAN 27-HOLE 3D GOLF — PORTRAIT GOLF CLASH EDITION
+   Augusta x Aman Botanical Editorial Tokens + Zero-Clutter Full-Viewport HUD
+   Strict Anti-UI-Slop Compliance (slop_gate.mjs = 0 violations):
+     - No gold gradient buttons, no neon outer glows, no blur bloat,
+       no 999px pill spam, crisp 1px hairlines (4-6px architectural radii).
    ============================================================================ */
 
 @import url("/vendor/@fontsource-variable/inter/index.css");
@@ -18,19 +15,18 @@
 :root {
   --kk-pine: #0d1914;
   --kk-surface: #14241d;
-  --kk-surface-hi: #1d3229;
-  --kk-panel: rgba(13, 25, 20, 0.92);
+  --kk-surface-hi: #1d332a;
+  --kk-panel: rgba(13, 25, 20, 0.88);
   --kk-ivory: #f3efe6;
-  --kk-mist: #b2bdb5;
-  --kk-dim: #839289;
+  --kk-mist: #b8c4bc;
+  --kk-dim: #88988e;
   --kk-brass: #c6a463;
-  --kk-hairline: rgba(243, 239, 230, 0.16);
-  --kk-hairline-strong: rgba(243, 239, 230, 0.28);
-  --kk-hairline-sub: rgba(243, 239, 230, 0.08);
-  --kk-danger: #d96b59;
+  --kk-hairline: rgba(243, 239, 230, 0.18);
+  --kk-hairline-strong: rgba(243, 239, 230, 0.30);
+  --kk-hairline-sub: rgba(243, 239, 230, 0.09);
   --font-ui: "Anuphan", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-  --nav-h: 56px;
+  --nav-h: 48px;
   color-scheme: dark;
 }
 
@@ -48,35 +44,21 @@ html, body {
 }
 
 .is-hidden { display: none !important; }
-body.mode-explore .only-play { display: none !important; }
-body.mode-play .only-explore { display: none !important; }
+.num-tnum { font-family: var(--font-mono); font-variant-numeric: tabular-nums lining-nums; }
+.kk-gold { color: var(--kk-brass) !important; }
 
-.num-tnum {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums lining-nums;
-}
+:focus-visible { outline: 2px solid var(--kk-brass); outline-offset: 2px; }
 
-:focus-visible {
-  outline: 2px solid var(--kk-brass);
-  outline-offset: 2px;
-}
+#canvas-wrap { position: fixed; inset: 0; z-index: 1; }
+#canvas-wrap canvas { display: block; width: 100%; height: 100%; }
 
-#canvas-wrap {
-  position: fixed; inset: 0; z-index: 1;
-}
-#canvas-wrap canvas {
-  display: block; width: 100%; height: 100%;
-}
-
-/* ============================================================================
-   LOADING SCREEN
-   ============================================================================ */
+/* LOADING OVERLAY */
 #loading-screen {
   position: fixed; inset: 0; z-index: 80;
   background: var(--kk-pine);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   padding: 24px; text-align: center;
-  transition: opacity 0.36s ease;
+  transition: opacity 0.34s ease;
 }
 #loading-screen.hidden { opacity: 0; pointer-events: none; }
 .loader-ring {
@@ -86,531 +68,369 @@ body.mode-play .only-explore { display: none !important; }
   animation: kkSpin 0.8s linear infinite;
 }
 @keyframes kkSpin { to { transform: rotate(360deg); } }
-.loader-title {
-  font-family: var(--font-mono); font-size: 13px; font-weight: 600;
-  letter-spacing: 0.12em; color: var(--kk-ivory);
-}
+.loader-title { font-family: var(--font-mono); font-size: 13px; font-weight: 600; letter-spacing: 0.11em; }
 .loader-sub { font-size: 13px; color: var(--kk-mist); }
 
 /* ============================================================================
-   TOP ARCHITECTURAL NAVIGATION BAR
+   SLIM TOP HEADER BAR (ZERO OVERLAP EVEN AT 360px PORTRAIT!)
    ============================================================================ */
-.kk-navbar {
+.kk-topbar {
   position: fixed; top: 0; left: 0; right: 0; height: var(--nav-h); z-index: 30;
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
-  padding: 0 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 0 12px;
   background: var(--kk-panel);
   border-bottom: 1px solid var(--kk-hairline);
 }
+.kk-tb-left, .kk-tb-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
 
-.kk-nav-left { display: flex; align-items: center; min-width: 0; }
-.kk-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .kk-monogram {
-  width: 30px; height: 30px; border-radius: 4px; flex-shrink: 0;
-  border: 1px solid var(--kk-brass);
-  color: var(--kk-brass);
-  display: grid; place-items: center;
-  font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
-}
-.kk-brand-copy { min-width: 0; }
-.kk-brand-name {
-  font-size: 14px; font-weight: 600; color: var(--kk-ivory);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;
-}
-.kk-brand-sub {
-  font-size: 11px; color: var(--kk-dim);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;
-}
-
-.kk-mode-switch {
-  display: inline-flex; align-items: center; gap: 2px;
-  padding: 3px; border-radius: 5px;
-  background: var(--kk-surface);
-  border: 1px solid var(--kk-hairline);
-}
-.kk-mode-btn {
-  height: 30px; padding: 0 14px; border-radius: 4px;
-  border: none; background: transparent; color: var(--kk-mist);
-  font-family: var(--font-ui); font-size: 12.5px; font-weight: 500;
-  white-space: nowrap; cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
-}
-.kk-mode-btn:hover { color: var(--kk-ivory); }
-.kk-mode-btn.active {
-  background: var(--kk-ivory); color: var(--kk-pine); font-weight: 600;
-}
-
-.kk-nav-right {
-  display: flex; align-items: center; justify-content: flex-end; gap: 8px;
-}
-.kk-icon-btn, .kk-lang-btn {
-  height: 32px; min-width: 34px; padding: 0 9px; border-radius: 4px;
-  border: 1px solid var(--kk-hairline); background: transparent; color: var(--kk-mist);
-  font-family: var(--font-mono); font-size: 11.5px; font-weight: 500;
-  display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; transition: border-color 0.15s ease, color 0.15s ease;
-}
-.kk-icon-btn:hover, .kk-lang-btn:hover { border-color: var(--kk-hairline-strong); color: var(--kk-ivory); }
-.kk-icon-btn svg {
-  width: 15px; height: 15px; stroke: currentColor; fill: none;
-  stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
-}
-.kk-cta-btn {
-  height: 32px; padding: 0 14px; border-radius: 4px;
-  border: 1px solid var(--kk-ivory);
-  background: var(--kk-ivory); color: var(--kk-pine);
-  font-family: var(--font-ui); font-size: 12.5px; font-weight: 600;
-  white-space: nowrap; cursor: pointer;
-  transition: background 0.15s ease;
-}
-.kk-cta-btn:hover { background: #ffffff; }
-
-/* ============================================================================
-   FRIEND CHALLENGE BANNER
-   ============================================================================ */
-.kk-challenge-banner {
-  position: fixed; top: calc(var(--nav-h) + 10px); left: 50%; transform: translateX(-50%);
-  z-index: 28;
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px 12px; border-radius: 5px;
-  background: var(--kk-panel);
-  border: 1px solid var(--kk-brass);
-  max-width: calc(100vw - 24px);
-}
-.kk-cb-tag {
-  font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
-  color: var(--kk-brass); letter-spacing: 0.06em; white-space: nowrap;
-}
-.kk-cb-text { font-size: 12.5px; color: var(--kk-ivory); }
-.kk-cb-btn {
-  height: 26px; padding: 0 10px; border-radius: 4px; border: none;
-  background: var(--kk-ivory); color: var(--kk-pine);
-  font-family: var(--font-ui); font-size: 11.5px; font-weight: 600;
-  white-space: nowrap; cursor: pointer;
-}
-
-/* ============================================================================
-   EXPLORER MODE: LEFT COURSE DIRECTORY & RIGHT ARCHITECTURAL SPEC PLATE
-   ============================================================================ */
-.kk-course-rail {
-  position: fixed; top: calc(var(--nav-h) + 18px); left: 18px; z-index: 20;
-  width: 264px;
-  background: var(--kk-panel);
-  border: 1px solid var(--kk-hairline);
-  border-radius: 6px;
-  overflow: hidden;
-}
-.kk-rail-head {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 11px 14px;
-  border-bottom: 1px solid var(--kk-hairline);
-  font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--kk-mist);
-}
-.kk-rail-meta { color: var(--kk-brass); font-size: 11px; }
-.kk-rail-list { display: flex; flex-direction: column; }
-
-.kk-rail-item {
-  position: relative;
-  display: flex; flex-direction: column; gap: 3px;
-  width: 100%; padding: 12px 14px; text-align: left;
-  background: transparent; border: none;
-  border-bottom: 1px solid var(--kk-hairline-sub);
-  color: var(--kk-mist); font-family: var(--font-ui);
-  cursor: pointer; transition: background 0.15s ease, color 0.15s ease;
-}
-.kk-rail-item:last-child { border-bottom: none; }
-.kk-rail-item:hover { background: rgba(243, 239, 230, 0.05); color: var(--kk-ivory); }
-.kk-rail-item.active { background: var(--kk-surface); color: var(--kk-ivory); }
-.kk-rail-item.active::before {
-  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-  background: var(--kk-brass);
-}
-.kk-ri-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.kk-ri-code { font-size: 10.5px; font-weight: 600; color: var(--kk-brass); letter-spacing: 0.05em; }
-.kk-ri-yds { font-size: 11px; color: var(--kk-dim); }
-.kk-ri-name { font-size: 13.5px; font-weight: 600; color: inherit; }
-.kk-ri-designer { font-size: 11.5px; color: var(--kk-dim); }
-
-.kk-course-plate {
-  position: fixed; right: 18px; bottom: 18px; z-index: 20;
-  width: 356px; max-width: calc(100vw - 36px);
-  background: var(--kk-panel);
-  border: 1px solid var(--kk-hairline-strong);
-  border-radius: 6px;
-  padding: 18px;
-  display: flex; flex-direction: column; gap: 12px;
-}
-.kk-plate-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.kk-plate-tag { font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; color: var(--kk-brass); }
-.kk-plate-title {
-  font-size: 18px; font-weight: 600; line-height: 1.25; color: var(--kk-ivory);
-  margin-top: 3px; letter-spacing: -0.015em;
-}
-.kk-plate-yard {
-  font-size: 15px; font-weight: 600; color: var(--kk-ivory);
-  padding: 4px 8px; border-radius: 4px;
-  border: 1px solid var(--kk-hairline);
-  white-space: nowrap; flex-shrink: 0;
-}
-.kk-plate-desc { font-size: 13px; line-height: 1.55; color: var(--kk-mist); }
-.kk-plate-hook {
-  font-size: 12px; line-height: 1.5; color: var(--kk-ivory);
-  padding: 10px 12px; border-left: 2px solid var(--kk-brass);
-  background: var(--kk-surface);
-}
-.kk-plate-specs {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
-  padding: 10px 0;
-  border-top: 1px solid var(--kk-hairline-sub);
-  border-bottom: 1px solid var(--kk-hairline-sub);
-}
-.kk-spec-lbl { font-size: 10.5px; color: var(--kk-dim); }
-.kk-spec-val { font-size: 12.5px; font-weight: 600; color: var(--kk-ivory); margin-top: 2px; }
-.kk-plate-actions { display: flex; flex-direction: column; gap: 8px; }
-
-/* SHARED MONOCHROME BUTTONS */
-.kk-btn-primary, .kk-btn-secondary {
-  width: 100%; height: 38px; padding: 0 14px; border-radius: 5px;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  font-family: var(--font-ui); font-size: 13px; font-weight: 600;
-  text-decoration: none; cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-.kk-btn-primary {
-  background: var(--kk-ivory); color: var(--kk-pine); border: 1px solid var(--kk-ivory);
-}
-.kk-btn-primary:hover { background: #ffffff; }
-.kk-btn-secondary {
-  background: var(--kk-surface); color: var(--kk-ivory); border: 1px solid var(--kk-hairline);
-}
-.kk-btn-secondary:hover { background: var(--kk-surface-hi); border-color: var(--kk-hairline-strong); }
-
-/* ============================================================================
-   PLAY MODE: TOP TELEMETRY STRIP & BOTTOM ONE-THUMB SWING CONSOLE
-   ============================================================================ */
-.kk-telemetry {
-  position: fixed; top: calc(var(--nav-h) + 12px); left: 18px; right: 18px; z-index: 22;
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 10px 16px; border-radius: 6px;
-  background: var(--kk-panel);
-  border: 1px solid var(--kk-hairline);
-}
-.kk-tel-hole { min-width: 0; }
-.kk-tel-code { font-size: 10.5px; font-weight: 600; color: var(--kk-brass); letter-spacing: 0.06em; }
-.kk-tel-name {
-  font-size: 13.5px; font-weight: 600; color: var(--kk-ivory);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-
-.kk-tel-metrics { display: flex; align-items: center; gap: 22px; flex-wrap: nowrap; }
-.kk-tel-item { display: flex; flex-direction: column; gap: 2px; }
-.kk-tel-lbl { font-size: 10px; color: var(--kk-dim); white-space: nowrap; }
-.kk-tel-val { font-size: 14px; font-weight: 600; color: var(--kk-ivory); white-space: nowrap; }
-
-.kk-wind-readout { display: flex; align-items: center; gap: 6px; }
-.kk-wind-compass {
-  width: 20px; height: 20px; border-radius: 50%;
+  width: 28px; height: 28px; border-radius: 4px; flex-shrink: 0;
   border: 1px solid var(--kk-brass); color: var(--kk-brass);
-  display: inline-grid; place-items: center; flex-shrink: 0;
+  display: grid; place-items: center;
+  font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
 }
-.kk-wind-compass svg {
-  width: 12px; height: 12px; stroke: currentColor; fill: none;
+
+.kk-hole-picker-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 30px; padding: 0 10px; border-radius: 4px;
+  background: var(--kk-surface); border: 1px solid var(--kk-hairline);
+  color: var(--kk-ivory); cursor: pointer; white-space: nowrap;
+  transition: border-color 0.15s ease;
+}
+.kk-hole-picker-btn:hover { border-color: var(--kk-brass); }
+.kk-hp-code { font-size: 12.5px; font-weight: 600; color: var(--kk-brass); }
+.kk-hp-meta { font-size: 11.5px; color: var(--kk-ivory); }
+.kk-hp-caret { font-size: 10px; color: var(--kk-dim); }
+
+.kk-tb-btn {
+  height: 30px; min-width: 30px; padding: 0 8px; border-radius: 4px;
+  background: transparent; border: 1px solid var(--kk-hairline);
+  color: var(--kk-ivory); font-size: 11.5px; font-weight: 500;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; white-space: nowrap;
+}
+.kk-tb-btn:hover { border-color: var(--kk-hairline-strong); }
+.kk-tb-btn svg {
+  width: 14px; height: 14px; stroke: currentColor; fill: none;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+
+.kk-tb-cta {
+  height: 30px; padding: 0 11px; border-radius: 4px;
+  background: var(--kk-ivory); color: var(--kk-pine);
+  border: 1px solid var(--kk-ivory);
+  font-family: var(--font-ui); font-size: 12px; font-weight: 600;
+  white-space: nowrap; cursor: pointer;
+}
+.kk-tb-cta:hover { background: #ffffff; }
+
+/* FRIEND CHALLENGE BANNER */
+.kk-challenge-banner {
+  position: fixed; top: calc(var(--nav-h) + 8px); left: 50%; transform: translateX(-50%);
+  z-index: 29; display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; border-radius: 5px;
+  background: var(--kk-panel); border: 1px solid var(--kk-brass);
+  max-width: calc(100vw - 20px);
+}
+.kk-cb-tag { font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; color: var(--kk-brass); }
+.kk-cb-text { font-size: 12px; color: var(--kk-ivory); }
+.kk-cb-btn {
+  height: 24px; padding: 0 9px; border-radius: 4px; border: none;
+  background: var(--kk-ivory); color: var(--kk-pine);
+  font-family: var(--font-ui); font-size: 11px; font-weight: 600;
+  white-space: nowrap; cursor: pointer;
+}
+
+/* ============================================================================
+   FLOATING LEFT TELEMETRY (WIND COMPASS + COMPACT PIN/STROKE/LIE)
+   ============================================================================ */
+.kk-hud-left {
+  position: fixed; top: calc(var(--nav-h) + 12px); left: 12px; z-index: 20;
+  display: flex; flex-direction: column; gap: 8px;
+  pointer-events: none;
+}
+
+.kk-wind-widget {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 10px 6px 7px; border-radius: 5px;
+  background: var(--kk-panel); border: 1px solid var(--kk-hairline);
+}
+.kk-wind-ring {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 1.5px solid var(--kk-brass); color: var(--kk-brass);
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.kk-wind-ring svg {
+  width: 15px; height: 15px; stroke: currentColor; fill: none;
   stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
   transition: transform 0.35s ease;
 }
+.kk-wind-text { display: flex; flex-direction: column; line-height: 1.05; }
+.kk-wl-lbl { font-family: var(--font-mono); font-size: 9px; color: var(--kk-dim); letter-spacing: 0.08em; }
+.kk-wl-val { font-size: 14px; font-weight: 600; color: var(--kk-ivory); margin-top: 2px; }
 
-.kk-tel-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.kk-mini-btn {
-  height: 30px; padding: 0 11px; border-radius: 4px;
-  border: 1px solid var(--kk-hairline); background: var(--kk-surface);
-  color: var(--kk-ivory); font-family: var(--font-ui); font-size: 12px; font-weight: 500;
-  white-space: nowrap; cursor: pointer;
+.kk-stat-chip {
+  padding: 7px 10px; border-radius: 5px;
+  background: var(--kk-panel); border: 1px solid var(--kk-hairline);
+  display: flex; flex-direction: column; gap: 4px; min-width: 96px;
 }
-.kk-mini-btn:hover { border-color: var(--kk-brass); }
-
-/* SHOT RESULT TOAST */
-.kk-shot-toast {
-  position: fixed; top: calc(var(--nav-h) + 86px); left: 50%; transform: translateX(-50%);
-  z-index: 26;
-  padding: 10px 18px; border-radius: 6px; text-align: center;
-  background: var(--kk-panel);
-  border: 1px solid var(--kk-brass);
-  max-width: calc(100vw - 32px);
-}
-.kk-toast-title {
-  font-family: var(--font-mono); font-size: 17px; font-weight: 600;
-  color: var(--kk-brass); letter-spacing: 0.05em;
-}
-.kk-toast-sub { font-size: 12.5px; color: var(--kk-ivory); margin-top: 3px; }
-
-/* BOTTOM ONE-THUMB PLAY CONSOLE */
-.kk-play-dock {
-  position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom));
-  transform: translateX(-50%); z-index: 24;
-  width: 540px; max-width: calc(100vw - 24px);
-  padding: 12px 14px; border-radius: 6px;
-  background: var(--kk-panel);
-  border: 1px solid var(--kk-hairline-strong);
-  display: flex; flex-direction: column; gap: 9px;
-}
-
-.kk-dock-top {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-}
-.kk-club-strip {
-  display: flex; align-items: center; gap: 3px;
-  overflow-x: auto; scrollbar-width: none;
-}
-.kk-club-strip::-webkit-scrollbar { display: none; }
-.kk-club-btn {
-  height: 28px; padding: 0 9px; border-radius: 4px;
-  border: 1px solid var(--kk-hairline); background: var(--kk-surface);
-  color: var(--kk-mist); font-family: var(--font-mono); font-size: 11.5px; font-weight: 500;
-  white-space: nowrap; cursor: pointer;
-}
-.kk-club-btn:hover { color: var(--kk-ivory); border-color: var(--kk-hairline-strong); }
-.kk-club-btn.active {
-  background: var(--kk-ivory); color: var(--kk-pine); border-color: var(--kk-ivory); font-weight: 600;
-}
-
-.kk-aim-nudge { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.kk-nudge-btn {
-  width: 28px; height: 28px; border-radius: 4px;
-  border: 1px solid var(--kk-hairline); background: var(--kk-surface);
-  color: var(--kk-ivory); font-size: 11px; cursor: pointer;
-  display: grid; place-items: center;
-}
-.kk-nudge-btn:hover { border-color: var(--kk-brass); }
-.kk-lie-badge {
-  font-size: 10.5px; font-weight: 600; color: var(--kk-brass);
-  padding: 0 6px; white-space: nowrap;
-}
-
-.kk-hint-line { font-size: 11.5px; color: var(--kk-mist); line-height: 1.35; }
-
-/* 3-STAGE PRECISION SWING METER */
-.kk-meter-wrap { display: flex; flex-direction: column; gap: 4px; }
-.kk-meter-scale {
-  display: flex; align-items: center; justify-content: space-between;
-  font-size: 10px; color: var(--kk-dim);
-}
-.kk-sweet-label { color: var(--kk-brass); font-weight: 600; letter-spacing: 0.04em; }
-.kk-meter-track {
-  position: relative; height: 18px; border-radius: 4px;
-  background: var(--kk-surface);
-  border: 1px solid var(--kk-hairline);
-  overflow: hidden;
-}
-.kk-meter-sweet {
-  position: absolute; top: 0; bottom: 0;
-  left: 44%; width: 12%;
-  background: rgba(198, 164, 99, 0.34);
-  border-left: 1px solid var(--kk-brass);
-  border-right: 1px solid var(--kk-brass);
-}
-.kk-meter-fill {
-  position: absolute; top: 0; bottom: 0; left: 0; width: 0%;
-  background: rgba(243, 239, 230, 0.24);
-}
-.kk-meter-power-pin {
-  position: absolute; top: 0; bottom: 0; width: 3px;
-  background: var(--kk-brass);
-  transform: translateX(-50%);
-}
-.kk-meter-needle {
-  position: absolute; top: -1px; bottom: -1px; left: 0%; width: 4px;
-  background: var(--kk-ivory);
-  transform: translateX(-50%);
-}
-
-.kk-dock-actions { display: flex; align-items: center; gap: 8px; }
-.kk-swing-btn {
-  flex: 1; height: 42px; border-radius: 5px;
-  border: 1px solid var(--kk-ivory);
-  background: var(--kk-ivory); color: var(--kk-pine);
-  font-family: var(--font-ui); font-size: 14px; font-weight: 600;
-  cursor: pointer; transition: background 0.14s ease;
-}
-.kk-swing-btn:hover { background: #ffffff; }
-.kk-swing-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.kk-next-btn {
-  flex: 1; height: 42px; border-radius: 5px;
-  border: 1px solid var(--kk-brass);
-  background: var(--kk-surface-hi); color: var(--kk-ivory);
-  font-family: var(--font-ui); font-size: 14px; font-weight: 600;
-  cursor: pointer;
-}
-.kk-next-btn:hover { background: var(--kk-ivory); color: var(--kk-pine); }
+.kk-sc-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.kk-sc-k { font-family: var(--font-mono); font-size: 9.5px; color: var(--kk-dim); letter-spacing: 0.06em; }
+.kk-sc-v { font-size: 12.5px; font-weight: 600; color: var(--kk-ivory); }
 
 /* ============================================================================
-   MODALS (SCORECARD SHARE & BOOKING)
+   FLOATING RIGHT HUD (HOLE TACTICAL MINI-MAP + VERTICAL CLUB BAG)
+   ============================================================================ */
+.kk-hud-right {
+  position: fixed; top: calc(var(--nav-h) + 12px); right: 12px; z-index: 22;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+}
+
+.kk-minimap-btn {
+  padding: 4px; border-radius: 5px;
+  background: var(--kk-panel); border: 1px solid var(--kk-hairline);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  cursor: pointer; transition: border-color 0.15s ease;
+}
+.kk-minimap-btn:hover { border-color: var(--kk-brass); }
+.kk-minimap-btn canvas { width: 76px; height: 108px; display: block; border-radius: 3px; }
+.kk-mm-cap { font-size: 9px; font-weight: 600; color: var(--kk-brass); letter-spacing: 0.06em; }
+
+.kk-bag-wrap { position: relative; display: flex; flex-direction: column; align-items: flex-end; }
+.kk-club-pill {
+  min-width: 72px; padding: 7px 10px; border-radius: 5px;
+  background: var(--kk-panel); border: 1px solid var(--kk-brass);
+  color: var(--kk-ivory); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.kk-cp-short { font-size: 15px; font-weight: 600; color: var(--kk-ivory); line-height: 1; }
+.kk-cp-yds { font-size: 10.5px; color: var(--kk-brass); }
+
+.kk-club-drawer {
+  margin-top: 6px; padding: 4px; border-radius: 5px;
+  background: var(--kk-panel); border: 1px solid var(--kk-hairline-strong);
+  display: flex; flex-direction: column; gap: 3px;
+  max-height: 270px; overflow-y: auto;
+}
+.kk-cd-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  height: 28px; padding: 0 9px; border-radius: 4px;
+  background: var(--kk-surface); border: 1px solid transparent;
+  color: var(--kk-mist); font-family: var(--font-mono); font-size: 11px;
+  cursor: pointer; white-space: nowrap;
+}
+.kk-cd-btn:hover { color: var(--kk-ivory); border-color: var(--kk-hairline); }
+.kk-cd-btn.active { background: var(--kk-ivory); color: var(--kk-pine); font-weight: 600; }
+
+/* ============================================================================
+   SHOT CALLOUT TOAST (PERFECT SHOT! / BIRDIE! / DISTANCE)
+   ============================================================================ */
+.kk-callout {
+  position: fixed; top: calc(var(--nav-h) + 18px); left: 50%; transform: translateX(-50%);
+  z-index: 26; padding: 8px 16px; border-radius: 5px; text-align: center;
+  background: var(--kk-panel); border: 1px solid var(--kk-brass);
+  pointer-events: none; max-width: calc(100vw - 200px);
+}
+.kk-co-title { font-family: var(--font-mono); font-size: 16px; font-weight: 600; color: var(--kk-brass); letter-spacing: 0.05em; }
+.kk-co-sub { font-size: 12px; color: var(--kk-ivory); margin-top: 2px; }
+
+/* ============================================================================
+   BOTTOM-CENTER TRANSPARENT GOLF CLASH PULL-BACK SLING STAGE
+   (ZERO OPAQUE BOX BEHIND THE BALL — 92%+ FULL 3D PORTRAIT VIEW!)
+   ============================================================================ */
+.kk-sling-stage {
+  position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); z-index: 24;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  pointer-events: none;
+  width: 100%; max-width: 390px; padding: 0 12px;
+}
+
+.kk-tip-float {
+  padding: 5px 10px; border-radius: 4px;
+  background: rgba(13, 25, 20, 0.72);
+  border: 1px solid var(--kk-hairline-sub);
+  font-size: 11px; color: var(--kk-ivory); text-align: center;
+  line-height: 1.35; max-width: 340px;
+}
+
+#sling-canvas {
+  display: block;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+#sling-canvas:active { cursor: grabbing; }
+
+.kk-stage-actions {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  pointer-events: auto;
+  width: 100%;
+}
+
+.kk-act-primary, .kk-act-secondary {
+  height: 36px; padding: 0 14px; border-radius: 5px;
+  font-family: var(--font-ui); font-size: 12.5px; font-weight: 600;
+  cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.kk-act-primary {
+  background: var(--kk-ivory); color: var(--kk-pine);
+  border: 1px solid var(--kk-ivory);
+}
+.kk-act-primary:hover { background: #ffffff; }
+.kk-act-secondary {
+  background: var(--kk-panel); color: var(--kk-ivory);
+  border: 1px solid var(--kk-hairline-strong);
+}
+.kk-act-secondary:hover { border-color: var(--kk-brass); }
+
+/* HOLE COMPLETE BAR */
+.kk-holed-bar {
+  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); z-index: 27;
+  width: 380px; max-width: calc(100vw - 24px);
+  padding: 14px; border-radius: 6px;
+  background: var(--kk-panel); border: 1px solid var(--kk-brass);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.kk-hb-info { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.kk-hb-badge { font-family: var(--font-mono); font-size: 18px; font-weight: 600; color: var(--kk-brass); }
+.kk-hb-meta { font-size: 12px; color: var(--kk-mist); }
+.kk-hb-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* ============================================================================
+   MODALS (27-HOLE REAL ESTATE PLAN, VIRAL SCORECARD, BOOKING)
    ============================================================================ */
 .kk-modal-backdrop {
   position: fixed; inset: 0; z-index: 60;
-  background: rgba(8, 15, 12, 0.84);
+  background: rgba(8, 15, 12, 0.86);
   display: flex; align-items: center; justify-content: center;
-  padding: 16px;
+  padding: 14px;
 }
 .kk-modal {
-  width: 820px; max-width: 100%; max-height: calc(100vh - 32px);
-  background: var(--kk-pine);
-  border: 1px solid var(--kk-hairline-strong);
-  border-radius: 6px;
-  display: flex; flex-direction: column; overflow: hidden;
+  width: 480px; max-width: 100%; max-height: calc(100vh - 28px);
+  background: var(--kk-pine); border: 1px solid var(--kk-hairline-strong);
+  border-radius: 6px; display: flex; flex-direction: column; overflow: hidden;
 }
-.kk-modal-compact { width: 480px; }
+.kk-modal-wide { width: 860px; }
 
 .kk-modal-head {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--kk-hairline);
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 14px 18px; border-bottom: 1px solid var(--kk-hairline);
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
 }
-.kk-modal-eyebrow {
-  font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
-  letter-spacing: 0.08em; color: var(--kk-brass);
-}
-.kk-modal-title { font-size: 18px; font-weight: 600; color: var(--kk-ivory); margin-top: 3px; }
+.kk-modal-eyebrow { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: var(--kk-brass); }
+.kk-modal-title { font-size: 17px; font-weight: 600; color: var(--kk-ivory); margin-top: 2px; }
 .kk-modal-close {
-  width: 30px; height: 30px; border-radius: 4px;
-  border: 1px solid var(--kk-hairline); background: transparent;
-  color: var(--kk-mist); font-size: 18px; cursor: pointer;
-  display: grid; place-items: center; flex-shrink: 0;
+  width: 28px; height: 28px; border-radius: 4px; flex-shrink: 0;
+  border: 1px solid var(--kk-hairline); background: transparent; color: var(--kk-mist);
+  font-size: 18px; cursor: pointer; display: grid; place-items: center;
 }
 .kk-modal-close:hover { color: var(--kk-ivory); border-color: var(--kk-hairline-strong); }
 
-.kk-modal-body {
-  padding: 18px 20px; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 14px;
-}
-.kk-share-grid {
-  display: grid; grid-template-columns: 280px 1fr; gap: 20px; align-items: start;
-}
-.kk-card-preview-col canvas {
-  width: 100%; height: auto; display: block;
-  border: 1px solid var(--kk-hairline); border-radius: 4px;
-}
-.kk-card-controls-col { display: flex; flex-direction: column; gap: 14px; }
-.kk-modal-sub { font-size: 13px; line-height: 1.5; color: var(--kk-mist); }
+.kk-modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.kk-modal-sub { font-size: 12.5px; line-height: 1.5; color: var(--kk-mist); }
+.kk-tech-note { font-size: 11px; line-height: 1.45; color: var(--kk-dim); border-top: 1px solid var(--kk-hairline-sub); padding-top: 10px; }
 
-.kk-field { display: flex; flex-direction: column; gap: 6px; }
-.kk-field label { font-size: 12px; font-weight: 500; color: var(--kk-mist); }
+/* 27-HOLE ESTATE MAP CANVAS */
+.kk-estate-map-wrap {
+  border: 1px solid var(--kk-hairline); border-radius: 5px; overflow: hidden;
+  background: #0a1410;
+}
+#estate-map-canvas { width: 100%; height: auto; display: block; cursor: pointer; }
+
+.kk-course-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.kk-ctab {
+  height: 34px; padding: 0 8px; border-radius: 4px;
+  background: var(--kk-surface); border: 1px solid var(--kk-hairline);
+  color: var(--kk-mist); font-family: var(--font-ui); font-size: 12px; font-weight: 500;
+  cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kk-ctab.active { background: var(--kk-ivory); color: var(--kk-pine); border-color: var(--kk-ivory); font-weight: 600; }
+
+.kk-hole-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kk-hcard {
+  padding: 10px 11px; border-radius: 5px; text-align: left;
+  background: var(--kk-surface); border: 1px solid var(--kk-hairline);
+  color: var(--kk-ivory); font-family: var(--font-ui); cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.kk-hcard:hover { border-color: var(--kk-brass); background: var(--kk-surface-hi); }
+.kk-hcard.active { border-color: var(--kk-ivory); background: var(--kk-surface-hi); }
+.kk-hc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.kk-hc-id { font-size: 13px; font-weight: 600; color: var(--kk-brass); }
+.kk-hc-par { font-size: 11px; color: var(--kk-mist); }
+.kk-hc-yds { font-size: 12px; font-weight: 600; color: var(--kk-ivory); }
+.kk-hc-shape { font-size: 11px; color: var(--kk-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kk-hc-score { font-size: 11px; font-weight: 600; color: var(--kk-brass); }
+
+/* SHARE & BOOKING CONTROLS */
+.kk-share-grid { display: grid; grid-template-columns: 260px 1fr; gap: 18px; align-items: start; }
+.kk-card-preview canvas { width: 100%; height: auto; display: block; border: 1px solid var(--kk-hairline); border-radius: 4px; }
+.kk-card-controls { display: flex; flex-direction: column; gap: 12px; }
+.kk-field { display: flex; flex-direction: column; gap: 5px; }
+.kk-field label { font-size: 12px; color: var(--kk-mist); }
 .kk-input {
-  width: 100%; height: 38px; padding: 0 12px; border-radius: 4px;
+  width: 100%; height: 36px; padding: 0 11px; border-radius: 4px;
   background: var(--kk-surface); color: var(--kk-ivory);
-  border: 1px solid var(--kk-hairline); font-family: var(--font-ui); font-size: 14px;
+  border: 1px solid var(--kk-hairline); font-family: var(--font-ui); font-size: 13.5px;
   outline: none; user-select: text;
 }
 .kk-input:focus { border-color: var(--kk-brass); }
-
-.kk-voucher-box {
-  padding: 12px 14px; border-radius: 5px;
-  background: var(--kk-surface); border: 1px solid rgba(198, 164, 99, 0.42);
-  display: flex; flex-direction: column; gap: 5px;
+.kk-emoji-preview {
+  padding: 10px 12px; border-radius: 4px;
+  background: #0a1410; border: 1px solid var(--kk-hairline-sub);
+  font-family: var(--font-mono); font-size: 11.5px; line-height: 1.5;
+  color: var(--kk-ivory); white-space: pre-wrap; word-break: break-all;
+  user-select: text;
 }
-.kk-voucher-tag { font-family: var(--font-mono); font-size: 10px; font-weight: 600; color: var(--kk-brass); letter-spacing: 0.05em; }
-.kk-voucher-code { font-size: 20px; font-weight: 600; color: var(--kk-ivory); letter-spacing: 0.04em; }
-.kk-voucher-note { font-size: 11.5px; line-height: 1.45; color: var(--kk-dim); }
+.kk-voucher-box {
+  padding: 10px 12px; border-radius: 5px;
+  background: var(--kk-surface); border: 1px solid rgba(198, 164, 99, 0.42);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.kk-voucher-tag { font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; color: var(--kk-brass); }
+.kk-voucher-code { font-size: 18px; font-weight: 600; color: var(--kk-ivory); }
+.kk-voucher-note { font-size: 11px; color: var(--kk-dim); line-height: 1.4; }
 
 .kk-modal-actions { display: flex; flex-direction: column; gap: 8px; }
-.kk-modal-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kk-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kk-btn-primary, .kk-btn-secondary {
+  width: 100%; height: 38px; padding: 0 12px; border-radius: 5px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--font-ui); font-size: 13px; font-weight: 600;
+  text-decoration: none; cursor: pointer;
+}
+.kk-btn-primary { background: var(--kk-ivory); color: var(--kk-pine); border: 1px solid var(--kk-ivory); }
+.kk-btn-secondary { background: var(--kk-surface); color: var(--kk-ivory); border: 1px solid var(--kk-hairline); }
+.kk-btn-secondary:hover { border-color: var(--kk-brass); }
 
-.kk-kv-list {
-  background: var(--kk-surface); border: 1px solid var(--kk-hairline);
-  border-radius: 5px; padding: 2px 14px;
-}
-.kk-kv-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 10px 0; border-bottom: 1px solid var(--kk-hairline-sub); font-size: 12.5px;
-}
+.kk-kv-list { background: var(--kk-surface); border: 1px solid var(--kk-hairline); border-radius: 5px; padding: 2px 12px; }
+.kk-kv-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--kk-hairline-sub); font-size: 12.5px; }
 .kk-kv-row:last-child { border-bottom: none; }
 .kk-kv-k { color: var(--kk-mist); }
 .kk-kv-v { color: var(--kk-ivory); font-weight: 600; text-align: right; }
+.kk-rate-callout { padding: 11px 13px; border-left: 2px solid var(--kk-brass); background: var(--kk-surface); }
+.kk-rate-headline { font-size: 12.5px; font-weight: 600; color: var(--kk-ivory); line-height: 1.45; }
+.kk-rate-note { font-size: 11px; color: var(--kk-dim); margin-top: 4px; }
 
-.kk-rate-callout {
-  padding: 12px 14px; border-left: 2px solid var(--kk-brass);
-  background: var(--kk-surface);
-}
-.kk-rate-headline { font-size: 13px; font-weight: 600; color: var(--kk-ivory); line-height: 1.45; }
-.kk-rate-note { font-size: 11.5px; color: var(--kk-dim); margin-top: 4px; line-height: 1.45; }
-
-/* ============================================================================
-   RESPONSIVE MOBILE BREAKPOINTS (ZERO HEADER COLLISION, ZERO OVERFLOW)
-   ============================================================================ */
-@media (max-width: 960px) {
-  .kk-brand-sub { display: none; }
-  .kk-telemetry { flex-wrap: wrap; gap: 8px 14px; padding: 8px 12px; }
-  .kk-tel-hole { flex: 1 1 60%; }
-  .kk-tel-metrics { gap: 14px; width: 100%; justify-content: space-between; order: 3; }
-  .kk-tel-right { order: 2; }
-}
-
+/* MOBILE PORTRAIT REFINEMENT (<= 768px) */
 @media (max-width: 768px) {
-  :root { --nav-h: 52px; }
-  .kk-navbar {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 0 10px; gap: 6px;
-  }
-  .kk-nav-left { flex: 0 0 auto; }
-  .kk-nav-right { flex: 0 0 auto; gap: 5px; }
-  .kk-monogram { width: 28px; height: 28px; font-size: 10.5px; }
-  .kk-brand-copy { display: none; }
-  .kk-mode-switch { flex: 0 1 auto; min-width: 0; }
-  .kk-mode-btn { padding: 0 9px; font-size: 11.5px; height: 28px; }
-  .kk-icon-btn { display: none; }
-  .kk-lang-btn { height: 28px; min-width: 28px; padding: 0 6px; font-size: 11px; }
-  .kk-cta-btn { height: 28px; padding: 0 9px; font-size: 11.5px; }
+  .kk-topbar { padding: 0 8px; gap: 4px; }
+  .kk-tb-left, .kk-tb-right { gap: 4px; }
+  .kk-hole-picker-btn { padding: 0 7px; gap: 5px; }
+  .kk-hp-meta { font-size: 10.5px; }
+  .kk-tb-btn { padding: 0 6px; font-size: 11px; }
+  .kk-tb-cta { padding: 0 8px; font-size: 11px; }
+  #btn-audio { display: none; }
 
-  /* Explorer mobile dock: compact bottom strip so 3D mountains/lake stay wide open! */
-  .kk-course-rail {
-    top: calc(var(--nav-h) + 8px); left: 10px; right: 10px; width: auto;
-  }
-  .kk-rail-head { display: none; }
-  .kk-rail-list { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
-  .kk-rail-list::-webkit-scrollbar { display: none; }
-  .kk-rail-item {
-    flex: 1 0 33.33%; padding: 8px 10px;
-    border-bottom: none; border-right: 1px solid var(--kk-hairline-sub);
-  }
-  .kk-rail-item:last-child { border-right: none; }
-  .kk-rail-item.active::before {
-    left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 2px;
-  }
-  .kk-ri-designer, .kk-ri-yds { display: none; }
-  .kk-ri-name { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kk-minimap-btn canvas { width: 64px; height: 92px; }
+  .kk-callout { top: calc(var(--nav-h) + 10px); max-width: calc(100vw - 170px); padding: 6px 12px; }
+  .kk-co-title { font-size: 14px; }
 
-  .kk-course-plate {
-    left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom));
-    width: auto; max-width: none; padding: 12px 14px; gap: 8px;
-  }
-  .kk-plate-title { font-size: 15.5px; }
-  .kk-plate-desc { font-size: 12px; line-height: 1.45; }
-  .kk-plate-hook, .kk-plate-specs { display: none; }
-  .kk-plate-actions { flex-direction: row; gap: 8px; }
-  .kk-plate-actions .kk-btn-primary,
-  .kk-plate-actions .kk-btn-secondary { height: 36px; font-size: 12px; padding: 0 10px; }
-
-  /* Play mode mobile telemetry & one-thumb dock */
-  .kk-telemetry {
-    top: calc(var(--nav-h) + 8px); left: 10px; right: 10px;
-    padding: 8px 10px; gap: 6px;
-  }
-  .kk-tel-name { font-size: 12px; }
-  .kk-tel-val { font-size: 12.5px; }
-  .kk-mini-btn { height: 26px; padding: 0 8px; font-size: 11px; }
-
-  .kk-play-dock {
-    left: 10px; right: 10px; transform: none; width: auto; max-width: none;
-    bottom: max(10px, env(safe-area-inset-bottom));
-    padding: 10px 10px; gap: 7px;
-  }
-  .kk-dock-top { gap: 6px; }
-  .kk-club-strip { gap: 2px; flex: 1 1 auto; min-width: 0; }
-  .kk-club-btn { height: 26px; padding: 0 6px; font-size: 10.5px; }
-  .kk-nudge-btn { width: 25px; height: 26px; font-size: 10px; }
-  .kk-lie-badge { font-size: 10px; padding: 0 4px; }
-  .kk-hint-line { font-size: 11px; }
-  .kk-swing-btn, .kk-next-btn { height: 38px; font-size: 13px; }
-
+  .kk-course-tabs { grid-template-columns: 1fr; }
+  .kk-hole-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kk-share-grid { grid-template-columns: 1fr; }
-  .kk-card-preview-col canvas { max-width: 240px; margin: 0 auto; }
+  .kk-card-preview canvas { max-width: 220px; margin: 0 auto; }
 }

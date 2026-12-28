@@ -1,6 +1,5 @@
 import * as THREE from "three";
 
-// Smooth mathematical helpers for continuous C1 terrain & physics alignment
 function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 function smoothstep(e0, e1, x) {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
@@ -25,142 +24,162 @@ function fbm(x, z, octaves = 3) {
   let sum = 0, amp = 0.5, freq = 1.0;
   for (let i = 0; i < octaves; i++) {
     sum += (valueNoise2(x * freq, z * freq) - 0.5) * 2.0 * amp;
-    freq *= 2.03;
+    freq *= 2.02;
     amp *= 0.5;
   }
   return sum;
 }
 
 /**
- * Shared Continuous Heightfield & Surface Classifier.
- * Used identically by both the 3D terrain mesh generator and the 120Hz golf physics engine.
+ * Closest point on multi-segment hole centerline spline (supports Par 3, Par 4, Par 5 doglegs!).
+ * Returns { dist, tNorm, width, elev, cx, cz }.
+ */
+export function closestOnSpline(waypoints, x, z) {
+  let bestDistSq = Infinity;
+  let bestT = 0;
+  let bestW = 28;
+  let bestElev = 0;
+  let bestCx = 0;
+  let bestCz = 0;
+  const segCount = waypoints.length - 1;
+
+  for (let i = 0; i < segCount; i++) {
+    const a = waypoints[i];
+    const b = waypoints[i + 1];
+    const abx = b.x - a.x;
+    const abz = b.z - a.z;
+    const abLenSq = abx * abx + abz * abz || 1;
+    const u = clamp(((x - a.x) * abx + (z - a.z) * abz) / abLenSq, 0, 1);
+    const px = a.x + abx * u;
+    const pz = a.z + abz * u;
+    const dSq = (x - px) * (x - px) + (z - pz) * (z - pz);
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestT = (i + u) / segCount;
+      bestW = a.w + (b.w - a.w) * u;
+      bestElev = a.elev + (b.elev - a.elev) * u;
+      bestCx = px;
+      bestCz = pz;
+    }
+  }
+  return {
+    dist: Math.sqrt(bestDistSq),
+    tNorm: bestT,
+    width: bestW,
+    elev: bestElev,
+    cx: bestCx,
+    cz: bestCz,
+  };
+}
+
+/**
+ * Continuous 27-Hole Spline Terrain Heightfield & Surface Classifier.
+ * Shared identically by the 3D terrain mesh and 120Hz golf ball physics engine.
  */
 export function sampleTerrain(hole, x, z) {
   const tee = hole.tee;
   const gc = hole.greenCenter;
-  const elevM = -hole.elevationFt * 0.3048; // Tee elevation relative to green (green center = 0m)
+  const sp = closestOnSpline(hole.waypoints, x, z);
 
-  // Normalized distance to tee box (rectangular plateau)
+  // 1. Flat Tee Pad Mask
   const teeDx = Math.abs(x - tee.x);
   const teeDz = Math.abs(z - tee.z);
-  const teeBoxDist = Math.max(teeDx - 6.0, teeDz - 4.5);
-  const teeMask = 1.0 - smoothstep(0.0, 9.5, Math.max(0, teeBoxDist));
-  const isTeeSurface = teeDx <= 6.2 && teeDz <= 4.7;
+  const teeBoxDist = Math.max(teeDx - 6.0, teeDz - 4.8);
+  const teeMask = 1.0 - smoothstep(0.0, 10.5, Math.max(0, teeBoxDist));
+  const isTee = teeDx <= 6.2 && teeDz <= 5.0;
 
-  // Normalized distance to undulating green ellipse
+  // 2. Organic Kidney-Shaped Multi-Tier Green Mask
   const gx = (x - gc.x) / hole.greenRadiusX;
   const gz = (z - gc.z) / hole.greenRadiusZ;
-  // Subtle organic kidney shape modulation
   const ang = Math.atan2(gz, gx);
-  const organic = 1.0 + 0.08 * Math.sin(ang * 2.0 + 0.6) + 0.05 * Math.cos(ang * 3.0 - 0.4);
+  const organic = 1.0 + 0.08 * Math.sin(ang * 2.0 + 0.7) + 0.045 * Math.cos(ang * 3.0 - 0.3);
   const gDist = Math.hypot(gx, gz) / organic;
-  const greenMask = 1.0 - smoothstep(0.92, 1.48, gDist);
+  const greenMask = 1.0 - smoothstep(0.92, 1.55, gDist);
   const isGreen = gDist <= 1.0;
   const isFringe = !isGreen && gDist <= 1.24;
 
-  // Green contour elevation (true multi-tier slope readable on the putting grid!)
-  const sp = hole.slopeProfile;
-  const tierBlend = smoothstep(sp.tierZ - 3.6, sp.tierZ + 3.6, z);
+  // Undulating multi-tier green elevation (reference around y = 0m)
+  const sl = hole.slopeProfile;
+  const tierBlend = smoothstep(gc.z - 3.8, gc.z + 3.8, z);
   const greenH =
-    (x - gc.x) * sp.tiltX +
-    (z - gc.z) * sp.tiltZ -
-    tierBlend * sp.tierDrop +
-    0.18 * Math.sin((x - gc.x) * 0.16) * Math.cos((z - gc.z) * 0.16);
+    (x - gc.x) * sl.tiltX +
+    (z - gc.z) * sl.tiltZ -
+    tierBlend * sl.tierDrop +
+    0.16 * Math.sin((x - gc.x) * 0.16) * Math.cos((z - gc.z) * 0.16);
 
-  // Base terrain macro elevation by course archetype
-  let baseH = 0;
-  let isFairway = false;
+  // 3. Fairway Corridor & Surrounding Course Archetype Hills (SRTM-calibrated!)
+  const halfFw = sp.width * 0.5;
+  const isFairway =
+    hole.par === 3
+      ? sp.dist < halfFw * 0.72 && sp.tNorm > 0.72
+      : sp.dist <= halfFw && sp.tNorm > 0.05 && sp.tNorm < 0.96;
 
-  if (hole.id === "mountain") {
-    // Dramatic Jack Nicklaus canyon drop between elevated mountain tee and plateau green
-    const zNorm = clamp((z - gc.z) / (tee.z - gc.z), 0, 1);
-    const canyonDip = Math.sin(zNorm * Math.PI); // Deepest in middle between tee and green
-    baseH = elevM * Math.pow(zNorm, 1.4) - canyonDip * 11.5;
+  // Smooth elevation along spline + surrounding Kaeng Krachan mountains / valley walls
+  let y = sp.elev;
+  const edgeFactor = smoothstep(halfFw + 4.0, halfFw + 78.0, sp.dist);
+  const macroNoise = fbm(x * 0.014 + hole.num * 1.7, z * 0.014 - hole.num * 0.9, 4) * 0.5 + 0.5;
+  const microRoll = fbm(x * 0.042, z * 0.042, 2);
 
-    // Surrounding Tenasserim / Kaeng Krachan dramatic mountain ridges around bowl
-    const ridgeSide = smoothstep(26, 98, Math.abs(x));
-    const ridgeBack = smoothstep(-94, -172, z);
-    const ridgeFront = smoothstep(92, 165, z);
-    const mountainNoise = (fbm(x * 0.018 + 3.1, z * 0.018 - 1.7, 4) * 0.5 + 0.5);
-    const peaks = (ridgeSide * 48 + ridgeBack * 76 + ridgeFront * 24) * (0.45 + 0.85 * mountainNoise);
-    baseH += peaks + fbm(x * 0.045, z * 0.045, 2) * 1.4;
-
-    // Sculpted fairway bailout apron along right edge & front of green
-    const fwPathX = Math.sin((z - gc.z) * 0.025) * 9.0 + 4.0;
-    const fwDist = Math.abs(x - fwPathX);
-    if (z > gc.z - 22 && z < tee.z - 10 && fwDist < 17.5 && baseH > hole.waterLevel + 1.4) {
-      isFairway = true;
+  if (hole.course === "C") {
+    // Mountain Course (Jack Nicklaus): dramatic steep jungle mountain foothills flanking corridor
+    y += edgeFactor * (14.0 + 54.0 * macroNoise) + microRoll * (isFairway ? 0.55 : 1.8);
+    if (hole.par === 3 && sp.tNorm > 0.15 && sp.tNorm < 0.80) {
+      y -= Math.sin(((sp.tNorm - 0.15) / 0.65) * Math.PI) * 9.5;
     }
-  } else if (hole.id === "lake") {
-    // Sweeping reservoir lake between tee and peninsula green + wooden walkway corridor on right
-    const lakeCenterZ = (tee.z + gc.z) * 0.5 + 2.0;
-    const lakeRx = 115.0;
-    const lakeRz = 54.0;
-    const lx = x / lakeRx;
-    const lz = (z - lakeCenterZ) / lakeRz;
-    const lakeFactor = 1.0 - smoothstep(0.65, 1.08, Math.hypot(lx, lz));
-
-    // Scenic land peninsula extending out to support the green & right cart bridge
-    const penDist = Math.hypot((x - 16) / 36, (z - (gc.z - 14)) / 32);
-    const penMask = 1.0 - smoothstep(0.62, 1.05, penDist);
-
-    const zNorm = clamp((z - gc.z) / (tee.z - gc.z), 0, 1);
-    baseH = elevM * smoothstep(0.55, 1.0, zNorm) - lakeFactor * (1.0 - penMask) * 4.4;
-
-    // Distant Kaeng Krachan hills framing the lake horizon
-    const farDist = smoothstep(82, 175, Math.hypot(x * 0.85, z + 20));
-    const hillNoise = fbm(x * 0.016 - 2.3, z * 0.016 + 4.1, 4) * 0.5 + 0.5;
-    baseH += farDist * (18 + 56 * hillNoise) + fbm(x * 0.04, z * 0.04, 2) * 0.65;
-
-    // Fairway skirt behind/right of peninsula green
-    if (penMask > 0.35 && baseH > hole.waterLevel + 0.6) isFairway = true;
+  } else if (hole.course === "A") {
+    // Lake Course: gentle parkland rolling banks with distant low hills
+    y += edgeFactor * (6.0 + 28.0 * macroNoise) + microRoll * (isFairway ? 0.35 : 0.95);
   } else {
-    // Valley B: Uphill rainforest amphitheater climbing +18 ft from tee to elevated green
-    const zNorm = clamp((z - gc.z) / (tee.z - gc.z), 0, 1);
-    baseH = elevM * smoothstep(0.08, 0.92, zNorm);
-    // Amphitheater lush side ridges embracing the valley fairway
-    const wallSide = smoothstep(24, 92, Math.abs(x));
-    const wallBack = smoothstep(-98, -170, z);
-    const valleyNoise = fbm(x * 0.02 + 5.4, z * 0.02 + 1.2, 4) * 0.5 + 0.5;
-    baseH += (wallSide * 38 + wallBack * 54) * (0.45 + 0.8 * valleyNoise) + fbm(x * 0.05, z * 0.05, 2) * 0.9;
+    // Valley Course: lush amphitheater rainforest valley ridges embracing rolling fairways
+    y += edgeFactor * (10.0 + 38.0 * macroNoise) + microRoll * (isFairway ? 0.50 : 1.35);
+  }
 
-    // Sweeping center fairway ribbon climbing the valley floor
-    const fwCenter = Math.sin(z * 0.022) * 6.0;
-    if (z > gc.z - 22 && z < tee.z + 8 && Math.abs(x - fwCenter) < 19.5) {
-      isFairway = true;
+  // Carve smooth Lake / Reservoir basins defined on this hole
+  for (const lk of hole.lakes) {
+    const dx = x - lk.x;
+    const dz = z - lk.z;
+    const c = Math.cos(lk.rot || 0), s = Math.sin(lk.rot || 0);
+    const rx = (dx * c - dz * s) / lk.rx;
+    const rz = (dx * s + dz * c) / lk.rz;
+    const ld = Math.hypot(rx, rz);
+    if (ld < 1.25) {
+      const basin = 1.0 - smoothstep(0.55, 1.25, ld);
+      const targetBed = hole.waterLevel - 2.6;
+      y = y * (1.0 - basin) + targetBed * basin;
     }
   }
 
-  // Blend smoothly into flat elevated Tee Pad and Undulating Plateau Green
-  let y = baseH;
-  y = y * (1.0 - teeMask) + elevM * teeMask;
+  // Blend cleanly onto elevated Tee Pad and Plateau Green (keeps tee & green guaranteed dry!)
+  const teeTargetY = hole.waypoints[0].elev;
+  y = y * (1.0 - teeMask) + teeTargetY * teeMask;
   y = y * (1.0 - greenMask) + greenH * greenMask;
 
-  // Sculpted Nicklaus Pot Bunkers (recessed sand + slight grassy lip on green side)
+  // Sculpted Bunkers (clamped safely ABOVE waterLevel + 0.38m so ZERO water leaks into sand!)
   let isBunker = false;
   for (const b of hole.bunkers) {
     const dx = x - b.x;
     const dz = z - b.z;
-    const c = Math.cos(b.rot), s = Math.sin(b.rot);
+    const c = Math.cos(b.rot || 0), s = Math.sin(b.rot || 0);
     const rx = (dx * c - dz * s) / b.rx;
     const rz = (dx * s + dz * c) / b.rz;
     const bd = Math.hypot(rx, rz);
-    if (bd < 1.38) {
+    if (bd < 1.34) {
       if (bd < 1.0) {
         const bowl = Math.cos(bd * Math.PI * 0.5);
         y -= b.depth * Math.pow(bowl, 0.72);
+        const minDrySand = hole.waterLevel + 0.42;
+        if (y < minDrySand) y = minDrySand;
         isBunker = true;
       } else {
-        // Subtle raised mound lip framing the bunker
-        const lip = Math.sin(((bd - 1.0) / 0.38) * Math.PI);
-        y += lip * 0.42;
+        const lip = Math.sin(((bd - 1.0) / 0.34) * Math.PI);
+        y += lip * 0.36;
       }
     }
   }
 
-  // Determine exact physical surface classification
+  // Final surface classification
   let surface = "rough";
-  if (y <= hole.waterLevel + 0.02 && !isGreen && !isTeeSurface) {
+  if (y <= hole.waterLevel + 0.03 && !isGreen && !isTee && !isBunker) {
     surface = "water";
   } else if (isBunker) {
     surface = "bunker";
@@ -168,10 +187,12 @@ export function sampleTerrain(hole, x, z) {
     surface = "green";
   } else if (isFringe) {
     surface = "fringe";
-  } else if (isTeeSurface) {
+  } else if (isTee) {
     surface = "tee";
   } else if (isFairway) {
     surface = "fairway";
+  } else if (sp.dist <= halfFw + 6.5 && sp.tNorm > 0.02 && sp.tNorm < 0.98) {
+    surface = "semilow"; // Semi-rough transition cut (Golf Clash visual polish!)
   }
 
   return { y, surface };
@@ -187,16 +208,23 @@ export function sampleNormal(hole, x, z) {
 }
 
 /**
- * Builds the entire lush sunlit 3D Three.js environment for the selected Kaeng Krachan hole.
- * Returns { group, update(time, windRad, windMph), slopeGrid, dispose() }.
+ * Builds the lush, sunlit Golf Clash-style 3D environment for ANY of the 27 real Kaeng Krachan holes.
  */
 export function buildCourseWorld(scene, hole, isMobile) {
   const group = new THREE.Group();
   const disposables = [];
   const track = (item) => { disposables.push(item); return item; };
 
-  // 1. Atmospheric Tropical Golden-Hour Sky Dome
-  const skyGeo = track(new THREE.SphereGeometry(420, 32, 20));
+  // Dynamic terrain bounds sized cleanly to the hole's actual length (125 yds .. 579 yds!)
+  const maxAbsX = Math.max(120, Math.abs(hole.greenCenter.x) + 125);
+  const sizeX = maxAbsX * 2.15;
+  const sizeZ = hole.lenM + 240;
+  const centerX = hole.greenCenter.x * 0.45;
+  const centerZ = 0;
+
+  // 1. Vibrant Tropical Daylight Sky Dome + Sun Halo
+  const skyRadius = Math.max(540, sizeZ * 0.85);
+  const skyGeo = track(new THREE.SphereGeometry(skyRadius, 32, 20));
   const sunDir = new THREE.Vector3(...hole.palette.sunPos).normalize();
   const skyMat = track(new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -224,32 +252,47 @@ export function buildCourseWorld(scene, hole, isMobile) {
       void main() {
         vec3 d = normalize(vWorldPos);
         float h = clamp(d.y, 0.0, 1.0);
-        vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.28, h));
-        col = mix(col, uTop, smoothstep(0.24, 0.85, h));
+        vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.26, h));
+        col = mix(col, uTop, smoothstep(0.22, 0.82, h));
         float sunAmt = max(dot(d, uSunDir), 0.0);
-        col += vec3(1.0, 0.92, 0.72) * pow(sunAmt, 24.0) * 0.42;
-        col += vec3(1.0, 0.98, 0.92) * pow(sunAmt, 380.0) * 1.1;
+        col += vec3(1.0, 0.94, 0.78) * pow(sunAmt, 20.0) * 0.42;
+        col += vec3(1.0, 0.99, 0.94) * pow(sunAmt, 360.0) * 1.1;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   }));
-  const skyMesh = new THREE.Mesh(skyGeo, skyMat);
-  group.add(skyMesh);
+  group.add(new THREE.Mesh(skyGeo, skyMat));
 
-  // Scene Fog matching golden tropical horizon haze
+  // Soft Floating Tropical Cumulus Clouds over Kaeng Krachan ridge
+  const cloudGroup = new THREE.Group();
+  const cloudGeo = track(new THREE.DodecahedronGeometry(14, 1));
+  const cloudMat = track(new THREE.MeshBasicMaterial({ color: 0xfaf8f2, transparent: true, opacity: 0.72 }));
+  for (let i = 0; i < 12; i++) {
+    const cg = new THREE.Group();
+    const ang = (i / 12) * Math.PI * 2;
+    const rad = skyRadius * 0.56;
+    cg.position.set(Math.cos(ang) * rad, 85 + (i % 3) * 24, Math.sin(ang) * rad);
+    for (let p = 0; p < 3; p++) {
+      const puff = new THREE.Mesh(cloudGeo, cloudMat);
+      puff.position.set((p - 1) * 16, p === 1 ? 4 : 0, (p % 2) * 5);
+      puff.scale.set(1.6, 0.52, 1.0);
+      cg.add(puff);
+    }
+    cloudGroup.add(cg);
+  }
+  group.add(cloudGroup);
+
   scene.fog = new THREE.FogExp2(hole.palette.fogColor, hole.palette.fogDensity);
 
-  // 2. High-Resolution Sculpted Terrain Mesh with PGA Mowed Stripes & Organic Shading
-  const sizeX = 320;
-  const sizeZ = 340;
-  const segX = isMobile ? 128 : 168;
-  const segZ = isMobile ? 136 : 180;
+  // 2. Sculpted Multi-Surface Terrain Mesh with Vibrant Golf Clash Stripes!
+  const segX = isMobile ? 120 : 156;
+  const segZ = isMobile ? (hole.par === 3 ? 128 : 176) : (hole.par === 3 ? 164 : 230);
   const terrGeo = track(new THREE.PlaneGeometry(sizeX, sizeZ, segX, segZ));
   terrGeo.rotateX(-Math.PI * 0.5);
+  terrGeo.translate(centerX, 0, centerZ);
 
   const posAttr = terrGeo.attributes.position;
   const colors = new Float32Array(posAttr.count * 3);
-  const cTmp = new THREE.Color();
 
   for (let i = 0; i < posAttr.count; i++) {
     const x = posAttr.getX(i);
@@ -257,37 +300,51 @@ export function buildCourseWorld(scene, hole, isMobile) {
     const { y, surface } = sampleTerrain(hole, x, z);
     posAttr.setY(i, y);
 
-    // Subtle organic grain & PGA alternating mowing stripes
-    const grain = (valueNoise2(x * 0.14, z * 0.14) - 0.5) * 0.055;
-    const stripe = Math.sin((x * 0.65 + z * 0.35) * 0.95) > 0 ? 0.032 : -0.022;
+    const grain = (valueNoise2(x * 0.13, z * 0.13) - 0.5) * 0.048;
+    const stripe = Math.sin((x * 0.48 + z * 0.42) * 0.85) > 0 ? 0.042 : -0.028;
 
+    let r = 0.12, g = 0.34, b = 0.14;
     if (surface === "green") {
-      // Fine-cut velvet championship Bermuda green with crisp mowing bands
-      cTmp.setRGB(0.20 + stripe * 0.8 + grain * 0.4, 0.56 + stripe * 1.1 + grain * 0.4, 0.23 + grain * 0.3);
+      // Bright fine-cut Golf Clash velvet Bermuda green with crisp mowing bands
+      r = 0.24 + stripe * 0.9 + grain * 0.4;
+      g = 0.68 + stripe * 1.2 + grain * 0.4;
+      b = 0.24 + grain * 0.3;
     } else if (surface === "fringe") {
-      cTmp.setRGB(0.17 + grain * 0.5, 0.47 + grain * 0.5, 0.19 + grain * 0.3);
+      r = 0.20 + grain * 0.4;
+      g = 0.58 + grain * 0.4;
+      b = 0.20 + grain * 0.3;
     } else if (surface === "tee") {
-      cTmp.setRGB(0.21 + stripe * 0.6, 0.54 + stripe * 0.9, 0.22);
+      r = 0.22 + stripe * 0.7;
+      g = 0.62 + stripe * 1.0;
+      b = 0.22;
     } else if (surface === "fairway") {
-      cTmp.setRGB(0.16 + stripe + grain * 0.6, 0.45 + stripe * 1.2 + grain * 0.6, 0.17 + grain * 0.3);
+      // Vibrant sunlit striped fairway emerald
+      r = 0.19 + stripe * 1.1 + grain * 0.5;
+      g = 0.57 + stripe * 1.4 + grain * 0.5;
+      b = 0.19 + grain * 0.3;
+    } else if (surface === "semilow") {
+      // Clean intermediate cut bordering the fairway
+      r = 0.15 + grain * 0.5;
+      g = 0.44 + grain * 0.6;
+      b = 0.16 + grain * 0.3;
     } else if (surface === "bunker") {
-      // Sculpted bright white-cream silica bunker sand
-      cTmp.setRGB(0.86 + grain * 0.5, 0.81 + grain * 0.5, 0.66 + grain * 0.4);
+      // Crisp bright ivory silica bunker sand
+      r = 0.92 + grain * 0.4;
+      g = 0.87 + grain * 0.4;
+      b = 0.72 + grain * 0.3;
     } else if (surface === "water") {
-      // Submerged dark teal-slate reservoir bed near shore
-      cTmp.setRGB(0.12, 0.22, 0.21);
+      r = 0.10; g = 0.24; b = 0.28;
     } else {
-      // Deep tropical Phetchaburi rough & rocky mountain forest slopes
-      const altTint = clamp((y - 12) / 55, 0, 1);
-      cTmp.setRGB(
-        0.10 + grain * 0.5 + altTint * 0.06,
-        0.28 + grain * 0.7 - altTint * 0.04,
-        0.13 + grain * 0.4 + altTint * 0.05
-      );
+      // Lush Phetchaburi forest rough & tropical mountain hillsides
+      const altTint = clamp((y - 10) / 55, 0, 1);
+      r = 0.12 + grain * 0.45 + altTint * 0.05;
+      g = 0.34 + grain * 0.65 - altTint * 0.03;
+      b = 0.14 + grain * 0.35 + altTint * 0.04;
     }
-    colors[i * 3] = clamp(cTmp.r, 0, 1);
-    colors[i * 3 + 1] = clamp(cTmp.g, 0, 1);
-    colors[i * 3 + 2] = clamp(cTmp.b, 0, 1);
+
+    colors[i * 3] = clamp(r, 0, 1);
+    colors[i * 3 + 1] = clamp(g, 0, 1);
+    colors[i * 3 + 2] = clamp(b, 0, 1);
   }
 
   terrGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
@@ -295,23 +352,24 @@ export function buildCourseWorld(scene, hole, isMobile) {
 
   const terrMat = track(new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.88,
+    roughness: 0.86,
     metalness: 0.02,
   }));
   const terrMesh = new THREE.Mesh(terrGeo, terrMat);
   terrMesh.receiveShadow = true;
   group.add(terrMesh);
 
-  // 3. Animated Tropical Reservoir / Canyon Water Shader
+  // 3. Reflective Animated Reservoir / Lake Water Surface
   let waterUniforms = null;
-  if (hole.waterLevel > -12.0) {
-    const waterGeo = track(new THREE.PlaneGeometry(310, 310, 48, 48));
+  if (hole.lakes.length > 0) {
+    const waterGeo = track(new THREE.PlaneGeometry(sizeX, sizeZ, 44, 44));
     waterGeo.rotateX(-Math.PI * 0.5);
+    waterGeo.translate(centerX, hole.waterLevel, centerZ);
     waterUniforms = {
       uTime: { value: 0 },
       uSunDir: { value: sunDir },
-      uDeep: { value: new THREE.Color(0x0c3c48) },
-      uShallow: { value: new THREE.Color(0x1f6c78) },
+      uDeep: { value: new THREE.Color(0x0b4b68) },
+      uShallow: { value: new THREE.Color(0x1f8da8) },
       uSky: { value: new THREE.Color(hole.palette.skyMid) },
     };
     const waterMat = track(new THREE.ShaderMaterial({
@@ -323,7 +381,7 @@ export function buildCourseWorld(scene, hole, isMobile) {
         varying float vWave;
         void main() {
           vec3 p = position;
-          float w = sin(p.x * 0.26 + uTime * 1.4) * 0.06 + cos(p.z * 0.22 - uTime * 1.1) * 0.05;
+          float w = sin(p.x * 0.24 + uTime * 1.5) * 0.05 + cos(p.z * 0.22 - uTime * 1.2) * 0.045;
           p.y += w;
           vWave = w;
           vec4 wp = modelMatrix * vec4(p, 1.0);
@@ -342,220 +400,202 @@ export function buildCourseWorld(scene, hole, isMobile) {
         void main() {
           vec3 viewDir = normalize(cameraPosition - vWorldPos);
           vec3 n = normalize(vec3(
-            sin(vWorldPos.x * 0.45 + uTime * 1.8) * 0.09,
+            sin(vWorldPos.x * 0.42 + uTime * 1.9) * 0.08,
             1.0,
-            cos(vWorldPos.z * 0.42 - uTime * 1.5) * 0.09
+            cos(vWorldPos.z * 0.38 - uTime * 1.6) * 0.08
           ));
           float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 3.0);
-          vec3 waterCol = mix(uDeep, uShallow, 0.35 + vWave * 2.5);
-          waterCol = mix(waterCol, uSky, fresnel * 0.62);
+          vec3 col = mix(uDeep, uShallow, 0.38 + vWave * 2.8);
+          col = mix(col, uSky, fresnel * 0.58);
           vec3 halfV = normalize(uSunDir + viewDir);
-          float spec = pow(max(dot(n, halfV), 0.0), 90.0);
-          waterCol += vec3(1.0, 0.94, 0.78) * spec * 0.85;
-          gl_FragColor = vec4(waterCol, 0.92);
+          float spec = pow(max(dot(n, halfV), 0.0), 84.0);
+          col += vec3(1.0, 0.96, 0.84) * spec * 0.9;
+          gl_FragColor = vec4(col, 0.92);
         }
       `,
     }));
-    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
-    waterMesh.position.y = hole.waterLevel;
-    group.add(waterMesh);
+    group.add(new THREE.Mesh(waterGeo, waterMat));
   }
 
-  // 4. Instanced Lush Tropical Rain-Trees & Mountain Pines (Low Draw Calls, High Craft!)
+  // 4. Instanced Lush Sun-Drenched Tropical Trees Flanking the Spline Corridor!
   const treeCoords = [];
-  const treeCountTarget = isMobile ? 230 : 380;
-  let seed = hole.index * 9973 + 42;
+  const treeTarget = isMobile ? 280 : 460;
+  let seed = (hole.num * 3571 + hole.course.charCodeAt(0) * 997) >>> 0;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 
   let tries = 0;
-  while (treeCoords.length < treeCountTarget && tries < 3600) {
+  while (treeCoords.length < treeTarget && tries < 5200) {
     tries++;
-    const x = (rand() - 0.5) * 285;
-    const z = (rand() - 0.5) * 305;
+    const x = centerX + (rand() - 0.5) * (sizeX * 0.88);
+    const z = centerZ + (rand() - 0.5) * (sizeZ * 0.88);
+    const sp = closestOnSpline(hole.waypoints, x, z);
 
-    // Keep clean unobstructed sightline corridor & explorer helicopter vantage clear of trees!
-    const inCorridorZ = z > hole.greenCenter.z - 22 && z < hole.tee.z + 36;
-    if (inCorridorZ && Math.abs(x) < 28.0) continue;
-
-    // Keep clear of explorer aerial camera neighborhood
-    if (Math.hypot(x - hole.explorerCam.pos[0], z - hole.explorerCam.pos[2]) < 24) continue;
-
-    // Keep clear of tee box and green surroundings
-    if (Math.hypot(x - hole.tee.x, z - hole.tee.z) < 17) continue;
+    // Keep clean unobstructed playing corridor + tee & green margins!
+    if (sp.dist < sp.width * 0.5 + 9.5) continue;
+    if (Math.hypot(x - hole.tee.x, z - hole.tee.z) < 22) continue;
     if (Math.hypot(x - hole.greenCenter.x, z - hole.greenCenter.z) < 26) continue;
 
     const { y, surface } = sampleTerrain(hole, x, z);
     if (surface !== "rough") continue;
-    if (y <= hole.waterLevel + 1.1) continue;
+    if (hole.lakes.length > 0 && y <= hole.waterLevel + 1.2) continue;
 
     treeCoords.push({
       x, y, z,
-      scale: 0.78 + rand() * 0.95,
+      scale: 0.82 + rand() * 1.05,
       rotY: rand() * Math.PI * 2,
-      shade: 0.78 + rand() * 0.42,
+      shade: 0.78 + rand() * 0.36,
     });
   }
 
   if (treeCoords.length > 0) {
-    const trunkGeo = track(new THREE.CylinderGeometry(0.24, 0.46, 4.2, 6));
-    trunkGeo.translate(0, 2.1, 0);
-    const trunkMat = track(new THREE.MeshStandardMaterial({ color: 0x6b523b, roughness: 0.92 }));
+    const trunkGeo = track(new THREE.CylinderGeometry(0.24, 0.48, 4.4, 6));
+    trunkGeo.translate(0, 2.2, 0);
+    const trunkMat = track(new THREE.MeshStandardMaterial({ color: 0x6c533c, roughness: 0.92 }));
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCoords.length);
     trunks.castShadow = !isMobile;
 
-    // Base color = 0xffffff so per-instance lush tropical green is NOT double-multiplied to black!
-    const crownLowerGeo = track(new THREE.DodecahedronGeometry(2.65, 1));
-    crownLowerGeo.scale(1.15, 0.76, 1.15);
-    crownLowerGeo.translate(0, 4.9, 0);
-    const crownLowerMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 }));
-    const crownsLower = new THREE.InstancedMesh(crownLowerGeo, crownLowerMat, treeCoords.length);
-    crownsLower.castShadow = !isMobile;
-    crownsLower.receiveShadow = true;
+    // White base mat color so instanceColor is never double-multiplied dark!
+    const crownLoGeo = track(new THREE.DodecahedronGeometry(2.8, 1));
+    crownLoGeo.scale(1.15, 0.78, 1.15);
+    crownLoGeo.translate(0, 5.1, 0);
+    const crownLoMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 }));
+    const crownsLo = new THREE.InstancedMesh(crownLoGeo, crownLoMat, treeCoords.length);
+    crownsLo.castShadow = !isMobile;
+    crownsLo.receiveShadow = true;
 
-    const crownUpperGeo = track(new THREE.DodecahedronGeometry(1.95, 1));
-    crownUpperGeo.scale(1.08, 0.82, 1.08);
-    crownUpperGeo.translate(0.35, 6.7, -0.2);
-    const crownUpperMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.80 }));
-    const crownsUpper = new THREE.InstancedMesh(crownUpperGeo, crownUpperMat, treeCoords.length);
-    crownsUpper.castShadow = !isMobile;
-    crownsUpper.receiveShadow = true;
+    const crownHiGeo = track(new THREE.DodecahedronGeometry(2.05, 1));
+    crownHiGeo.scale(1.08, 0.84, 1.08);
+    crownHiGeo.translate(0.35, 7.0, -0.2);
+    const crownHiMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.80 }));
+    const crownsHi = new THREE.InstancedMesh(crownHiGeo, crownHiMat, treeCoords.length);
+    crownsHi.castShadow = !isMobile;
+    crownsHi.receiveShadow = true;
 
     const dummy = new THREE.Object3D();
-    const col = new THREE.Color();
+    const c = new THREE.Color();
     treeCoords.forEach((t, idx) => {
       dummy.position.set(t.x, t.y - 0.25, t.z);
       dummy.rotation.set(0, t.rotY, 0);
       dummy.scale.set(t.scale, t.scale * (0.9 + (idx % 5) * 0.06), t.scale);
       dummy.updateMatrix();
       trunks.setMatrixAt(idx, dummy.matrix);
-      crownsLower.setMatrixAt(idx, dummy.matrix);
-      crownsUpper.setMatrixAt(idx, dummy.matrix);
+      crownsLo.setMatrixAt(idx, dummy.matrix);
+      crownsHi.setMatrixAt(idx, dummy.matrix);
 
-      col.setRGB(0.14 * t.shade, 0.36 * t.shade, 0.17 * t.shade);
-      crownsLower.setColorAt(idx, col);
-      col.setRGB(0.22 * t.shade, 0.49 * t.shade, 0.22 * t.shade);
-      crownsUpper.setColorAt(idx, col);
+      c.setRGB(0.14 * t.shade, 0.39 * t.shade, 0.16 * t.shade);
+      crownsLo.setColorAt(idx, c);
+      c.setRGB(0.24 * t.shade, 0.54 * t.shade, 0.22 * t.shade);
+      crownsHi.setColorAt(idx, c);
     });
     trunks.instanceMatrix.needsUpdate = true;
-    crownsLower.instanceMatrix.needsUpdate = true;
-    crownsUpper.instanceMatrix.needsUpdate = true;
-    if (crownsLower.instanceColor) crownsLower.instanceColor.needsUpdate = true;
-    if (crownsUpper.instanceColor) crownsUpper.instanceColor.needsUpdate = true;
-
-    group.add(trunks, crownsLower, crownsUpper);
+    crownsLo.instanceMatrix.needsUpdate = true;
+    crownsHi.instanceMatrix.needsUpdate = true;
+    if (crownsLo.instanceColor) crownsLo.instanceColor.needsUpdate = true;
+    if (crownsHi.instanceColor) crownsHi.instanceColor.needsUpdate = true;
+    group.add(trunks, crownsLo, crownsHi);
   }
 
-  // 5. Championship Tee Box Details (Brushed Brass Tee Markers + Pine Stone Signboard)
+  // 5. Blue Championship Tee Markers & Course Stone Pedestal
   const teeY = sampleTerrain(hole, hole.tee.x, hole.tee.z).y;
-  const markerGeo = track(new THREE.SphereGeometry(0.16, 12, 10));
-  const markerMat = track(new THREE.MeshStandardMaterial({ color: 0xc6a463, metalness: 0.72, roughness: 0.28 }));
-  const mLeft = new THREE.Mesh(markerGeo, markerMat);
-  mLeft.position.set(hole.tee.x - 2.6, teeY + 0.14, hole.tee.z);
-  const mRight = new THREE.Mesh(markerGeo, markerMat);
-  mRight.position.set(hole.tee.x + 2.6, teeY + 0.14, hole.tee.z);
-  mLeft.castShadow = mRight.castShadow = true;
-  group.add(mLeft, mRight);
+  const teeMarkGeo = track(new THREE.SphereGeometry(0.16, 12, 10));
+  const teeMarkMat = track(new THREE.MeshStandardMaterial({ color: 0x2a76d2, metalness: 0.35, roughness: 0.28 }));
+  const mL = new THREE.Mesh(teeMarkGeo, teeMarkMat);
+  mL.position.set(hole.tee.x - 2.6, teeY + 0.14, hole.tee.z);
+  const mR = new THREE.Mesh(teeMarkGeo, teeMarkMat);
+  mR.position.set(hole.tee.x + 2.6, teeY + 0.14, hole.tee.z);
+  group.add(mL, mR);
 
-  // Subtle architectural tee granite pedestal on right edge of tee box
-  const postGeo = track(new THREE.BoxGeometry(0.9, 1.15, 0.22));
-  const postMat = track(new THREE.MeshStandardMaterial({ color: 0x16241d, roughness: 0.75 }));
-  const signPost = new THREE.Mesh(postGeo, postMat);
-  signPost.position.set(hole.tee.x + 4.9, teeY + 0.55, hole.tee.z - 2.4);
-  signPost.rotation.y = -0.35;
-  signPost.castShadow = true;
-  const plaqueGeo = track(new THREE.BoxGeometry(0.76, 0.42, 0.24));
-  const plaque = new THREE.Mesh(plaqueGeo, markerMat);
-  plaque.position.set(0, 0.22, 0);
-  signPost.add(plaque);
-  group.add(signPost);
-
-  // 6. Cup Liner + Fluttering Brass-Trim Championship Pin Flag
+  // 6. Cup Liner + Fluttering Yellow-Gold Championship Flagstick
   const pinY = sampleTerrain(hole, hole.pin.x, hole.pin.z).y;
   const cupOuterGeo = track(new THREE.RingGeometry(0.11, 0.18, 24));
   cupOuterGeo.rotateX(-Math.PI * 0.5);
-  const cupOuterMat = track(new THREE.MeshBasicMaterial({ color: 0xf4f0e6 }));
-  const cupRing = new THREE.Mesh(cupOuterGeo, cupOuterMat);
-  cupRing.position.set(hole.pin.x, pinY + 0.02, hole.pin.z);
+  const cupOuter = new THREE.Mesh(cupOuterGeo, track(new THREE.MeshBasicMaterial({ color: 0xf7f4eb })));
+  cupOuter.position.set(hole.pin.x, pinY + 0.025, hole.pin.z);
 
-  const cupHoleGeo = track(new THREE.CircleGeometry(0.115, 24));
-  cupHoleGeo.rotateX(-Math.PI * 0.5);
-  const cupHoleMat = track(new THREE.MeshBasicMaterial({ color: 0x090f0c }));
-  const cupHole = new THREE.Mesh(cupHoleGeo, cupHoleMat);
-  cupHole.position.set(hole.pin.x, pinY + 0.025, hole.pin.z);
-  group.add(cupRing, cupHole);
+  const cupInGeo = track(new THREE.CircleGeometry(0.115, 24));
+  cupInGeo.rotateX(-Math.PI * 0.5);
+  const cupIn = new THREE.Mesh(cupInGeo, track(new THREE.MeshBasicMaterial({ color: 0x0a110e })));
+  cupIn.position.set(hole.pin.x, pinY + 0.03, hole.pin.z);
+  group.add(cupOuter, cupIn);
 
-  const poleGeo = track(new THREE.CylinderGeometry(0.032, 0.038, 3.6, 8));
-  poleGeo.translate(0, 1.8, 0);
-  const poleMat = track(new THREE.MeshStandardMaterial({ color: 0xf3efe6, metalness: 0.2, roughness: 0.35 }));
-  const pole = new THREE.Mesh(poleGeo, poleMat);
+  const poleGeo = track(new THREE.CylinderGeometry(0.035, 0.04, 3.8, 8));
+  poleGeo.translate(0, 1.9, 0);
+  const pole = new THREE.Mesh(poleGeo, track(new THREE.MeshStandardMaterial({ color: 0xf4cf55, metalness: 0.25, roughness: 0.3 })));
   pole.position.set(hole.pin.x, pinY, hole.pin.z);
   pole.castShadow = true;
   group.add(pole);
 
-  // Fluttering animated flag geometry
-  const flagGeo = track(new THREE.PlaneGeometry(1.35, 0.78, 12, 4));
-  flagGeo.translate(0.675, 0, 0);
+  const flagGeo = track(new THREE.PlaneGeometry(1.45, 0.82, 12, 4));
+  flagGeo.translate(0.725, 0, 0);
   const flagBaseX = new Float32Array(flagGeo.attributes.position.count);
   for (let i = 0; i < flagBaseX.length; i++) flagBaseX[i] = flagGeo.attributes.position.getX(i);
 
   const flagMat = track(new THREE.MeshStandardMaterial({
-    color: 0xc6a463,
-    emissive: 0x3b2d12,
-    emissiveIntensity: 0.35,
+    color: 0xd94132,
+    emissive: 0x45110b,
+    emissiveIntensity: 0.3,
     side: THREE.DoubleSide,
-    roughness: 0.55,
+    roughness: 0.5,
   }));
   const flagMesh = new THREE.Mesh(flagGeo, flagMat);
-  flagMesh.position.set(hole.pin.x, pinY + 3.18, hole.pin.z);
+  flagMesh.position.set(hole.pin.x, pinY + 3.35, hole.pin.z);
   group.add(flagMesh);
 
-  // 7. On-Green 3D Architectural Slope Reading Grid (shown automatically when putting!)
+  // 7. Golf Clash 5-Ring Concentric Target Bullseye (floats smoothly over ground where you aim!)
+  const bullseye = new THREE.Group();
+  const ringSpecs = [
+    [0.0,  0.55, 0xf2c94c], // Gold center
+    [0.55, 1.15, 0xe04f3d], // Red ring
+    [1.15, 1.85, 0x2f88e6], // Blue ring
+    [1.85, 2.55, 0x161d24], // Slate ring
+    [2.55, 3.25, 0xf7f5ef], // White outer ring
+  ];
+  for (const [rIn, rOut, hex] of ringSpecs) {
+    const rg = track(rIn === 0 ? new THREE.CircleGeometry(rOut, 28) : new THREE.RingGeometry(rIn, rOut, 32));
+    rg.rotateX(-Math.PI * 0.5);
+    const rm = track(new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.84, depthWrite: false }));
+    bullseye.add(new THREE.Mesh(rg, rm));
+  }
+  group.add(bullseye);
+
+  // 8. Animated Green Slope-Reading Grid (only visible when putting on the green!)
   const slopeGrid = new THREE.Group();
   slopeGrid.visible = false;
-  const gridVerts = [];
+  const gVerts = [];
   const step = 2.0;
-  const rx = hole.greenRadiusX;
-  const rz = hole.greenRadiusZ;
-  for (let gx = -rx; gx <= rx; gx += step) {
-    for (let gz = -rz; gz <= rz; gz += step) {
+  for (let gx = -hole.greenRadiusX; gx <= hole.greenRadiusX; gx += step) {
+    for (let gz = -hole.greenRadiusZ; gz <= hole.greenRadiusZ; gz += step) {
       const wx = hole.greenCenter.x + gx;
       const wz = hole.greenCenter.z + gz;
       const s0 = sampleTerrain(hole, wx, wz);
       if (s0.surface !== "green") continue;
-
       const sX = sampleTerrain(hole, wx + step, wz);
-      if (sX.surface === "green") {
-        gridVerts.push(wx, s0.y + 0.045, wz, wx + step, sX.y + 0.045, wz);
-      }
+      if (sX.surface === "green") gVerts.push(wx, s0.y + 0.045, wz, wx + step, sX.y + 0.045, wz);
       const sZ = sampleTerrain(hole, wx, wz + step);
-      if (sZ.surface === "green") {
-        gridVerts.push(wx, s0.y + 0.045, wz, wx, sZ.y + 0.045, wz + step);
-      }
+      if (sZ.surface === "green") gVerts.push(wx, s0.y + 0.045, wz, wx, sZ.y + 0.045, wz + step);
     }
   }
   const gridGeo = track(new THREE.BufferGeometry());
-  gridGeo.setAttribute("position", new THREE.Float32BufferAttribute(gridVerts, 3));
-  const gridMat = track(new THREE.LineBasicMaterial({ color: 0xf3efe6, transparent: true, opacity: 0.34 }));
-  slopeGrid.add(new THREE.LineSegments(gridGeo, gridMat));
+  gridGeo.setAttribute("position", new THREE.Float32BufferAttribute(gVerts, 3));
+  slopeGrid.add(new THREE.LineSegments(gridGeo, track(new THREE.LineBasicMaterial({ color: 0xf7f5ef, transparent: true, opacity: 0.36 }))));
   group.add(slopeGrid);
 
   scene.add(group);
 
   function update(time, windRad, windMph) {
     if (waterUniforms) waterUniforms.uTime.value = time;
+    cloudGroup.rotation.y = time * 0.004;
 
-    // Align flag mesh with live mountain wind direction & flutter proportional to wind speed
     flagMesh.rotation.y = windRad;
     const pos = flagGeo.attributes.position;
-    const amp = 0.06 + clamp(windMph / 16, 0, 1) * 0.14;
-    const freq = 4.2 + windMph * 0.35;
+    const amp = 0.06 + clamp(windMph / 16, 0, 1) * 0.16;
+    const freq = 4.4 + windMph * 0.36;
     for (let i = 0; i < pos.count; i++) {
       const lx = flagBaseX[i];
-      const wave = Math.sin(lx * 3.6 - time * freq) * amp * (lx / 1.35);
-      pos.setZ(i, wave);
+      pos.setZ(i, Math.sin(lx * 3.5 - time * freq) * amp * (lx / 1.45));
     }
     pos.needsUpdate = true;
   }
@@ -567,5 +607,5 @@ export function buildCourseWorld(scene, hole, isMobile) {
     }
   }
 
-  return { group, slopeGrid, update, dispose };
+  return { group, bullseye, slopeGrid, update, dispose };
 }

@@ -22,10 +22,8 @@ function copyDir(src, dst, filter = null) {
 rmrf(DIST);
 fs.mkdirSync(DIST, { recursive: true });
 
-// 1. Copy public/ -> dist/
 copyDir(path.join(ROOT, "public"), DIST);
 
-// 2. Copy minimal vendor assets (Three.js + self-hosted Latin/Thai/Mono webfonts only)
 const vSrc = path.join(ROOT, "vendor");
 const vDst = path.join(DIST, "vendor");
 
@@ -35,7 +33,6 @@ copyDir(
   path.join(vDst, "three", "examples", "jsm", "controls")
 );
 
-// Keep only needed font subsets (latin + thai woff2 + index/400/500/600 css) to stay featherlight
 const fontKeep = (full, entry) => {
   if (entry.isDirectory()) return entry.name === "files";
   const n = entry.name;
@@ -62,9 +59,10 @@ const MUST_EXIST = [
   "index.html",
   "styles.css",
   "app.js",
-  "data/courses.js",
+  "data/holes27.js",
   "engine/terrain.js",
   "engine/physics.js",
+  "engine/sling.js",
   "engine/sharecard.js",
   "vendor/three/build/three.module.js",
   "vendor/three/examples/jsm/controls/OrbitControls.js",
