@@ -178,7 +178,11 @@ function buildHoleSpec(raw) {
     const i = Math.floor(f);
     const u = f - i;
     const a = waypoints[i], b = waypoints[i + 1];
-    return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u };
+    return {
+      x: a.x + (b.x - a.x) * u,
+      z: a.z + (b.z - a.z) * u,
+      elev: a.elev + (b.elev - a.elev) * u,
+    };
   };
 
   const bunkers = (raw.bunkers || []).map((b) => {
@@ -194,13 +198,33 @@ function buildHoleSpec(raw) {
   });
 
   const lakes = (raw.lakes || []).map((lk) => {
+    const rx = lk.rx || 36;
+    const rz = lk.rz || 42;
     const c = sampleCenter(lk.t);
+    const isCrossCorridor = Math.abs(lk.side) < rx * 0.85;
+    let waterY;
+    if (typeof lk.waterY === "number") {
+      waterY = lk.waterY;
+    } else if (isCrossCorridor) {
+      // Cross-fairway carry (e.g. C2 ravine, A4 lake carry): sit cleanly below both tee and green
+      waterY = Math.min(raw.waterLevel ?? -1.35, Math.min(elevStart, elevEnd) - 1.15);
+    } else {
+      // Lateral pond/reservoir: anchor below the local fairway spline across the lake's span
+      const dt = (rz * 1.25) / Math.max(40, lenM);
+      const eMin = Math.min(
+        sampleCenter(Math.max(0, lk.t - dt)).elev,
+        c.elev,
+        sampleCenter(Math.min(1, lk.t + dt)).elev
+      );
+      waterY = Math.min(eMin - 1.55, Math.max(raw.waterLevel ?? -1.4, eMin - 2.6));
+    }
     return {
       x: c.x + lk.side,
       z: c.z,
-      rx: lk.rx || 36,
-      rz: lk.rz || 42,
+      rx,
+      rz,
       rot: lk.rot || 0,
+      waterY,
     };
   });
 
@@ -260,9 +284,9 @@ const RAW_HOLES_27 = [
     demTeeM: 88, demGreenM: 88,
     mapPos: [0.364, 0.472],
     bunkers: [
-      { t: 0.94, side: -16.5, rx: 7.2, rz: 4.8, rot: 0.3, depth: 1.35 },
-      { t: 0.97, side: 16.5, rx: 6.6, rz: 5.0, rot: -0.25, depth: 1.3 },
-      { t: 1.05, side: -2, rx: 8.0, rz: 4.0, rot: 0.05, depth: 1.2 },
+      { t: 0.94, side: -19.0, rx: 7.2, rz: 4.8, rot: 0.3, depth: 1.35 },
+      { t: 0.97, side: 19.0, rx: 6.6, rz: 5.0, rot: -0.25, depth: 1.3 },
+      { t: 1.0, side: -2, dz: -19.5, rx: 8.0, rz: 4.0, rot: 0.05, depth: 1.2 },
     ],
     lakes: [{ t: 0.50, side: 0, rx: 72, rz: 24 }],
     waterLevel: -7.5,
@@ -443,8 +467,8 @@ const RAW_HOLES_27 = [
     demTeeM: 63, demGreenM: 68,
     mapPos: [0.935, 0.649],
     bunkers: [
-      { t: 1.02, side: 16.5, rx: 6.4, rz: 4.4, rot: -0.3, depth: 0.75 },
-      { t: 1.04, side: -15.5, rx: 6.2, rz: 4.2, rot: 0.25, depth: 0.75 },
+      { t: 1.0, side: 19.5, dz: -8.5, rx: 6.4, rz: 4.4, rot: -0.3, depth: 0.75 },
+      { t: 1.0, side: -19.0, dz: -9.5, rx: 6.2, rz: 4.2, rot: 0.25, depth: 0.75 },
     ],
     lakes: [{ t: 0.48, side: 0, rx: 95, rz: 46 }],
     waterLevel: -1.25,
@@ -494,8 +518,8 @@ const RAW_HOLES_27 = [
     demTeeM: 67, demGreenM: 66,
     mapPos: [0.812, 0.664],
     bunkers: [
-      { t: 0.96, side: -16, rx: 7.0, rz: 4.6, rot: 0.3, depth: 0.85 },
-      { t: 1.03, side: 6, rx: 7.2, rz: 4.2, rot: -0.1, depth: 0.85 },
+      { t: 0.96, side: -19.5, rx: 7.0, rz: 4.6, rot: 0.3, depth: 0.85 },
+      { t: 1.0, side: 6, dz: -19.5, rx: 7.2, rz: 4.2, rot: -0.1, depth: 0.85 },
     ],
     lakes: [{ t: 0.62, side: 28, rx: 38, rz: 36 }],
     waterLevel: -1.35,

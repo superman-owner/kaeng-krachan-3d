@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { sampleTerrain, sampleNormal } from "./terrain.js";
+import { sampleTerrain, sampleNormal } from "./terrain.js?v=20261228l";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -397,7 +397,7 @@ export class GolfPhysicsEngine {
           }
 
           if (samp.surface === "water") {
-            this.pos.y = hole.waterLevel;
+            this.pos.y = samp.waterY ?? hole.waterLevel;
             this.vel.set(0, 0, 0);
             this.state = "water";
             this.audio?.playBounce("water", 15);
@@ -444,7 +444,7 @@ export class GolfPhysicsEngine {
       } else if (this.state === "rolling") {
         const samp = sampleTerrain(hole, this.pos.x, this.pos.z);
         if (samp.surface === "water") {
-          this.pos.y = hole.waterLevel;
+          this.pos.y = samp.waterY ?? hole.waterLevel;
           this.vel.set(0, 0, 0);
           this.state = "water";
           this.audio?.playBounce("water", 10);

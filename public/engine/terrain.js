@@ -134,7 +134,8 @@ export function sampleTerrain(hole, x, z) {
     y += edgeFactor * (10.0 + 38.0 * macroNoise) + microRoll * (isFairway ? 0.50 : 1.35);
   }
 
-  // Carve smooth Lake / Reservoir basins defined on this hole
+  // Carve smooth Lake / Reservoir basins defined on this hole (each with its own local lk.waterY!)
+  let insideLakeWaterY = null;
   for (const lk of hole.lakes) {
     const dx = x - lk.x;
     const dz = z - lk.z;
@@ -142,10 +143,24 @@ export function sampleTerrain(hole, x, z) {
     const rx = (dx * c - dz * s) / lk.rx;
     const rz = (dx * s + dz * c) / lk.rz;
     const ld = Math.hypot(rx, rz);
-    if (ld < 1.25) {
-      const basin = 1.0 - smoothstep(0.55, 1.25, ld);
-      const targetBed = hole.waterLevel - 2.6;
-      y = y * (1.0 - basin) + targetBed * basin;
+    const wy = lk.waterY ?? hole.waterLevel;
+    if (ld < 1.50) {
+      // Closed watertight shoreline bank around lake perimeter so water edge never floats on sloped hills
+      if (ld >= 0.85) {
+        const rimFactor = Math.sin(clamp((ld - 0.85) / 0.65, 0, 1) * Math.PI);
+        const minBankY = wy + 0.90;
+        if (y < minBankY) {
+          y = y + (minBankY - y) * smoothstep(0.0, 0.55, rimFactor);
+        }
+      }
+      if (ld < 1.28) {
+        const basin = 1.0 - smoothstep(0.60, 1.28, ld);
+        const targetBed = wy - 2.6;
+        y = y * (1.0 - basin) + targetBed * basin;
+      }
+      if (ld < 1.14) {
+        insideLakeWaterY = insideLakeWaterY === null ? wy : Math.max(insideLakeWaterY, wy);
+      }
     }
   }
 
@@ -154,7 +169,7 @@ export function sampleTerrain(hole, x, z) {
   y = y * (1.0 - teeMask) + teeTargetY * teeMask;
   y = y * (1.0 - greenMask) + greenH * greenMask;
 
-  // Sculpted Bunkers (clamped safely ABOVE waterLevel + 0.38m so ZERO water leaks into sand!)
+  // Sculpted Bunkers (clamp above water only when near an actual lake basin — never lift dry uphill bunkers!)
   let isBunker = false;
   for (const b of hole.bunkers) {
     const dx = x - b.x;
@@ -167,8 +182,10 @@ export function sampleTerrain(hole, x, z) {
       if (bd < 1.0) {
         const bowl = Math.cos(bd * Math.PI * 0.5);
         y -= b.depth * Math.pow(bowl, 0.72);
-        const minDrySand = hole.waterLevel + 0.42;
-        if (y < minDrySand) y = minDrySand;
+        if (insideLakeWaterY !== null) {
+          const minDrySand = insideLakeWaterY + 0.42;
+          if (y < minDrySand) y = minDrySand;
+        }
         isBunker = true;
       } else {
         const lip = Math.sin(((bd - 1.0) / 0.34) * Math.PI);
@@ -177,9 +194,9 @@ export function sampleTerrain(hole, x, z) {
     }
   }
 
-  // Final surface classification
+  // Final surface classification (water ONLY inside an actual lake basin — never floods dry uphill tees/valleys!)
   let surface = "rough";
-  if (y <= hole.waterLevel + 0.03 && !isGreen && !isTee && !isBunker) {
+  if (insideLakeWaterY !== null && y <= insideLakeWaterY + 0.04 && !isGreen && !isTee && !isBunker) {
     surface = "water";
   } else if (isBunker) {
     surface = "bunker";
@@ -195,7 +212,7 @@ export function sampleTerrain(hole, x, z) {
     surface = "semilow"; // Semi-rough transition cut (Golf Clash visual polish!)
   }
 
-  return { y, surface };
+  return { y, surface, waterY: insideLakeWaterY };
 }
 
 export function sampleNormal(hole, x, z) {
@@ -388,12 +405,39 @@ export function buildCourseWorld(scene, hole, isMobile) {
     return yC + (yB - yC) * (1.0 - fx) + (yD - yC) * (1.0 - fz);
   }
 
-  // 3. Reflective Animated Reservoir / Lake Water Surface
+  // 3. Reflective Animated Local Lake / Reservoir Surfaces (per-lake elliptical basins — zero global ocean flooding!)
   let waterUniforms = null;
   if (hole.lakes.length > 0) {
-    const waterGeo = track(new THREE.PlaneGeometry(sizeX, sizeZ, 44, 44));
-    waterGeo.rotateX(-Math.PI * 0.5);
-    waterGeo.translate(centerX, hole.waterLevel, centerZ);
+    // Subdivided unit polar disc (12 radial rings × 48 angular segments) for smooth wave motion & tucked shorelines
+    const angSegs = 48;
+    const ringSegs = 12;
+    const verts = [0, 0, 0];
+    const indices = [];
+    for (let r = 1; r <= ringSegs; r++) {
+      const rad = r / ringSegs;
+      for (let a = 0; a < angSegs; a++) {
+        const th = (a / angSegs) * Math.PI * 2;
+        verts.push(Math.cos(th) * rad, 0, Math.sin(th) * rad);
+      }
+    }
+    for (let a = 0; a < angSegs; a++) {
+      const next = (a + 1) % angSegs;
+      indices.push(0, 1 + next, 1 + a);
+    }
+    for (let r = 1; r < ringSegs; r++) {
+      const rowA = 1 + (r - 1) * angSegs;
+      const rowB = 1 + r * angSegs;
+      for (let a = 0; a < angSegs; a++) {
+        const next = (a + 1) % angSegs;
+        indices.push(rowA + a, rowA + next, rowB + next);
+        indices.push(rowA + a, rowB + next, rowB + a);
+      }
+    }
+    const unitDiscGeo = track(new THREE.BufferGeometry());
+    unitDiscGeo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    unitDiscGeo.setIndex(indices);
+    unitDiscGeo.computeVertexNormals();
+
     waterUniforms = {
       uTime: { value: 0 },
       uSunDir: { value: sunDir },
@@ -409,11 +453,11 @@ export function buildCourseWorld(scene, hole, isMobile) {
         varying vec3 vWorldPos;
         varying float vWave;
         void main() {
-          vec3 p = position;
-          float w = sin(p.x * 0.24 + uTime * 1.5) * 0.05 + cos(p.z * 0.22 - uTime * 1.2) * 0.045;
-          p.y += w;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          float rimFade = 1.0 - smoothstep(0.76, 1.0, length(position.xz));
+          float w = (sin(wp.x * 0.24 + uTime * 1.5) * 0.05 + cos(wp.z * 0.22 - uTime * 1.2) * 0.045) * rimFade;
+          wp.y += w;
           vWave = w;
-          vec4 wp = modelMatrix * vec4(p, 1.0);
           vWorldPos = wp.xyz;
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
@@ -443,7 +487,14 @@ export function buildCourseWorld(scene, hole, isMobile) {
         }
       `,
     }));
-    group.add(new THREE.Mesh(waterGeo, waterMat));
+
+    for (const lk of hole.lakes) {
+      const waterMesh = new THREE.Mesh(unitDiscGeo, waterMat);
+      waterMesh.position.set(lk.x, lk.waterY ?? hole.waterLevel, lk.z);
+      waterMesh.rotation.y = lk.rot || 0;
+      waterMesh.scale.set(lk.rx * 1.14, 1, lk.rz * 1.14);
+      group.add(waterMesh);
+    }
   }
 
   // 4. Instanced Lush Sun-Drenched Tropical Trees Flanking the Spline Corridor!
@@ -469,7 +520,15 @@ export function buildCourseWorld(scene, hole, isMobile) {
 
     const { y, surface } = sampleTerrain(hole, x, z);
     if (surface !== "rough") continue;
-    if (hole.lakes.length > 0 && y <= hole.waterLevel + 1.2) continue;
+    let nearLake = false;
+    for (const lk of hole.lakes) {
+      const ldx = x - lk.x, ldz = z - lk.z;
+      const lc = Math.cos(lk.rot || 0), ls = Math.sin(lk.rot || 0);
+      const lrx = (ldx * lc - ldz * ls) / lk.rx;
+      const lrz = (ldx * ls + ldz * lc) / lk.rz;
+      if (Math.hypot(lrx, lrz) < 1.24) { nearLake = true; break; }
+    }
+    if (nearLake) continue;
 
     treeCoords.push({
       x, y, z,

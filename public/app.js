@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228k";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228k";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228k";
-import { GolfClashSling } from "./engine/sling.js?v=20261228k";
+} from "./data/holes27.js?v=20261228l";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228l";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228l";
+import { GolfClashSling } from "./engine/sling.js?v=20261228l";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,7 +16,7 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228k";
+} from "./engine/sharecard.js?v=20261228l";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -474,8 +474,10 @@ function updateBallGuide() {
   guideMat.color.setHex(sim.willHole ? 0xffdf59 : 0x6ff8ff);
   guideLine.visible = true;
 
+  const tSamp = sampleTerrain(hole, targetPos.x, targetPos.z);
   const ty = activeWorld.getExactMeshY(targetPos.x, targetPos.z);
-  activeWorld.bullseye.position.set(targetPos.x, Math.max(ty, hole.waterLevel) + 0.14, targetPos.z);
+  const bullY = tSamp.surface === "water" && tSamp.waterY !== null ? Math.max(ty, tSamp.waterY) : ty;
+  activeWorld.bullseye.position.set(targetPos.x, bullY + 0.14, targetPos.z);
   activeWorld.bullseye.scale.setScalar(1.0);
   // Hide large 5-ring fairway bullseye on putts so cup & flagstick stay crystal clear!
   activeWorld.bullseye.visible = !club.isPutter;
@@ -970,7 +972,7 @@ function renderHUD() {
   }
 }
 
-const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228k";
+const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228l";
 const OW_SIZE = 1000;
 const OW_CLUBHOUSE = { ox: 0.568, oy: 0.352 };
 const OW_DRIVING_RANGE = { ox: 0.605, oy: 0.1701 };
