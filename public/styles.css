@@ -797,13 +797,13 @@ html, body {
   color: var(--gc-ink);
 }
 
-/* Signature Hole 2.5D Anime Royal Gold Crown Sprite (ZERO Emoji!) */
+/* Signature Hole 2.5D Anime Royal Gold Crown Sprite (hugs right rim cleanly BELOW the 3rd star — ZERO overlap!) */
 .gc-sn-crown-img {
   position: absolute;
-  top: -18px;
-  right: -14px;
-  width: 34px;
-  height: 34px;
+  top: 20px;
+  right: -20px;
+  width: 28px;
+  height: 28px;
   display: block;
   object-fit: contain;
   filter: drop-shadow(0 3px 5px rgba(22, 36, 62, 0.46));
