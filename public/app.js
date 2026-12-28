@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228h";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228h";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228h";
-import { GolfClashSling } from "./engine/sling.js?v=20261228h";
+} from "./data/holes27.js?v=20261228i";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228i";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228i";
+import { GolfClashSling } from "./engine/sling.js?v=20261228i";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,7 +16,7 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228h";
+} from "./engine/sharecard.js?v=20261228i";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -984,10 +984,21 @@ const SAGA_NODES_XY = [
 ];
 
 const SAGA_MAP_IMG = {
-  C: "/assets/maps/saga_map_c.webp?v=20261228h",
-  A: "/assets/maps/saga_map_a.webp?v=20261228h",
-  B: "/assets/maps/saga_map_b.webp?v=20261228h",
+  C: "/assets/maps/saga_map_c.webp?v=20261228i",
+  A: "/assets/maps/saga_map_a.webp?v=20261228i",
+  B: "/assets/maps/saga_map_b.webp?v=20261228i",
 };
+const _preloadedSagaMaps = [];
+function preloadSagaWorldMaps() {
+  if (_preloadedSagaMaps.length) return;
+  for (const src of Object.values(SAGA_MAP_IMG)) {
+    const im = new Image();
+    im.decoding = "sync";
+    im.src = src;
+    im.decode?.().catch(() => {});
+    _preloadedSagaMaps.push(im);
+  }
+}
 
 function getCourseBannerIconSvg(code) {
   if (code === "C") {
@@ -1063,10 +1074,10 @@ function render27HoleModal() {
 
   const mapSrc = SAGA_MAP_IMG[activeCourseTab] || SAGA_MAP_IMG.C;
   world.innerHTML = `
-    <img class="gc-saga-bg" src="${mapSrc}" alt="" decoding="async" draggable="false" />
+    <img class="gc-saga-bg" src="${mapSrc}" alt="" decoding="sync" draggable="false" />
     <div class="gc-saga-banner" style="top:18px">${getCourseBannerIconSvg(activeCourseTab)}<span>${courseBannerTxt}</span></div>
     ${nodesHtml}
-    <img class="gc-saga-clubhouse" src="/assets/icons/saga_clubhouse.webp" alt="Kaeng Krachan Clubhouse" width="168" height="116" decoding="async" />
+    <img class="gc-saga-clubhouse" src="/assets/icons/saga_clubhouse.webp" alt="Kaeng Krachan Clubhouse" width="168" height="116" decoding="sync" />
   `;
 
   world.querySelectorAll(".gc-stage-node").forEach((btn) => {
@@ -1306,5 +1317,8 @@ function animate() {
 loadHole(currentHoleIdx);
 animate();
 requestAnimationFrame(() => {
-  setTimeout(() => document.getElementById("loading-screen").classList.add("hidden"), 220);
+  setTimeout(() => {
+    document.getElementById("loading-screen").classList.add("hidden");
+    preloadSagaWorldMaps();
+  }, 220);
 });
