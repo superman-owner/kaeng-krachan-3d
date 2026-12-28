@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228l";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228l";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228l";
-import { GolfClashSling } from "./engine/sling.js?v=20261228l";
+} from "./data/holes27.js?v=20261228m";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228m";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228m";
+import { GolfClashSling } from "./engine/sling.js?v=20261228m";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,15 +16,14 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228l";
+} from "./engine/sharecard.js?v=20261228m";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
 const STORAGE_KEY = "kkcc_27h_scores_v2";
-const APPLE_SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro TH", "Sukhumvit Set", "Thonburi", "Inter Variable", "Anuphan Variable", sans-serif';
-const APPLE_NUM  = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Rounded", "SF Pro Text", "SF Pro TH", "Inter Variable", "Anuphan Variable", sans-serif';
+const SHOT_LOG_KEY = "kkcc_shot_log_v1";
 
-// Pre-Rendered 2.5D Anime WebP Club Head Icons (< 10 KB each, preloaded for 0ms swap!)
+// Pre-Rendered WebP Club Head Graphics (< 10 KB each, preloaded for instant swap)
 const CLUB_ICON_MAP = {
   dr: "/assets/icons/club_driver.webp",
   "3w": "/assets/icons/club_3wood.webp",
@@ -36,50 +35,93 @@ const CLUB_ICON_MAP = {
   sw: "/assets/icons/club_sw.webp",
   pt: "/assets/icons/club_putter.webp",
 };
-
 function getClubIconUrl(club) {
   return CLUB_ICON_MAP[club.id] || CLUB_ICON_MAP["5i"];
 }
-
-// Warm browser image cache for every unique club icon so bag drawer & swaps never blink
 for (const url of new Set(Object.values(CLUB_ICON_MAP))) {
   const pre = new Image();
   pre.src = url;
 }
 
 // ============================================================================
-// PERSISTENT 27-HOLE STATE
+// PERSISTENT 27-HOLE STATE + REAL SHOT LOG + LIVE KAENG KRACHAN WEATHER
 // ============================================================================
 const isTouchMobile =
   window.matchMedia("(pointer: coarse)").matches ||
   /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
-function loadScoreMap() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {}; } catch { return {}; }
+function loadJson(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key) || "null") ?? fallback; } catch { return fallback; }
 }
-function saveScoreMap(map) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(map)); } catch {}
+function saveJson(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
 }
 
 const urlInfo = parseChallengeFromUrl();
 let lang = "th";
-let scoreMap = loadScoreMap();
+let scoreMap = loadJson(STORAGE_KEY, {});
+let shotLog = loadJson(SHOT_LOG_KEY, []); // [{ holeId, outcome: 'fw'|'left'|'right', carryYds }]
+
+// Live weather telemetry fetched from Open-Meteo for Kaeng Krachan GPS (12.882°N, 99.756°E)
+const liveWeather = {
+  tempC: 29,
+  humidPct: 62,
+  windMph: null,
+  windDeg: null,
+  live: false,
+};
+
+async function fetchKaengKrachanWeather() {
+  try {
+    const res = await fetch(
+      "https://api.open-meteo.com/v1/forecast?latitude=12.8823&longitude=99.7564&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m&wind_speed_unit=mph",
+      { cache: "no-store" }
+    );
+    if (!res.ok) return;
+    const data = await res.json();
+    const cur = data?.current;
+    if (!cur) return;
+    if (typeof cur.temperature_2m === "number") liveWeather.tempC = Math.round(cur.temperature_2m);
+    if (typeof cur.relative_humidity_2m === "number") liveWeather.humidPct = Math.round(cur.relative_humidity_2m);
+    if (typeof cur.wind_speed_10m === "number") liveWeather.windMph = Math.max(2.0, Math.min(18.0, Math.round(cur.wind_speed_10m * 10) / 10));
+    if (typeof cur.wind_direction_10m === "number") liveWeather.windDeg = Math.round(cur.wind_direction_10m);
+    liveWeather.live = true;
+    // Apply real Phetchaburi live wind on current hole if not mid-flight
+    if (physics.state === "idle" && liveWeather.windMph !== null) {
+      windMph = liveWeather.windMph;
+      windAngleDeg = liveWeather.windDeg ?? windAngleDeg;
+    }
+    renderHUD();
+  } catch {
+    // Graceful baseline fallback (never blocks render)
+  }
+}
+
 let currentHoleIdx = urlInfo.holeId
   ? HOLES_27.findIndex((h) => h.id === urlInfo.holeId)
-  : 2; // Open directly on Signature Hole C3 (Jack Nicklaus Par 5)!
+  : 2; // Open directly on Signature Hole C3 (Jack Nicklaus Par 5 · 538y)
 if (currentHoleIdx < 0) currentHoleIdx = 2;
 
-let activeCourseTab = HOLES_27[currentHoleIdx].course;
-let camMode = "sling"; // "sling" | "aim" | "flight"
+// Spatial camera modes:
+//   "drone" = Aerial Photorealistic Tactics Broadcast View (default hero view!)
+//   "green" = Aerial Green Complex & Approach Focus View
+//   "sling" = Behind-the-Ball Playable Pull-Back Sling Mode
+//   "aim"   = Elevated Target Dragging Mode (inside Play flow)
+//   "flight"= Ball-Locked Live Shot Flight Camera
+let camMode = "drone";
+let droneOrbitOffset = 0; // Interactive drag-orbit angle around hole in Drone view
+let droneZoomScale = 1.0; // Interactive zoom multiplier (0.62 .. 1.45)
+
 let strokesOnHole = 0;
 let selectedClubId = "dr";
-let windMph = 7.4;
+let windMph = 8.4;
 let windAngleDeg = 48;
-let spinAdjust = 0; // -1 (Max Backspin) .. +1 (Max Topspin)
+let spinAdjust = 0; // -1 (Backspin) .. +1 (Topspin)
 let targetPos = new THREE.Vector3();
 let liveCurlRatio = 0;
 let liveAimOffsetRad = 0;
 let livePullPower = 1.0;
+let lastShotErr = 0;
 let isHoledOut = false;
 let latestSnapshotDataUrl = null;
 let calloutTimer = null;
@@ -88,7 +130,7 @@ const audio = new GolfAudio();
 const physics = new GolfPhysicsEngine(audio);
 
 // ============================================================================
-// THREE.JS RENDERER, LIGHTING, BALL, TEE PEG, BALL GUIDE & SHOT TRACER
+// THREE.JS RENDERER, GOLDEN-HOUR AERIAL LIGHTING, BALL & TRACER
 // ============================================================================
 const wrap = document.getElementById("canvas-wrap");
 const renderer = new THREE.WebGLRenderer({
@@ -99,7 +141,7 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchMobile ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.12;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = isTouchMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
@@ -107,43 +149,43 @@ wrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(
-  window.innerWidth < 768 ? 55 : 46,
+  window.innerWidth < 768 ? 50 : 42,
   window.innerWidth / window.innerHeight,
   0.2,
-  1200
+  1400
 );
 
-const hemiLight = new THREE.HemisphereLight(0xdcf4ff, 0x457848, 1.32);
+// Balanced late-afternoon aerial sunlight (rich emerald highlights + deep forest shadow contrast)
+const hemiLight = new THREE.HemisphereLight(0xcbe4f5, 0x1b341e, 1.05);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff4d2, 2.4);
+const sunLight = new THREE.DirectionalLight(0xfff1d0, 2.55);
 sunLight.castShadow = true;
 const sRes = isTouchMobile ? 1024 : 2048;
 sunLight.shadow.mapSize.set(sRes, sRes);
-sunLight.shadow.camera.left = -220;
-sunLight.shadow.camera.right = 220;
-sunLight.shadow.camera.top = 260;
-sunLight.shadow.camera.bottom = -260;
+sunLight.shadow.camera.left = -260;
+sunLight.shadow.camera.right = 260;
+sunLight.shadow.camera.top = 310;
+sunLight.shadow.camera.bottom = -310;
 sunLight.shadow.camera.near = 20;
-sunLight.shadow.camera.far = 650;
+sunLight.shadow.camera.far = 750;
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
 // 3D Golf Ball + Contact Ground Shadow + Wooden Tee Peg
 const ballMesh = new THREE.Mesh(
   new THREE.SphereGeometry(BALL_RADIUS, 20, 16),
-  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0.04 })
+  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.04 })
 );
 ballMesh.castShadow = true;
 scene.add(ballMesh);
 
-// Grounded contact shadow disc right beneath the ball (scales subtly when airborne)
-const ballShadowGeo = new THREE.CircleGeometry(BALL_RADIUS * 1.15, 20);
+const ballShadowGeo = new THREE.CircleGeometry(BALL_RADIUS * 1.18, 20);
 ballShadowGeo.rotateX(-Math.PI * 0.5);
 const ballShadowMat = new THREE.MeshBasicMaterial({
-  color: 0x05120b,
+  color: 0x051008,
   transparent: true,
-  opacity: 0.42,
+  opacity: 0.44,
   depthWrite: false,
   polygonOffset: true,
   polygonOffsetFactor: -1,
@@ -153,7 +195,7 @@ scene.add(ballShadow);
 
 const teePeg = new THREE.Mesh(
   new THREE.CylinderGeometry(0.032, 0.014, 0.14, 8),
-  new THREE.MeshStandardMaterial({ color: 0xe8c47a, roughness: 0.65 })
+  new THREE.MeshStandardMaterial({ color: 0xe6c884, roughness: 0.65 })
 );
 scene.add(teePeg);
 
@@ -165,13 +207,7 @@ function syncBallVisual() {
   const pz = physics.pos.z;
   const groundY = activeWorld.getExactMeshY(px, pz);
 
-  if (physics.state === "holed") {
-    // Ball drops cleanly INSIDE the cup below the white rim (never half-buried in grass!)
-    ballMesh.visible = false;
-    ballShadow.visible = false;
-    return;
-  }
-  if (physics.state === "water") {
+  if (physics.state === "holed" || physics.state === "water") {
     ballMesh.visible = false;
     ballShadow.visible = false;
     return;
@@ -182,55 +218,50 @@ function syncBallVisual() {
   const minVisualY = groundY + BALL_RADIUS + teeLift;
   const visY = Math.max(physics.pos.y + teeLift, minVisualY);
   ballMesh.position.set(px, visY, pz);
-  // Subtle mobile sports camera-distance scaling during flight so the golf ball stays unmistakably visible mid-air!
+
   if (camMode === "flight") {
     const camDist = camera.position.distanceTo(ballMesh.position);
-    const flightScale = THREE.MathUtils.clamp(1.0 + (camDist - 7.0) * 0.085, 1.0, 2.4);
-    ballMesh.scale.setScalar(flightScale);
+    ballMesh.scale.setScalar(THREE.MathUtils.clamp(1.0 + (camDist - 7.0) * 0.085, 1.0, 2.4));
   } else {
     ballMesh.scale.setScalar(1.0);
   }
 
-  // Align contact shadow cleanly to exact terrain triangle + surface normal
   const alt = Math.max(0, visY - (groundY + BALL_RADIUS));
-  ballShadow.visible = alt < 24;
+  ballShadow.visible = alt < 24 && camMode !== "drone" && camMode !== "green";
   if (ballShadow.visible) {
     ballShadow.position.set(px, groundY + 0.014, pz);
     ballShadow.quaternion.setFromUnitVectors(upAxis, sampleNormal(hole, px, pz));
-    const s = Math.max(0.45, 1.0 - alt * 0.04);
-    ballShadow.scale.setScalar(s);
-    ballShadowMat.opacity = Math.max(0.08, 0.42 - alt * 0.025);
+    ballShadow.scale.setScalar(Math.max(0.45, 1.0 - alt * 0.04));
+    ballShadowMat.opacity = Math.max(0.08, 0.44 - alt * 0.025);
   }
 }
 
-// Glowing Cyan Golf Clash Ball Guide Arc
+// Luminous Volt Ball Guide Arc (visible during Sling / Aim play mode)
 const guideGeo = new THREE.BufferGeometry();
-const guideMat = new THREE.LineBasicMaterial({ color: 0x6ff8ff, transparent: true, opacity: 0.92 });
+const guideMat = new THREE.LineBasicMaterial({ color: 0xd2fa28, transparent: true, opacity: 0.92 });
 const guideLine = new THREE.Line(guideGeo, guideMat);
 scene.add(guideLine);
 
-// Golden PGA Shot Tracer Ribbon + Luminous Comet Trail Beads (visible across WebGL/ANGLE mobile & desktop!)
+// Broadcast Volt Shot Tracer Ribbon + Luminous Comet Trail Beads
 const tracerGeo = new THREE.BufferGeometry();
-const tracerMat = new THREE.LineBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.96 });
+const tracerMat = new THREE.LineBasicMaterial({ color: 0xd2fa28, transparent: true, opacity: 0.96 });
 const tracerLine = new THREE.Line(tracerGeo, tracerMat);
 scene.add(tracerLine);
 
 const TRAIL_DOT_COUNT = 26;
 const trailDotGeo = new THREE.SphereGeometry(0.11, 7, 7);
-const trailDotMats = [];
 const trailDots = [];
 for (let i = 0; i < TRAIL_DOT_COUNT; i++) {
   const frac = (i + 1) / TRAIL_DOT_COUNT;
   const mat = new THREE.MeshBasicMaterial({
-    color: frac > 0.7 ? 0xfff8c8 : 0xffcf40,
+    color: frac > 0.72 ? 0xf6ffbe : 0xd2fa28,
     transparent: true,
-    opacity: 0.14 + frac * 0.72,
+    opacity: 0.14 + frac * 0.74,
     depthWrite: false,
   });
   const m = new THREE.Mesh(trailDotGeo, mat);
   m.visible = false;
   scene.add(m);
-  trailDotMats.push(mat);
   trailDots.push(m);
 }
 
@@ -245,12 +276,10 @@ function updateFlightComet(pts) {
   for (let i = 0; i < TRAIL_DOT_COUNT; i++) {
     const frac = i / (TRAIL_DOT_COUNT - 1);
     const idx = Math.min(n - 1, Math.round(start + frac * span));
-    const pt = pts[idx];
     const dot = trailDots[i];
     dot.visible = true;
-    dot.position.copy(pt);
-    const s = 0.25 + frac * 0.85;
-    dot.scale.setScalar(s);
+    dot.position.copy(pts[idx]);
+    dot.scale.setScalar(0.24 + frac * 0.86);
   }
 }
 
@@ -259,7 +288,7 @@ const particles = [];
 const particleGeo = new THREE.SphereGeometry(0.15, 6, 6);
 function spawnBurst(kind, origin) {
   const mat = new THREE.MeshBasicMaterial({
-    color: kind === "water" ? 0xd9f7ff : 0xf6ecd0,
+    color: kind === "water" ? 0xd9f7ff : 0xe9dec2,
     transparent: true,
     opacity: 0.92,
   });
@@ -285,8 +314,35 @@ function getAimYaw() {
   return Math.atan2(targetPos.x - physics.pos.x, -(targetPos.z - physics.pos.z));
 }
 
+// Compass & relative wind helpers (100% synced to physics wind vector!)
+function getCompassLabel(deg) {
+  const dirsEn = ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"];
+  const dirsTh = ["เหนือ", "ตะวันออกเฉียงเหนือ", "ตะวันออก", "ตะวันออกเฉียงใต้", "ใต้", "ตะวันตกเฉียงใต้", "ตะวันตก", "ตะวันตกเฉียงเหนือ"];
+  const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
+  return lang === "th" ? dirsTh[idx] : dirsEn[idx];
+}
+
+function getRelativeWindInfo() {
+  const aimDeg = THREE.MathUtils.radToDeg(getAimYaw());
+  let diff = ((windAngleDeg - aimDeg) % 360 + 540) % 360 - 180; // -180..+180 (0 = Tailwind, ±180 = Headwind, +90 = Left-to-Right)
+  const rad = THREE.MathUtils.degToRad(diff);
+  const along = Math.cos(rad) * windMph; // >0 tailwind, <0 headwind
+  const cross = Math.sin(rad) * windMph; // >0 blows right, <0 blows left
+  let label;
+  if (Math.abs(along) > Math.abs(cross) * 1.15) {
+    label = along > 0
+      ? (lang === "th" ? "ลมส่งหลัง" : "Tailwind")
+      : (lang === "th" ? "ลมต้านหน้า" : "Headwind");
+  } else {
+    label = cross > 0
+      ? (lang === "th" ? "ลมขวางขวา" : "Crosswind Right")
+      : (lang === "th" ? "ลมขวางซ้าย" : "Crosswind Left");
+  }
+  return { along, cross, label };
+}
+
 // ============================================================================
-// GOLF CLASH PULL-BACK THUMB SLING WIDGET
+// PULL-BACK THUMB SLING WIDGET
 // ============================================================================
 const sling = new GolfClashSling(document.getElementById("sling-canvas"), {
   onPullChange({ active, power, curl, aimOffsetRad }) {
@@ -306,44 +362,71 @@ const sling = new GolfClashSling(document.getElementById("sling-canvas"), {
     livePullPower = 1.0;
     liveCurlRatio = 0;
     liveAimOffsetRad = 0;
+    lastShotErr = needleErr;
     fireGolfShot(power, curl, finalOffset, needleErr, tag, isPerfect);
   },
 });
 
 // ============================================================================
-// TOPSPIN / BACKSPIN DRAGGABLE BALL PAD (REAL PHYSICS + BALL GUIDE!)
+// SPIN SLIDER (REAL PHYSICS + BALL GUIDE + LIVE TOTAL CARRY ESTIMATE!)
 // ============================================================================
-const spinPad = document.getElementById("spin-pad");
-const spinCross = document.getElementById("spin-cross");
-const spinMiniDot = document.getElementById("spin-mini-dot");
+const spinRangeEl = document.getElementById("spin-range");
 const spinValEl = document.getElementById("spin-val");
-let draggingSpin = false;
-
-function updateSpinFromClientY(clientY) {
-  const rect = spinPad.getBoundingClientRect();
-  const norm = ((clientY - rect.top) / rect.height) * 2 - 1; // -1 (top) .. +1 (bottom)
-  const clamped = Math.max(-1, Math.min(1, norm));
-  spinAdjust = -clamped; // Up = +1 Topspin, Down = -1 Backspin
-  const pctY = `${50 + clamped * 32}%`;
-  spinCross.style.top = pctY;
-  if (spinMiniDot) spinMiniDot.style.top = pctY;
-  const bars = Math.round(spinAdjust * 5);
-  spinValEl.textContent = bars > 0 ? `+${bars} TOP` : bars < 0 ? `${bars} BACK` : "0";
+spinRangeEl.addEventListener("input", () => {
+  const bars = Number(spinRangeEl.value) || 0;
+  spinAdjust = bars / 5;
+  spinValEl.textContent = bars > 0 ? `+${bars}` : String(bars);
   updateBallGuide();
+  renderHUD();
+});
+
+// ============================================================================
+// MODE MANAGEMENT (TACTICS DRONE / GREEN / PLAY SLING / AIM / FLIGHT)
+// ============================================================================
+function setMode(nextMode) {
+  if (physics.state !== "idle" && nextMode !== "flight") return;
+  camMode = nextMode;
+  document.body.dataset.mode = camMode;
+
+  const isPlayFlow = camMode === "sling" || camMode === "aim" || camMode === "flight";
+  if (activeWorld && activeWorld.arOverlay) {
+    activeWorld.arOverlay.visible = !isPlayFlow;
+  }
+
+  document.getElementById("nav-tactics").classList.toggle("active", !isPlayFlow);
+  document.getElementById("nav-play").classList.toggle("active", isPlayFlow);
+  document.querySelectorAll(".sp-cam-btn").forEach((b) => {
+    const cm = b.dataset.cam;
+    const isAct = (cm === "drone" && camMode === "drone")
+      || (cm === "green" && camMode === "green")
+      || (cm === "tee" && (camMode === "sling" || camMode === "aim"));
+    b.classList.toggle("active", isAct);
+  });
+
+  // Close mobile telemetry sheet & club drawer cleanly when entering play
+  if (isPlayFlow) {
+    document.getElementById("right-rail").classList.remove("sheet-open");
+    document.getElementById("club-drawer").classList.add("is-hidden");
+  }
+
+  syncSlingConfig();
+  updateBallGuide();
+  renderHUD();
 }
 
-spinPad.addEventListener("pointerdown", (e) => {
-  draggingSpin = true;
-  spinPad.setPointerCapture?.(e.pointerId);
-  updateSpinFromClientY(e.clientY);
-});
-spinPad.addEventListener("pointermove", (e) => {
-  if (!draggingSpin) return;
-  updateSpinFromClientY(e.clientY);
-});
-const stopSpinDrag = () => { draggingSpin = false; };
-spinPad.addEventListener("pointerup", stopSpinDrag);
-spinPad.addEventListener("pointercancel", stopSpinDrag);
+function syncSlingConfig() {
+  const club = getClub();
+  const showSling = camMode === "sling" && !isHoledOut && physics.state === "idle";
+  const stage = document.getElementById("sling-stage");
+  stage.classList.toggle("is-hidden", !(showSling || camMode === "aim"));
+  sling.setConfig({
+    enabled: showSling,
+    isPutter: !!club.isPutter,
+    needleSpeed: club.needleSpd || 1.1,
+  });
+  document.getElementById("btn-take-shot").classList.toggle("is-hidden", camMode !== "aim");
+  document.getElementById("btn-cam-toggle").classList.toggle("active", camMode === "aim");
+}
 
 // ============================================================================
 // HOLE LOADING, SMART TARGET & AUTO CLUB SELECTION
@@ -379,28 +462,33 @@ function placeSmartTarget(hole) {
   }
 }
 
-function loadHole(idx) {
+function loadHole(idx, targetMode = "drone") {
   currentHoleIdx = ((idx % HOLES_27.length) + HOLES_27.length) % HOLES_27.length;
   const hole = getHole();
-  activeCourseTab = hole.course;
 
   if (activeWorld) activeWorld.dispose();
   activeWorld = buildCourseWorld(scene, hole, isTouchMobile);
 
-  sunLight.color.setHex(hole.palette.sunColor);
-  sunLight.position.set(...hole.palette.sunPos);
+  // Late-afternoon directional sun angle that sculpts realistic tree shadows across the fairway
+  sunLight.color.setHex(0xfff0cc);
+  sunLight.position.set(145, 96, -85);
 
-  const [wMin, wMax] = hole.windRange || [4, 11];
-  windMph = Math.round((wMin + Math.random() * (wMax - wMin)) * 10) / 10;
-  windAngleDeg = Math.round(Math.random() * 360);
+  if (liveWeather.live && liveWeather.windMph !== null) {
+    windMph = liveWeather.windMph;
+    windAngleDeg = liveWeather.windDeg ?? 48;
+  } else {
+    const [wMin, wMax] = hole.windRange || [5, 11];
+    windMph = Math.round((wMin + Math.random() * (wMax - wMin)) * 10) / 10;
+    windAngleDeg = Math.round(Math.random() * 360);
+  }
 
   strokesOnHole = 0;
   spinAdjust = 0;
-  spinCross.style.top = "50%";
-  if (spinMiniDot) spinMiniDot.style.top = "50%";
+  spinRangeEl.value = "0";
   spinValEl.textContent = "0";
   isHoledOut = false;
-  camMode = "sling";
+  droneOrbitOffset = 0;
+  droneZoomScale = 1.0;
   liveCurlRatio = 0;
   livePullPower = 1.0;
 
@@ -414,34 +502,20 @@ function loadHole(idx) {
   placeSmartTarget(hole);
 
   document.getElementById("holed-bar").classList.add("is-hidden");
-  document.getElementById("sling-stage").classList.remove("is-hidden");
-  document.getElementById("spin-popover").classList.add("is-hidden");
   document.getElementById("club-drawer").classList.add("is-hidden");
   hideCallout();
 
-  syncSlingConfig();
-  updateBallGuide();
+  setMode(targetMode);
   snapCamera(true);
-  renderHUD();
-  drawHoleMiniMap();
-}
-
-function syncSlingConfig() {
-  const club = getClub();
-  const showSling = camMode === "sling" && !isHoledOut && physics.state === "idle";
-  sling.setConfig({
-    enabled: showSling,
-    isPutter: !!club.isPutter,
-    needleSpeed: club.needleSpd || 1.1,
-  });
-  document.getElementById("btn-take-shot").classList.toggle("is-hidden", camMode !== "aim");
-  document.getElementById("btn-cam-toggle").classList.toggle("active", camMode === "aim");
 }
 
 function updateBallGuide() {
-  if (physics.state !== "idle" || isHoledOut || !activeWorld) {
+  if (physics.state !== "idle" || isHoledOut || !activeWorld || camMode === "drone" || camMode === "green") {
     guideLine.visible = false;
-    if (activeWorld) activeWorld.bullseye.visible = false;
+    if (activeWorld) {
+      activeWorld.bullseye.visible = false;
+      activeWorld.slopeGrid.visible = false;
+    }
     return;
   }
 
@@ -464,28 +538,24 @@ function updateBallGuide() {
     lie,
     spinAdjust
   );
-  // Keep guide points cleanly above rendered GPU mesh surface so line never clips through sloped greens!
   for (const pt of sim.points) {
     const gy = activeWorld.getExactMeshY(pt.x, pt.z) + 0.04;
     if (pt.y < gy) pt.y = gy;
   }
   guideGeo.setFromPoints(sim.points);
-  // Flash BRIGHT GOLD when putting line drops right into the cup!
-  guideMat.color.setHex(sim.willHole ? 0xffdf59 : 0x6ff8ff);
+  guideMat.color.setHex(sim.willHole ? 0xffffff : 0xd2fa28);
   guideLine.visible = true;
 
   const tSamp = sampleTerrain(hole, targetPos.x, targetPos.z);
   const ty = activeWorld.getExactMeshY(targetPos.x, targetPos.z);
   const bullY = tSamp.surface === "water" && tSamp.waterY !== null ? Math.max(ty, tSamp.waterY) : ty;
   activeWorld.bullseye.position.set(targetPos.x, bullY + 0.14, targetPos.z);
-  activeWorld.bullseye.scale.setScalar(1.0);
-  // Hide large 5-ring fairway bullseye on putts so cup & flagstick stay crystal clear!
   activeWorld.bullseye.visible = !club.isPutter;
   activeWorld.slopeGrid.visible = lie === "green" || (lie === "fringe" && club.isPutter);
 }
 
 // ============================================================================
-// SHOT EXECUTION & RESOLUTION
+// SHOT EXECUTION & REAL SHOT DISPERSION RECORDING
 // ============================================================================
 function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerfect) {
   const hole = getHole();
@@ -501,15 +571,12 @@ function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerf
   strokesOnHole += 1;
   const launchYaw = getAimYaw() + aimOffsetRad;
   flightDir.set(Math.sin(launchYaw), 0, -Math.cos(launchYaw)).normalize();
-  camMode = "flight";
   teePeg.visible = false;
-  document.getElementById("spin-popover").classList.add("is-hidden");
   document.getElementById("club-drawer").classList.add("is-hidden");
-  syncSlingConfig();
-  guideLine.visible = false;
-  if (activeWorld) activeWorld.bullseye.visible = false;
   tracerGeo.setFromPoints([]);
   updateFlightComet([]);
+
+  setMode("flight");
 
   const t = I18N[lang];
   const tagTxt =
@@ -519,6 +586,19 @@ function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerf
 
   physics.launch(hole, club, launchYaw, basePower * pullPower, curlRatio, needleErr, lie, isPerfect, spinAdjust);
   renderHUD();
+}
+
+function recordRealShotDispersion(hole, surface, carryYds) {
+  if (carryYds < 18) return; // Only log full swings (tee/approach), not tap-in putts
+  let outcome = "fw";
+  if (surface === "fairway" || surface === "green" || surface === "fringe") {
+    outcome = "fw";
+  } else {
+    outcome = lastShotErr < 0 ? "left" : "right";
+  }
+  shotLog.push({ holeId: hole.id, outcome, carryYds });
+  if (shotLog.length > 20) shotLog = shotLog.slice(-20);
+  saveJson(SHOT_LOG_KEY, shotLog);
 }
 
 function getScoreBadge(strokes, par) {
@@ -539,16 +619,13 @@ function onBallEvent(ev) {
 
   if (ev === "water") {
     strokesOnHole += 1;
+    recordRealShotDispersion(hole, "water", physics.getCarryYds());
     showCallout(t.waterHazard, `SHOT ${strokesOnHole}`, 1800);
     setTimeout(() => {
       physics.placeBall(hole, physics.lastSafePos.x, physics.lastSafePos.z);
       syncBallVisual();
       placeSmartTarget(hole);
-      camMode = "sling";
-      syncSlingConfig();
-      updateBallGuide();
-      renderHUD();
-      drawHoleMiniMap();
+      setMode("sling");
     }, 1400);
     return;
   }
@@ -562,7 +639,7 @@ function onBallEvent(ev) {
     const prev = scoreMap[hole.id];
     if (!prev || strokesOnHole < prev.strokes) {
       scoreMap[hole.id] = { strokes: strokesOnHole, par: hole.par };
-      saveScoreMap(scoreMap);
+      saveJson(STORAGE_KEY, scoreMap);
     }
 
     renderer.render(scene, camera);
@@ -572,7 +649,6 @@ function onBallEvent(ev) {
     document.getElementById("holed-bar").classList.remove("is-hidden");
     document.getElementById("hb-badge").textContent = badge;
     document.getElementById("hb-meta").textContent = `HOLE ${hole.id} · ${strokesOnHole} STROKES (PAR ${hole.par})`;
-    syncSlingConfig();
     renderHUD();
     return;
   }
@@ -580,6 +656,7 @@ function onBallEvent(ev) {
   if (ev === "settled") {
     const distM = physics.getDistanceToPinM(hole);
     const surf = sampleTerrain(hole, physics.pos.x, physics.pos.z).surface;
+    recordRealShotDispersion(hole, surf, physics.getCarryYds());
 
     if (distM <= 0.45) {
       strokesOnHole += 1;
@@ -599,11 +676,7 @@ function onBallEvent(ev) {
     }
 
     placeSmartTarget(hole);
-    camMode = "sling";
-    syncSlingConfig();
-    updateBallGuide();
-    renderHUD();
-    drawHoleMiniMap();
+    setMode("sling");
   }
 }
 
@@ -621,41 +694,158 @@ function hideCallout() {
 }
 
 // ============================================================================
-// BALL-LOCKED CAMERA CHOREOGRAPHY + IN-WORLD 3D PIN DISTANCE TAG PROJECTION
+// IN-WORLD 3D AR TELEMETRY PROJECTION (YARDAGE PILLS + PIN + CALLOUT)
+// ============================================================================
+const projVec = new THREE.Vector3();
+const arPinEl = document.getElementById("ar-pin-badge");
+const arSegEls = [0, 1, 2].map((i) => document.getElementById(`ar-seg-${i}`));
+const arCalloutEl = document.getElementById("ar-callout");
+const pinTagEl = document.getElementById("pin-flag-tag");
+const pinYdsEl = document.getElementById("pin-flag-yds");
+
+function projectToScreen(x, y, z) {
+  projVec.set(x, y, z).project(camera);
+  if (projVec.z > 1) return null;
+  const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+  const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+  if (sx < 16 || sx > window.innerWidth - 16 || sy < 52 || sy > window.innerHeight - 64) return null;
+  return { sx, sy };
+}
+
+function updateProjectedAR() {
+  if (!activeWorld) return;
+  const hole = getHole();
+  const isTactics = camMode === "drone" || camMode === "green";
+
+  // 1. Play/Flight compact distance pill over flagstick
+  if (!isTactics && !isHoledOut) {
+    const py = activeWorld.getExactMeshY(hole.pin.x, hole.pin.z) + 4.4;
+    const p = projectToScreen(hole.pin.x, py, hole.pin.z);
+    if (p) {
+      pinTagEl.classList.remove("is-hidden");
+      pinTagEl.style.left = `${p.sx.toFixed(1)}px`;
+      pinTagEl.style.top = `${p.sy.toFixed(1)}px`;
+      const distM = physics.getDistanceToPinM(hole);
+      pinYdsEl.textContent = distM < 25 ? `${distM.toFixed(1)}m` : `${Math.round(distM * YARDS_PER_M)}y`;
+    } else {
+      pinTagEl.classList.add("is-hidden");
+    }
+  } else {
+    pinTagEl.classList.add("is-hidden");
+  }
+
+  // 2. Drone / Green Broadcast AR Overlays (Pin Icon + Segment Yardage Pills + Tactical Callout)
+  if (!isTactics) {
+    arPinEl.classList.add("is-hidden");
+    arCalloutEl.classList.add("is-hidden");
+    arSegEls.forEach((el) => el.classList.add("is-hidden"));
+    return;
+  }
+
+  const nodes = activeWorld.tacticalNodes || [];
+  // Volt Flag Badge on Pin
+  const pinScr = projectToScreen(hole.pin.x, activeWorld.getExactMeshY(hole.pin.x, hole.pin.z) + 3.2, hole.pin.z);
+  if (pinScr) {
+    arPinEl.classList.remove("is-hidden");
+    arPinEl.style.left = `${pinScr.sx.toFixed(1)}px`;
+    arPinEl.style.top = `${pinScr.sy.toFixed(1)}px`;
+  } else {
+    arPinEl.classList.add("is-hidden");
+  }
+
+  // Segment Yardage Pills (exact computed meter -> yard segments along real waypoints!)
+  for (let i = 0; i < arSegEls.length; i++) {
+    const el = arSegEls[i];
+    if (i < nodes.length - 1) {
+      const a = nodes[i], b = nodes[i + 1];
+      const mx = (a.x + b.x) * 0.5;
+      const mz = (a.z + b.z) * 0.5;
+      const my = activeWorld.getExactMeshY(mx, mz) + 2.2;
+      const segYds = Math.round(Math.hypot(b.x - a.x, b.z - a.z) * YARDS_PER_M);
+      const scr = projectToScreen(mx, my, mz);
+      // Avoid clipping under desktop side rails (290px margins on >= 1080px)
+      const isDesk = window.innerWidth >= 1080;
+      const safeX = !isDesk || (scr && scr.sx > 304 && scr.sx < window.innerWidth - 304);
+      if (scr && safeX) {
+        el.classList.remove("is-hidden");
+        el.style.left = `${scr.sx.toFixed(1)}px`;
+        el.style.top = `${scr.sy.toFixed(1)}px`;
+        el.textContent = `${segYds} yd`;
+      } else {
+        el.classList.add("is-hidden");
+      }
+    } else {
+      el.classList.add("is-hidden");
+    }
+  }
+
+  // Tactical Dark-Glass Callout anchored to primary landing node (or midpoint on Par 3)
+  const anchorNode = nodes.length >= 3 ? nodes[1] : {
+    x: (hole.tee.x + hole.pin.x) * 0.5,
+    z: (hole.tee.z + hole.pin.z) * 0.5,
+    y: activeWorld.getExactMeshY((hole.tee.x + hole.pin.x) * 0.5, (hole.tee.z + hole.pin.z) * 0.5),
+  };
+  const coScr = projectToScreen(anchorNode.x, anchorNode.y + 4.5, anchorNode.z);
+  const isDesk = window.innerWidth >= 1080;
+  const maxCallX = isDesk ? window.innerWidth - 475 : window.innerWidth - 110;
+  const minCallX = isDesk ? 295 : 100;
+  if (coScr) {
+    arCalloutEl.classList.remove("is-hidden");
+    arCalloutEl.style.left = `${THREE.MathUtils.clamp(coScr.sx, minCallX, maxCallX).toFixed(1)}px`;
+    arCalloutEl.style.top = `${THREE.MathUtils.clamp(coScr.sy, 110, window.innerHeight - 155).toFixed(1)}px`;
+  } else {
+    arCalloutEl.classList.add("is-hidden");
+  }
+}
+
+// ============================================================================
+// SPATIAL CAMERA CHOREOGRAPHY (DRONE AERIAL / GREEN / TEE SLING / AIM / FLIGHT)
 // ============================================================================
 const desiredCamPos = new THREE.Vector3();
 const desiredCamLook = new THREE.Vector3();
 const smoothLook = new THREE.Vector3();
 const flightDir = new THREE.Vector3(0, 0, -1);
 const ballNdcVec = new THREE.Vector3();
-const pinProjVec = new THREE.Vector3();
 let slingLookBiasY = 0;
-const pinTagEl = document.getElementById("pin-flag-tag");
-const pinYdsEl = document.getElementById("pin-flag-yds");
-
-function updateProjectedPinTag() {
-  const hole = getHole();
-  const py = sampleTerrain(hole, hole.pin.x, hole.pin.z).y + 4.4;
-  pinProjVec.set(hole.pin.x, py, hole.pin.z).project(camera);
-  if (pinProjVec.z > 1 || isHoledOut) {
-    pinTagEl.classList.add("is-hidden");
-    return;
-  }
-  const sx = (pinProjVec.x * 0.5 + 0.5) * window.innerWidth;
-  const sy = (-pinProjVec.y * 0.5 + 0.5) * window.innerHeight;
-  if (sx < 30 || sx > window.innerWidth - 30 || sy < 50 || sy > window.innerHeight - 160) {
-    pinTagEl.classList.add("is-hidden");
-    return;
-  }
-  pinTagEl.classList.remove("is-hidden");
-  pinTagEl.style.left = `${sx.toFixed(1)}px`;
-  pinTagEl.style.top = `${sy.toFixed(1)}px`;
-  const distM = physics.getDistanceToPinM(hole);
-  pinYdsEl.textContent = distM < 25 ? `${distM.toFixed(1)}m` : `${Math.round(distM * YARDS_PER_M)}y`;
-}
 
 function computeCameraTargets(dt = 0.016) {
   const hole = getHole();
+
+  // 1. PHOTOREALISTIC AERIAL DRONE TACTICS CAMERA (HERO BROADCAST ANGLE!)
+  if (camMode === "drone") {
+    const midX = (hole.tee.x + hole.greenCenter.x) * 0.5;
+    const midZ = (hole.tee.z + hole.greenCenter.z) * 0.5;
+    const midY = sampleTerrain(hole, midX, midZ).y;
+    const span = Math.max(150, hole.lenM);
+    const isPortrait = window.innerWidth < window.innerHeight;
+    const dist = span * (isPortrait ? 0.92 : 0.78) * droneZoomScale;
+    const height = span * (isPortrait ? 0.62 : 0.56) * droneZoomScale;
+    // Slight diagonal broadcast angle so lakes, dogleg contour, and tree shadows pop dramatically!
+    const baseAngle = (hole.doglegM >= 0 ? -0.36 : 0.36) + droneOrbitOffset;
+    desiredCamPos.set(
+      midX + Math.sin(baseAngle) * dist,
+      midY + height,
+      midZ + Math.cos(baseAngle) * dist
+    );
+    desiredCamLook.set(midX, midY - 4, midZ - span * 0.04);
+    return;
+  }
+
+  // 2. AERIAL GREEN COMPLEX APPROACH CAMERA (CAM 3)
+  if (camMode === "green") {
+    const gc = hole.greenCenter;
+    const gy = sampleTerrain(hole, gc.x, gc.z).y;
+    const ang = 0.42 + droneOrbitOffset;
+    const dist = 56 * droneZoomScale;
+    desiredCamPos.set(
+      gc.x + Math.sin(ang) * dist,
+      gy + 42 * droneZoomScale,
+      gc.z + Math.cos(ang) * dist
+    );
+    desiredCamLook.set(gc.x, gy, gc.z);
+    return;
+  }
+
   const yaw = getAimYaw();
   const dirX = Math.sin(yaw), dirZ = -Math.cos(yaw);
   const surf = sampleTerrain(hole, physics.pos.x, physics.pos.z).surface;
@@ -665,8 +855,8 @@ function computeCameraTargets(dt = 0.016) {
     : sampleTerrain(hole, physics.pos.x, physics.pos.z).y;
   const ballY = Math.max(physics.pos.y, ballGroundY + BALL_RADIUS);
 
+  // 3. BALL-LOCKED FLIGHT CAMERA
   if (camMode === "flight") {
-    // Gently steer flight heading only when moving cleanly forward (NEVER whips on hills/bunkers!)
     const vx = physics.vel.x, vz = physics.vel.z;
     const hSpd = Math.hypot(vx, vz);
     if (hSpd > 3.5) {
@@ -677,18 +867,14 @@ function computeCameraTargets(dt = 0.016) {
       flightDir.x /= fl;
       flightDir.z /= fl;
     }
-
     const alt = Math.max(0, ballY - ballGroundY);
     const nearGreen = (distToPin < 30 && physics.hasLanded) || (distToPin < 16);
-    // Keep camera closer and tightly locked behind the flying ball so ball is crisp & prominent in portrait view!
     const back = nearGreen ? Math.max(6.8, Math.min(12.2, distToPin * 0.38 + 4.6)) : 9.2 + alt * 0.40;
     const up = nearGreen ? Math.max(3.4, alt * 0.42 + 4.0) : 3.3 + alt * 0.34;
     const cx = physics.pos.x - flightDir.x * back;
     const cz = physics.pos.z - flightDir.z * back;
     const camGround = sampleTerrain(hole, cx, cz).y;
     desiredCamPos.set(cx, Math.max(ballY + up, camGround + 2.4), cz);
-
-    // Lock gaze TIGHTLY onto the golf ball itself (+ tiny forward lead) so ball NEVER escapes focus!
     desiredCamLook.set(
       physics.pos.x + flightDir.x * (nearGreen ? 0.5 : 1.1),
       ballY + 0.22,
@@ -697,10 +883,11 @@ function computeCameraTargets(dt = 0.016) {
     return;
   }
 
+  // 4. ELEVATED AIM DRAG CAMERA
   if (camMode === "aim") {
     const isPutt = surf === "green";
-    const back = isPutt ? 12 : 42;
-    const up = isPutt ? 14 : 44;
+    const back = isPutt ? 12 : 44;
+    const up = isPutt ? 14 : 46;
     const cx = targetPos.x - dirX * back;
     const cz = targetPos.z - dirZ * back;
     const ty = sampleTerrain(hole, targetPos.x, targetPos.z).y;
@@ -709,7 +896,7 @@ function computeCameraTargets(dt = 0.016) {
     return;
   }
 
-  // Hero Behind-the-Ball Camera: mathematically framed so 3D ball ALWAYS stays clearly visible ABOVE the sling!
+  // 5. BEHIND-THE-BALL PLAY / SLING CAMERA
   const isPutting = surf === "green" || distToPin < 22;
   const back = isPutting ? Math.min(7.8, Math.max(4.8, distToPin * 0.44)) : 10.2;
   const up = isPutting ? 2.35 : 2.85;
@@ -724,7 +911,6 @@ function computeCameraTargets(dt = 0.016) {
   const rawLookY = isPutting
     ? sampleTerrain(hole, hole.pin.x, hole.pin.z).y - 0.15
     : THREE.MathUtils.lerp(ballY, sampleTerrain(hole, targetPos.x, targetPos.z).y, 0.45) - 1.1;
-  // Clamp vertical look pitch relative to ballY + persistent NDC framing bias so steep hills NEVER hide ball behind sling!
   const clampedLookY = THREE.MathUtils.clamp(rawLookY, ballY - 6.0, ballY + 0.6) + slingLookBiasY;
   desiredCamLook.set(lx, clampedLookY, lz);
 }
@@ -740,26 +926,33 @@ function snapCamera(immediate = false) {
 }
 
 // ============================================================================
-// ON-CANVAS BULLSEYE AIM DRAGGING
+// ON-CANVAS INTERACTION (ORBIT/ZOOM IN DRONE VIEW · DRAG TARGET IN PLAY VIEW)
 // ============================================================================
-let draggingTarget = false;
+let draggingCanvas = false;
 let lastPtrX = 0, lastPtrY = 0;
 
 renderer.domElement.addEventListener("pointerdown", (e) => {
-  if (physics.state !== "idle" || isHoledOut) return;
-  draggingTarget = true;
+  if (physics.state !== "idle") return;
+  draggingCanvas = true;
   lastPtrX = e.clientX;
   lastPtrY = e.clientY;
   renderer.domElement.setPointerCapture?.(e.pointerId);
 });
 
 renderer.domElement.addEventListener("pointermove", (e) => {
-  if (!draggingTarget || physics.state !== "idle" || isHoledOut) return;
+  if (!draggingCanvas || physics.state !== "idle") return;
   const dx = e.clientX - lastPtrX;
   const dy = e.clientY - lastPtrY;
   lastPtrX = e.clientX;
   lastPtrY = e.clientY;
 
+  if (camMode === "drone" || camMode === "green") {
+    droneOrbitOffset = THREE.MathUtils.clamp(droneOrbitOffset - dx * 0.005, -1.25, 1.25);
+    droneZoomScale = THREE.MathUtils.clamp(droneZoomScale + dy * 0.0022, 0.62, 1.45);
+    return;
+  }
+
+  if (isHoledOut) return;
   const hole = getHole();
   const yaw = getAimYaw();
   const fwdX = Math.sin(yaw), fwdZ = -Math.cos(yaw);
@@ -791,159 +984,199 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   }
   updateBallGuide();
   renderHUD();
-  drawHoleMiniMap();
 });
 
-const stopDragTarget = () => { draggingTarget = false; };
-renderer.domElement.addEventListener("pointerup", stopDragTarget);
-renderer.domElement.addEventListener("pointercancel", stopDragTarget);
+const stopCanvasDrag = () => { draggingCanvas = false; };
+renderer.domElement.addEventListener("pointerup", stopCanvasDrag);
+renderer.domElement.addEventListener("pointercancel", stopCanvasDrag);
+
+renderer.domElement.addEventListener("wheel", (e) => {
+  if (camMode !== "drone" && camMode !== "green") return;
+  e.preventDefault();
+  droneZoomScale = THREE.MathUtils.clamp(droneZoomScale * (e.deltaY > 0 ? 1.08 : 0.92), 0.62, 1.45);
+}, { passive: false });
 
 // ============================================================================
-// MINI-MAP & 27-HOLE SATELLITE ESTATE PLAN RENDERERS
+// REAL AI CADDIE RECOMMENDATION + SPATIAL TELEMETRY HUD RENDERER
 // ============================================================================
-function drawHoleMiniMap() {
-  const canvas = document.getElementById("hole-minimap");
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width, H = canvas.height;
-  const hole = getHole();
+function computeCaddieRecommendation(hole, club, relWind) {
+  const elevFt = hole.elevationFt || 0; // +ft uphill, -ft downhill
+  const windCarryDelta = Math.round(relWind.along * 1.15);
+  const elevCarryDelta = Math.round(-elevFt * 0.32);
+  const expectedCarry = Math.max(12, club.carryYds + windCarryDelta + elevCarryDelta);
+  const rollBonus = club.isPutter ? 0 : Math.round((1.0 - club.spin) * 18 + spinAdjust * 8);
+  const totalEst = Math.max(expectedCarry, expectedCarry + rollBonus);
 
-  // Frameless organic anime paper-cutout minimap (ZERO dark box!)
-  ctx.clearRect(0, 0, W, H);
+  // Recommend optimal club for current shot distance
+  const distYds = Math.round(physics.getDistanceToPinM(hole) * YARDS_PER_M);
+  const surf = sampleTerrain(hole, physics.pos.x, physics.pos.z).surface;
+  const effDist = distYds + Math.round(elevFt * 0.35) - Math.round(relWind.along * 1.1);
+  const recId = pickSmartClubForDistance(effDist, surf);
+  const recClub = CLUBS.find((c) => c.id === recId) || club;
+  const recCarry = Math.max(12, recClub.carryYds + windCarryDelta + elevCarryDelta);
+  const elevTxt = elevFt > 2
+    ? (lang === "th" ? `ขึ้นเนิน +${elevFt} ft` : `uphill +${elevFt} ft`)
+    : elevFt < -2
+      ? (lang === "th" ? `ลงเนิน ${elevFt} ft` : `downhill ${elevFt} ft`)
+      : (lang === "th" ? "พื้นระดับ" : "flat lie");
 
-  const xs = hole.waypoints.map((w) => w.x);
-  const zs = hole.waypoints.map((w) => w.z);
-  const minX = Math.min(...xs) - 55, maxX = Math.max(...xs) + 55;
-  const minZ = Math.min(...zs) - 34, maxZ = Math.max(...zs) + 34;
-  const scale = Math.min((W - 22) / (maxX - minX), (H - 30) / (maxZ - minZ));
-  const midX = (minX + maxX) * 0.5, midZ = (minZ + maxZ) * 0.5;
-  const toPt = (x, z) => [W * 0.5 + (x - midX) * scale, H * 0.44 + (z - midZ) * scale];
+  const tipHtml = lang === "th"
+    ? `แนะนำ <strong>${recClub.name}</strong> บนหลุม <strong>${hole.id}</strong> (${relWind.label} ${windMph.toFixed(1)} mph · ${elevTxt}) ระยะแคร์รีคาดการณ์ <strong>${recCarry} yds ±5</strong>`
+    : `Try <strong>${recClub.name}</strong> on <strong>Hole ${hole.id}</strong>, ${relWind.label.toLowerCase()} at ${windMph.toFixed(1)} mph (${elevTxt}). Expected carry: <strong>${recCarry} yds ±5</strong>.`;
 
-  const fwW = Math.max(12, (hole.fwWidth || 28) * scale);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-
-  // Crisp ivory + anime ink sticker silhouette halo around lakes & fairway!
-  for (const lk of hole.lakes) {
-    const [lx, ly] = toPt(lk.x, lk.z);
-    ctx.fillStyle = "#fffcf0";
-    ctx.beginPath();
-    ctx.ellipse(lx, ly, lk.rx * scale + 3.5, lk.rz * scale + 3.5, lk.rot || 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#2ca4e8";
-    ctx.beginPath();
-    ctx.ellipse(lx, ly, lk.rx * scale, lk.rz * scale, lk.rot || 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Fairway ivory sticker outline
-  ctx.strokeStyle = "#fffcf0";
-  ctx.lineWidth = fwW + 7;
-  ctx.beginPath();
-  hole.waypoints.forEach((wp, i) => {
-    const [px, py] = toPt(wp.x, wp.z);
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  });
-  ctx.stroke();
-
-  // Vibrant emerald fairway core
-  ctx.strokeStyle = "#2db866";
-  ctx.lineWidth = fwW;
-  ctx.stroke();
-
-  ctx.fillStyle = "#f7ecc8";
-  for (const b of hole.bunkers) {
-    const [bx, by] = toPt(b.x, b.z);
-    ctx.beginPath();
-    ctx.ellipse(bx, by, Math.max(3, b.rx * scale), Math.max(2.4, b.rz * scale), b.rot || 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  const [gx, gy] = toPt(hole.greenCenter.x, hole.greenCenter.z);
-  ctx.fillStyle = "#fffcf0";
-  ctx.beginPath();
-  ctx.ellipse(gx, gy, Math.max(6, hole.greenRadiusX * scale) + 2.5, Math.max(5.5, hole.greenRadiusZ * scale) + 2.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#7cf294";
-  ctx.beginPath();
-  ctx.ellipse(gx, gy, Math.max(6, hole.greenRadiusX * scale), Math.max(5.5, hole.greenRadiusZ * scale), 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const [bx, by] = toPt(physics.pos.x, physics.pos.z);
-  const [tx, ty] = toPt(targetPos.x, targetPos.z);
-  ctx.strokeStyle = "#fff6a8";
-  ctx.lineWidth = 2.4;
-  ctx.setLineDash([4, 3]);
-  ctx.beginPath();
-  ctx.moveTo(bx, by);
-  ctx.lineTo(tx, ty);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  ctx.strokeStyle = "#ffd44d";
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.arc(tx, ty, 5.5, 0, Math.PI * 2);
-  ctx.stroke();
-
-  const [px, py] = toPt(hole.pin.x, hole.pin.z);
-  ctx.fillStyle = "#f24452";
-  ctx.beginPath();
-  ctx.arc(px, py, 4.2, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#ffffff";
-  ctx.strokeStyle = "#16243e";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  return { recClubId: recClub.id, expectedCarry, totalEst, tipHtml };
 }
 
-// ============================================================================
-// HUD & CANDY CRUSH WINDING 27-HOLE SAGA MAP RENDERER (3 SCENIC WORLDS, ZERO GRID!)
-// ============================================================================
 function renderHUD() {
   const t = I18N[lang];
   const hole = getHole();
   const club = getClub();
   const surf = sampleTerrain(hole, physics.pos.x, physics.pos.z).surface;
   const playedCount = Object.keys(scoreMap).length;
+  const relWind = getRelativeWindInfo();
+  const caddie = computeCaddieRecommendation(hole, club, relWind);
+  const elevFt = hole.elevationFt || 0;
+  const elevFtStr = elevFt > 0 ? `+${elevFt} ft` : `${elevFt} ft`;
 
-  document.getElementById("hud-hole-code").textContent = hole.id;
-  document.getElementById("hud-hole-meta").textContent = `PAR ${hole.par} · ${hole.blue}y`;
-  document.getElementById("hud-course-name").textContent =
-    hole.course === "C" ? "MOUNTAIN · NICKLAUS" : hole.course === "A" ? "LAKE COURSE" : "VALLEY COURSE";
-
+  // Top nav localized labels
+  document.getElementById("lbl-nav-tactics").textContent = lang === "th" ? "วางแผน" : "Tactics";
+  document.getElementById("lbl-nav-play").textContent = lang === "th" ? "ตีช็อต" : "Play";
+  document.getElementById("lbl-nav-map").textContent = lang === "th" ? "27 หลุม" : "27H Map";
+  document.getElementById("lbl-nav-score").textContent = lang === "th" ? "สกอร์" : "Score";
   document.getElementById("hud-total-score").textContent = `${playedCount}/27`;
   document.getElementById("btn-lang").textContent = lang === "th" ? "EN" : "TH";
-  const bookLbl = document.getElementById("lbl-book-short");
-  if (bookLbl) bookLbl.textContent = lang === "th" ? "จอง" : "BOOK";
+  document.getElementById("lbl-book-short").textContent = lang === "th" ? "จองออกรอบ" : "Book Tee";
 
+  // Left hero title cluster
+  document.getElementById("lbl-now-playing").textContent = lang === "th" ? "กำลังเล่นที่" : "Now Playing at";
+  document.getElementById("hud-venue-title").textContent = lang === "th" ? "แก่งกระจาน" : "Kaeng Krachan";
+  const now = new Date();
+  const dateFmt = now.toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
+  document.getElementById("hud-date").textContent = dateFmt;
+  document.getElementById("hud-course-name").textContent =
+    hole.course === "C" ? "Mountain C · Nicklaus" : hole.course === "A" ? "Lake A · Reservoir" : "Valley B · South Bowl";
+
+  // Card 1: Course Conditions (Live Wind + Open-Meteo Kaeng Krachan Weather!)
+  document.getElementById("lbl-cond-title").textContent = lang === "th" ? "สภาพสนามจริง" : "Course Conditions";
+  document.getElementById("hud-weather-src").textContent = liveWeather.live
+    ? (lang === "th" ? "สด · เพชรบุรี" : "LIVE · GPS")
+    : "12.88°N · DEM";
+  document.getElementById("hud-wind-rel").textContent = relWind.label;
   document.getElementById("hud-wind").textContent = windMph.toFixed(1);
-  document.getElementById("wind-arrow").style.transform = `rotate(${windAngleDeg}deg)`;
+  document.getElementById("hud-wind-dir").textContent = `Mph, ${getCompassLabel(windAngleDeg)}`;
+  document.getElementById("wind-arrow-g").setAttribute("transform", `rotate(${windAngleDeg} 52 20)`);
+  document.getElementById("hud-temp").textContent = `${liveWeather.tempC}° C`;
+  document.getElementById("hud-humid").textContent = `${liveWeather.humidPct}%`;
+  document.getElementById("lbl-temp").textContent = lang === "th" ? "อุณหภูมิ" : "Temperature";
+  document.getElementById("lbl-humid").textContent = lang === "th" ? "ความชื้น" : "Humidity";
+
+  // Card 2: AI Caddie Tip
+  document.getElementById("lbl-ai-title").textContent = lang === "th" ? "AI Caddie แนะนำ" : "AI Tip";
+  document.getElementById("hud-ai-meta").textContent = lang === "th"
+    ? `คำนวณสด · ระยะ ${hole.blue}y`
+    : `Live Telemetry · ${hole.blue}y Blue`;
+  document.getElementById("hud-ai-text").innerHTML = caddie.tipHtml;
+  document.getElementById("btn-apply-tip").dataset.recClub = caddie.recClubId;
+
+  // Mobile strip & drawer mirror
+  document.getElementById("mob-hole-code").textContent = hole.id;
+  document.getElementById("mob-hole-meta").textContent = `PAR ${hole.par} · ${hole.blue}y`;
+  document.getElementById("mob-wind-chip").textContent = `${windMph.toFixed(1)} MPH`;
+  document.getElementById("mob-wind-summary").textContent = `${windMph.toFixed(1)} Mph · ${relWind.label}`;
+  document.getElementById("mob-weather-summary").textContent = `${liveWeather.tempC}°C · ${liveWeather.humidPct}%`;
+  document.getElementById("mob-ai-text").innerHTML = caddie.tipHtml;
+
+  // Card 3: Hole Telemetry (100% Real Copernicus DEM + Scorecard!)
+  document.getElementById("lbl-hole-stats").textContent = lang === "th" ? "ข้อมูลภูมิประเทศหลุม" : "Hole Telemetry";
+  document.getElementById("lbl-st-elev").textContent = lang === "th" ? "ต่างระดับ DEM" : "Elevation Δ";
+  document.getElementById("stat-elev").textContent = elevFtStr;
+  document.getElementById("lbl-st-hcp").textContent = lang === "th" ? "ความยาก" : "Hole Rank";
+  document.getElementById("stat-hcp").textContent = `HCP ${hole.hcp}`;
+  document.getElementById("lbl-st-tees").textContent = lang === "th" ? "หมุดขาว / แดง" : "White / Red";
+  document.getElementById("stat-tees").textContent = `${hole.white}/${hole.red}y`;
+  document.getElementById("lbl-st-best").textContent = lang === "th" ? "สถิติดีสุด" : "Best Score";
+  const best = scoreMap[hole.id];
+  document.getElementById("stat-best").textContent = best ? `${best.strokes} (${formatToPar(best.strokes - hole.par)})` : "—";
+
+  // Card 4: Shot Dispersion (100% Real Played Shots!)
+  document.getElementById("lbl-tee-shots").textContent = lang === "th" ? "ทิศทางช็อตจริง" : "Tee Shots";
+  document.getElementById("stat-shot-count").textContent = lang === "th" ? `${shotLog.length} ช็อต` : `${shotLog.length} shots`;
+  const barsWrap = document.getElementById("dispersion-bars");
+  let barsHtml = "";
+  for (let i = 0; i < 20; i++) {
+    const rec = shotLog[i];
+    if (rec) {
+      const h = Math.min(40, Math.max(14, Math.round((rec.carryYds / 270) * 38)));
+      barsHtml += `<span class="sp-db ${rec.outcome}" style="height:${h}px"></span>`;
+    } else {
+      barsHtml += `<span class="sp-db" style="height:18px"></span>`;
+    }
+  }
+  barsWrap.innerHTML = barsHtml;
+
+  if (shotLog.length > 0) {
+    const lCnt = shotLog.filter((s) => s.outcome === "left").length;
+    const fCnt = shotLog.filter((s) => s.outcome === "fw").length;
+    const rCnt = shotLog.filter((s) => s.outcome === "right").length;
+    document.getElementById("stat-miss-l").textContent = `${Math.round((lCnt / shotLog.length) * 100)}%`;
+    document.getElementById("stat-fw-pct").textContent = `${Math.round((fCnt / shotLog.length) * 100)}%`;
+    document.getElementById("stat-miss-r").textContent = `${Math.round((rCnt / shotLog.length) * 100)}%`;
+    document.getElementById("dispersion-empty").textContent = "";
+  } else {
+    document.getElementById("stat-miss-l").textContent = "—";
+    document.getElementById("stat-fw-pct").textContent = "—";
+    document.getElementById("stat-miss-r").textContent = "—";
+    document.getElementById("dispersion-empty").textContent = lang === "th"
+      ? "กด TAKE SHOT เพื่อตีเก็บสถิติทิศทางลูกจริง"
+      : "Hit your first shot to record real dispersion telemetry.";
+  }
+
+  // Card 5: Club Analytics
+  document.getElementById("lbl-club-analytics").textContent = lang === "th" ? "วิเคราะห์ไม้กอล์ฟ" : "Club Analytics";
+  document.getElementById("hud-club-short").textContent = `${club.name} · ${club.loftDeg}°`;
+  const clubUrl = getClubIconUrl(club);
+  const clubImgEl = document.getElementById("hud-club-img");
+  if (clubImgEl.getAttribute("src") !== clubUrl) clubImgEl.setAttribute("src", clubUrl);
+  document.getElementById("club-stat-carry").textContent = String(club.carryYds);
+  document.getElementById("club-stat-total").textContent = String(caddie.totalEst);
+  document.getElementById("club-stat-loft").textContent = `${club.loftDeg}°`;
+
+  // In-world AR callout data
+  document.getElementById("ar-co-par").textContent = String(hole.par);
+  document.getElementById("ar-co-dist-lbl").textContent = lang === "th" ? "ระยะถึงธง" : "Distance to Hole";
+  document.getElementById("ar-co-dist").textContent = `${hole.blue} yd`;
+  document.getElementById("ar-co-elev-lbl").textContent = lang === "th" ? "ความต่างระดับ" : "Elevation Change";
+  document.getElementById("ar-co-elev").textContent = elevFtStr;
+
+  // Bottom Spatial Dock
+  document.getElementById("lbl-dock-yards").textContent = lang === "th" ? "ระยะ" : "Yards";
+  document.getElementById("dock-yards").textContent = String(hole.blue);
+  document.getElementById("dock-par").textContent = String(hole.par);
+  document.getElementById("dock-hole-num").textContent = hole.id;
+  document.getElementById("dock-hcp").textContent = String(hole.hcp);
+  document.getElementById("lbl-enter-play").textContent = lang === "th" ? "ออกรอบตี" : "TAKE SHOT";
+
+  // Play Mode Compact HUD
+  document.getElementById("play-hole-code").textContent = hole.id;
+  document.getElementById("play-hole-meta").textContent = `PAR ${hole.par} · ${hole.blue}y`;
   document.getElementById("hud-stroke").textContent = String(strokesOnHole + (isHoledOut ? 0 : 1));
   document.getElementById("hud-lie").textContent = surf === "semilow" ? "ROUGH" : surf.toUpperCase();
-
-  const clubImgEl = document.getElementById("hud-club-img");
-  if (clubImgEl) {
-    const nextUrl = getClubIconUrl(club);
-    if (clubImgEl.getAttribute("src") !== nextUrl) clubImgEl.setAttribute("src", nextUrl);
-    clubImgEl.alt = club.name;
-  }
-  document.getElementById("hud-club-short").textContent = club.name;
+  document.getElementById("play-wind-val").textContent = windMph.toFixed(1);
+  document.getElementById("play-wind-arrow").style.transform = `rotate(${windAngleDeg}deg)`;
+  document.getElementById("lbl-aim-orb").textContent = camMode === "aim" ? "Sling" : "Aim";
+  document.getElementById("lbl-back-drone").textContent = lang === "th" ? "มุมโดรน" : "Drone";
+  const playClubImg = document.getElementById("play-club-img");
+  if (playClubImg.getAttribute("src") !== clubUrl) playClubImg.setAttribute("src", clubUrl);
+  document.getElementById("play-club-name").textContent = club.name;
   document.getElementById("hud-club-yds").textContent = `${club.carryYds} YD`;
-
-  document.getElementById("mm-caption").textContent = camMode === "aim" ? "SLING" : "AIM";
-  document.getElementById("lbl-aim-orb").textContent = camMode === "aim" ? "SLING" : "AIM";
   document.getElementById("btn-next-hole").textContent = t.btnNextHole;
 
+  // Shared 9-Club Drawer
   const drawer = document.getElementById("club-drawer");
   drawer.innerHTML = CLUBS.map((c) => `
     <button class="gc-cd-btn ${c.id === selectedClubId ? "active" : ""}" data-cid="${c.id}" type="button">
       <span class="gc-cd-left">
-        <img class="gc-cd-thumb" src="${getClubIconUrl(c)}" alt="" width="28" height="28" />
+        <img class="gc-cd-thumb" src="${getClubIconUrl(c)}" alt="" width="24" height="24" />
         <span>${c.name}</span>
       </span>
       <span>${c.carryYds}y</span>
@@ -959,6 +1192,7 @@ function renderHUD() {
     });
   });
 
+  // Booking modal strings
   document.getElementById("book-modal-title").textContent = t.bookTitle;
   document.getElementById("book-rate-ref").textContent = lang === "th" ? CLUB_INFO.rateRefTh : CLUB_INFO.rateRefEn;
   document.getElementById("book-rate-disclaimer").textContent = lang === "th" ? CLUB_INFO.rateDisclaimerTh : CLUB_INFO.rateDisclaimerEn;
@@ -972,7 +1206,10 @@ function renderHUD() {
   }
 }
 
-const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228l";
+// ============================================================================
+// REAL 1:1 27-HOLE OVERWORLD MAP MODAL (PAN & ZOOM + 3 REAL LOOPS)
+// ============================================================================
+const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228m";
 const OW_SIZE = 1000;
 const OW_CLUBHOUSE = { ox: 0.568, oy: 0.352 };
 const OW_DRIVING_RANGE = { ox: 0.605, oy: 0.1701 };
@@ -996,7 +1233,7 @@ let owTy = 0;
 let owBoundEvents = false;
 let _preloadedOverworld = null;
 
-function preloadSagaWorldMaps() {
+function preloadOverworldMap() {
   if (_preloadedOverworld) return;
   const im = new Image();
   im.decoding = "sync";
@@ -1014,12 +1251,8 @@ function clampOverworldPan(scale, tx, ty) {
   const s = Math.max(fitScale * 0.96, Math.min(1.85, scale));
   const mapW = OW_SIZE * s;
   const mapH = OW_SIZE * s;
-  let nx = tx;
-  let ny = ty;
-  if (mapW <= vw) nx = (vw - mapW) * 0.5;
-  else nx = Math.max(vw - mapW - 18, Math.min(18, tx));
-  if (mapH <= vh) ny = (vh - mapH) * 0.5;
-  else ny = Math.max(vh - mapH - 18, Math.min(18, ty));
+  const nx = mapW <= vw ? (vw - mapW) * 0.5 : Math.max(vw - mapW - 18, Math.min(18, tx));
+  const ny = mapH <= vh ? (vh - mapH) * 0.5 : Math.max(vh - mapH - 18, Math.min(18, ty));
   return { scale: s, tx: nx, ty: ny };
 }
 
@@ -1042,19 +1275,11 @@ function focusOverworldMode(mode) {
   const scale = mode === "ALL"
     ? Math.min((vw - 8) / OW_SIZE, (vh - 8) / OW_SIZE)
     : Math.min((vw - 16) / f.spanX, (vh - 16) / f.spanY);
-  const tx = vw * 0.5 - f.cx * scale;
-  const ty = vh * 0.5 - f.cy * scale;
-  applyOverworldTransform(scale, tx, ty);
+  applyOverworldTransform(scale, vw * 0.5 - f.cx * scale, vh * 0.5 - f.cy * scale);
 
-  document.querySelectorAll(".gc-ctab").forEach((tab) => {
-    tab.classList.toggle("active", tab.dataset.course === mode);
-  });
-  document.querySelectorAll(".gc-ow-node").forEach((el) => {
-    el.classList.toggle("is-dim", mode !== "ALL" && el.dataset.course !== mode);
-  });
-  document.querySelectorAll(".gc-ow-zone").forEach((el) => {
-    el.classList.toggle("is-dim", mode !== "ALL" && el.dataset.course !== mode);
-  });
+  document.querySelectorAll(".gc-ctab").forEach((tab) => tab.classList.toggle("active", tab.dataset.course === mode));
+  document.querySelectorAll(".gc-ow-node").forEach((el) => el.classList.toggle("is-dim", mode !== "ALL" && el.dataset.course !== mode));
+  document.querySelectorAll(".gc-ow-zone").forEach((el) => el.classList.toggle("is-dim", mode !== "ALL" && el.dataset.course !== mode));
 }
 
 function updateOverworldDock(holeId) {
@@ -1066,7 +1291,7 @@ function updateOverworldDock(holeId) {
   const sign = dElev > 0 ? `+${dElev}m` : `${dElev}m`;
   document.getElementById("ow-dock-elev").textContent = `${hole.demTeeM ?? 75}→${hole.demGreenM ?? 75}m (${sign})`;
   document.getElementById("ow-dock-note").textContent = lang === "th" ? hole.noteTh : hole.noteEn;
-  document.getElementById("btn-ow-play").textContent = lang === "th" ? `ออกรอบ ${hole.id} →` : `PLAY ${hole.id} →`;
+  document.getElementById("btn-ow-play").textContent = lang === "th" ? `เปิดหลุม ${hole.id} →` : `VIEW ${hole.id} →`;
 
   document.querySelectorAll(".gc-ow-node").forEach((el) => {
     const isSel = el.dataset.hid === hole.id;
@@ -1085,23 +1310,18 @@ function bindOverworldInteractions() {
   vp.addEventListener("pointerdown", (e) => {
     if (e.target.closest(".gc-ow-zoom-bar")) return;
     dragId = e.pointerId;
-    sx = e.clientX;
-    sy = e.clientY;
-    startTx = owTx;
-    startTy = owTy;
+    sx = e.clientX; sy = e.clientY;
+    startTx = owTx; startTy = owTy;
     moved = false;
   });
   window.addEventListener("pointermove", (e) => {
     if (dragId === null || e.pointerId !== dragId) return;
-    const dx = e.clientX - sx;
-    const dy = e.clientY - sy;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
     if (!moved && Math.hypot(dx, dy) > 6) {
       moved = true;
       vp.classList.add("is-panning");
     }
-    if (moved) {
-      applyOverworldTransform(owScale, startTx + dx, startTy + dy);
-    }
+    if (moved) applyOverworldTransform(owScale, startTx + dx, startTy + dy);
   });
   const endDrag = (e) => {
     if (dragId === null || (e && e.pointerId !== dragId)) return;
@@ -1115,17 +1335,14 @@ function bindOverworldInteractions() {
   vp.addEventListener("wheel", (e) => {
     e.preventDefault();
     const rect = vp.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    const factor = e.deltaY < 0 ? 1.18 : 0.85;
-    const nextScale = Math.max(0.32, Math.min(1.85, owScale * factor));
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const nextScale = Math.max(0.32, Math.min(1.85, owScale * (e.deltaY < 0 ? 1.18 : 0.85)));
     const ratio = nextScale / owScale;
     applyOverworldTransform(nextScale, mx - (mx - owTx) * ratio, my - (my - owTy) * ratio);
   }, { passive: false });
 
   const zoomCenter = (mult) => {
-    const vw = vp.clientWidth || 350;
-    const vh = vp.clientHeight || 420;
+    const vw = vp.clientWidth || 350, vh = vp.clientHeight || 420;
     const nextScale = owScale * mult;
     const ratio = nextScale / owScale;
     applyOverworldTransform(nextScale, vw * 0.5 - (vw * 0.5 - owTx) * ratio, vh * 0.5 - (vh * 0.5 - owTy) * ratio);
@@ -1136,7 +1353,7 @@ function bindOverworldInteractions() {
   document.getElementById("btn-ow-play").addEventListener("click", () => {
     const idx = HOLES_27.findIndex((h) => h.id === owSelectedHoleId);
     document.getElementById("map-modal").classList.add("is-hidden");
-    if (idx >= 0) loadHole(idx);
+    if (idx >= 0) loadHole(idx, "drone");
   });
 }
 
@@ -1173,25 +1390,15 @@ function render27HoleModal(resetFocus = false) {
     const diff = sc ? sc.strokes - h.par : null;
     const isSel = h.id === curId;
     const stars = !sc ? 0 : diff <= -1 ? 3 : diff === 0 ? 2 : 1;
-    const cls = [
-      "gc-ow-node",
-      `course-${h.course}`,
-      isSel ? "is-selected" : "",
-      sc ? "is-done" : "",
-    ].filter(Boolean).join(" ");
-
+    const cls = ["gc-ow-node", `course-${h.course}`, isSel ? "is-selected" : "", sc ? "is-done" : ""].filter(Boolean).join(" ");
     const starsHtml = sc
-      ? `<div class="gc-ow-stars">${[1, 2, 3].map((n) => {
-          const m = n === 2 ? " mid" : "";
-          const src = n <= stars ? "/assets/icons/saga_star_on.webp" : "/assets/icons/saga_star_off.webp";
-          return `<img class="gc-ow-star-img${m}" src="${src}" alt="" width="16" height="16" decoding="sync" />`;
-        }).join("")}</div>`
+      ? `<div class="gc-ow-stars">${[1, 2, 3].map((n) => `<img class="gc-ow-star-img${n === 2 ? " mid" : ""}" src="${n <= stars ? "/assets/icons/saga_star_on.webp" : "/assets/icons/saga_star_off.webp"}" alt="" width="14" height="14" decoding="sync" />`).join("")}</div>`
       : "";
     const miniScore = sc ? `<span class="gc-ow-score">${formatToPar(diff)}</span>` : "";
 
     return `
       <button class="${cls}" data-hid="${h.id}" data-course="${h.course}" type="button" style="left:${ox * 100}%;top:${oy * 100}%">
-        <span class="gc-ow-pin ${isSel ? "" : "is-hidden"}">${lang === "th" ? "ด่านนี้!" : "PLAY!"}</span>
+        <span class="gc-ow-pin ${isSel ? "" : "is-hidden"}">${lang === "th" ? "เลือกหลุม" : "ACTIVE"}</span>
         ${starsHtml}
         <div class="gc-ow-orb">
           <span class="gc-ow-code">${h.id}</span>
@@ -1219,22 +1426,18 @@ function render27HoleModal(resetFocus = false) {
       focusOverworldMode(btn.dataset.course);
     });
   });
-
   world.querySelectorAll(".gc-ow-node").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (Date.now() - Number(vp.dataset.justDragged || 0) < 180) return;
       const hid = btn.dataset.hid;
       if (hid === owSelectedHoleId && owFocusMode !== "ALL") {
-        // Second tap on already-selected hole launches straight into 3D play!
         const idx = HOLES_27.findIndex((h) => h.id === hid);
         document.getElementById("map-modal").classList.add("is-hidden");
-        if (idx >= 0) loadHole(idx);
+        if (idx >= 0) loadHole(idx, "drone");
         return;
       }
       updateOverworldDock(hid);
-      if (owFocusMode === "ALL") {
-        focusOverworldMode(btn.dataset.course);
-      }
+      if (owFocusMode === "ALL") focusOverworldMode(btn.dataset.course);
     });
   });
 
@@ -1242,6 +1445,9 @@ function render27HoleModal(resetFocus = false) {
   requestAnimationFrame(() => focusOverworldMode(resetFocus ? "ALL" : owFocusMode));
 }
 
+// ============================================================================
+// SCORECARD & SOCIAL SHARE MODAL
+// ============================================================================
 let lastCardCanvas = null;
 async function openShareModal() {
   const t = I18N[lang];
@@ -1310,16 +1516,70 @@ async function openShareModal() {
 }
 
 // ============================================================================
-// UI EVENT LISTENERS
+// UI EVENT WIRING (ZERO DEAD CONTROLS!)
 // ============================================================================
-document.getElementById("btn-open-map").addEventListener("click", () => {
+const openMapModal = () => {
   owSelectedHoleId = getHole().id;
   document.getElementById("map-modal").classList.remove("is-hidden");
   render27HoleModal(true);
+};
+
+document.getElementById("btn-brand-map").addEventListener("click", openMapModal);
+document.getElementById("nav-map").addEventListener("click", openMapModal);
+document.getElementById("btn-hub-hole").addEventListener("click", openMapModal);
+document.getElementById("btn-open-map-stat").addEventListener("click", openMapModal);
+document.getElementById("btn-close-map").addEventListener("click", () => document.getElementById("map-modal").classList.add("is-hidden"));
+
+document.getElementById("nav-tactics").addEventListener("click", () => setMode("drone"));
+document.getElementById("nav-play").addEventListener("click", () => setMode("sling"));
+document.getElementById("nav-score").addEventListener("click", openShareModal);
+
+document.getElementById("btn-enter-play").addEventListener("click", () => setMode("sling"));
+document.getElementById("btn-back-drone").addEventListener("click", () => setMode("drone"));
+document.getElementById("btn-take-shot").addEventListener("click", () => setMode("sling"));
+document.getElementById("btn-cam-toggle").addEventListener("click", () => setMode(camMode === "aim" ? "sling" : "aim"));
+
+document.querySelectorAll(".sp-cam-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    const cm = b.dataset.cam;
+    if (cm === "drone") setMode("drone");
+    else if (cm === "green") setMode("green");
+    else if (cm === "tee") setMode("sling");
+  });
 });
-document.getElementById("btn-close-map").addEventListener("click", () => {
-  document.getElementById("map-modal").classList.add("is-hidden");
+
+document.getElementById("btn-prev-hole").addEventListener("click", () => loadHole(currentHoleIdx - 1, camMode === "green" ? "green" : "drone"));
+document.getElementById("btn-next-hole-dock").addEventListener("click", () => loadHole(currentHoleIdx + 1, camMode === "green" ? "green" : "drone"));
+document.getElementById("btn-next-hole").addEventListener("click", () => loadHole(currentHoleIdx + 1, "drone"));
+document.getElementById("btn-retry").addEventListener("click", () => loadHole(currentHoleIdx, "sling"));
+
+document.getElementById("btn-zoom-in").addEventListener("click", () => {
+  droneZoomScale = THREE.MathUtils.clamp(droneZoomScale * 0.84, 0.62, 1.45);
 });
+document.getElementById("btn-zoom-out").addEventListener("click", () => {
+  droneZoomScale = THREE.MathUtils.clamp(droneZoomScale * 1.18, 0.62, 1.45);
+});
+
+document.getElementById("btn-apply-tip").addEventListener("click", (e) => {
+  const rec = e.currentTarget.dataset.recClub;
+  if (rec) selectedClubId = rec;
+  setMode("sling");
+});
+
+const toggleClubDrawer = () => document.getElementById("club-drawer").classList.toggle("is-hidden");
+document.getElementById("btn-club-cycle").addEventListener("click", toggleClubDrawer);
+document.getElementById("btn-open-club-menu").addEventListener("click", toggleClubDrawer);
+document.getElementById("btn-club-toggle").addEventListener("click", toggleClubDrawer);
+
+const toggleMobileSheet = (force) => {
+  const rr = document.getElementById("right-rail");
+  if (typeof force === "boolean") rr.classList.toggle("sheet-open", force);
+  else rr.classList.toggle("sheet-open");
+};
+document.getElementById("btn-mobile-telemetry").addEventListener("click", () => toggleMobileSheet());
+document.getElementById("btn-ms-open-sheet").addEventListener("click", () => toggleMobileSheet(true));
+document.getElementById("btn-close-sheet").addEventListener("click", () => toggleMobileSheet(false));
+
 document.querySelectorAll(".gc-ctab").forEach((tab) => {
   tab.addEventListener("click", () => {
     const code = tab.dataset.course;
@@ -1333,46 +1593,26 @@ document.querySelectorAll(".gc-ctab").forEach((tab) => {
   });
 });
 
-const toggleAimCam = () => {
-  if (physics.state !== "idle" || isHoledOut) return;
-  camMode = camMode === "aim" ? "sling" : "aim";
-  syncSlingConfig();
-  renderHUD();
-};
-document.getElementById("btn-minimap").addEventListener("click", toggleAimCam);
-document.getElementById("btn-cam-toggle").addEventListener("click", toggleAimCam);
-document.getElementById("btn-take-shot").addEventListener("click", () => {
-  if (physics.state !== "idle" || isHoledOut) return;
-  camMode = "sling";
-  syncSlingConfig();
-  renderHUD();
-});
-document.getElementById("btn-spin-toggle").addEventListener("click", () => {
-  document.getElementById("spin-popover").classList.toggle("is-hidden");
-});
-document.getElementById("btn-retry").addEventListener("click", () => loadHole(currentHoleIdx));
-document.getElementById("btn-next-hole").addEventListener("click", () => loadHole(currentHoleIdx + 1));
 document.getElementById("btn-holed-share").addEventListener("click", openShareModal);
-document.getElementById("btn-open-share").addEventListener("click", openShareModal);
-document.getElementById("btn-close-share").addEventListener("click", () => {
-  document.getElementById("share-modal").classList.add("is-hidden");
-});
-document.getElementById("btn-club-toggle").addEventListener("click", () => {
-  document.getElementById("club-drawer").classList.toggle("is-hidden");
-});
-document.getElementById("btn-open-book").addEventListener("click", () => {
-  document.getElementById("book-modal").classList.remove("is-hidden");
-});
-document.getElementById("btn-close-book").addEventListener("click", () => {
-  document.getElementById("book-modal").classList.add("is-hidden");
-});
+document.getElementById("btn-close-share").addEventListener("click", () => document.getElementById("share-modal").classList.add("is-hidden"));
+document.getElementById("btn-open-book").addEventListener("click", () => document.getElementById("book-modal").classList.remove("is-hidden"));
+document.getElementById("btn-close-book").addEventListener("click", () => document.getElementById("book-modal").classList.add("is-hidden"));
+
 document.getElementById("btn-lang").addEventListener("click", () => {
   lang = lang === "th" ? "en" : "th";
   document.documentElement.lang = lang;
   renderHUD();
 });
+
+document.getElementById("btn-mute").addEventListener("click", () => {
+  audio.muted = !audio.muted;
+  document.getElementById("icon-vol-on").classList.toggle("is-hidden", audio.muted);
+  document.getElementById("icon-vol-off").classList.toggle("is-hidden", !audio.muted);
+});
+
 document.getElementById("btn-accept-challenge").addEventListener("click", () => {
   document.getElementById("challenge-banner").classList.add("is-hidden");
+  setMode("sling");
 });
 
 window.addEventListener("keydown", (e) => {
@@ -1381,20 +1621,20 @@ window.addEventListener("keydown", (e) => {
     document.getElementById("share-modal").classList.add("is-hidden");
     document.getElementById("book-modal").classList.add("is-hidden");
     document.getElementById("club-drawer").classList.add("is-hidden");
-    document.getElementById("spin-popover").classList.add("is-hidden");
+    toggleMobileSheet(false);
   }
 });
 
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
-  camera.fov = window.innerWidth < 768 ? 55 : 46;
+  camera.fov = window.innerWidth < 768 ? 50 : 42;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   sling.resize();
 });
 
 // ============================================================================
-// MAIN 60FPS GAME LOOP
+// MAIN 60FPS RENDER LOOP
 // ============================================================================
 const clock = new THREE.Clock();
 
@@ -1435,16 +1675,14 @@ function animate() {
   }
 
   computeCameraTargets(dt);
-  const posK = camMode === "flight" ? 1 - Math.exp(-9.5 * dt) : 1 - Math.exp(-7.5 * dt);
-  const lookK = camMode === "flight" ? 1 - Math.exp(-18.0 * dt) : 1 - Math.exp(-10.0 * dt);
+  const posK = camMode === "flight" ? 1 - Math.exp(-9.5 * dt) : 1 - Math.exp(-6.5 * dt);
+  const lookK = camMode === "flight" ? 1 - Math.exp(-18.0 * dt) : 1 - Math.exp(-8.5 * dt);
   camera.position.lerp(desiredCamPos, posK);
   smoothLook.lerp(desiredCamLook, lookK);
   camera.lookAt(smoothLook);
 
-  // Hard Screen-Space Ball Focus Guard:
-  // 1) In flight: mathematically guarantees the golf ball NEVER escapes central camera focus on fast drives/bounces!
-  // 2) In sling: smoothly adjusts persistent slingLookBiasY so 3D ball ALWAYS stays clearly framed above the sling!
-  if (ballMesh.visible) {
+  // Screen-space ball framing guard in Play / Flight modes
+  if (ballMesh.visible && (camMode === "flight" || camMode === "sling")) {
     ballNdcVec.copy(ballMesh.position).project(camera);
     if (camMode === "flight") {
       if (ballNdcVec.z > 1 || Math.abs(ballNdcVec.x) > 0.48 || ballNdcVec.y < -0.42 || ballNdcVec.y > 0.48) {
@@ -1460,15 +1698,16 @@ function animate() {
   }
 
   renderer.render(scene, camera);
-  updateProjectedPinTag();
+  updateProjectedAR();
   sling.render(dt);
 }
 
-loadHole(currentHoleIdx);
+loadHole(currentHoleIdx, "drone");
 animate();
+fetchKaengKrachanWeather();
 requestAnimationFrame(() => {
   setTimeout(() => {
     document.getElementById("loading-screen").classList.add("hidden");
-    preloadSagaWorldMaps();
-  }, 220);
+    preloadOverworldMap();
+  }, 420);
 });

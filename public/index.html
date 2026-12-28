@@ -3,22 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Kaeng Krachan Golf Clash — 27-Hole 2.5D Mobile Golf</title>
-  <meta name="description" content="เกมกอล์ฟมือถือแนวตั้ง 2.5D/3D จากแปลนสนามจริงทั้ง 27 หลุม แก่งกระจาน คันทรี่ คลับ ระบบลากลูกถอยหลังดัดโค้งแบบ Golf Clash" />
+  <title>Kaeng Krachan 27H — Spatial 3D Golf Telemetry &amp; Play</title>
+  <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <!-- Preload core 2.5D Anime WebP UI icons (< 65 KB combined, zero flicker!) -->
-  <link rel="preload" as="image" type="image/webp" href="/assets/icons/badge_hole.webp" />
-  <link rel="preload" as="image" type="image/webp" href="/assets/icons/wind_dial.webp" />
-  <link rel="preload" as="image" type="image/webp" href="/assets/icons/wind_arrow.webp" />
-  <link rel="preload" as="image" type="image/webp" href="/assets/icons/spin_ball.webp" />
-  <link rel="preload" as="image" type="image/webp" href="/assets/icons/btn_aim.webp" />
-  <link rel="preload" as="image" type="image/webp" href="/assets/icons/icon_trophy27.webp" />
   <link rel="preload" as="image" type="image/webp" href="/assets/icons/club_driver.webp" />
-  <link rel="preload" as="image" type="image/webp" href="/assets/icons/saga_star_on.webp" />
-  <link rel="preload" as="image" type="image/webp" href="/assets/icons/saga_star_off.webp" />
-  <link rel="preload" as="image" type="image/webp" href="/assets/icons/saga_clubhouse.webp" />
-  <link rel="stylesheet" href="/styles.css?v=20261228l" />
+  <link rel="preload" as="image" type="image/webp" href="/assets/icons/spin_ball.webp" />
+  <link rel="stylesheet" href="/styles.css?v=20261228m" />
   <script type="importmap">
     {
       "imports": {
@@ -28,170 +19,464 @@
     }
   </script>
 </head>
-<body>
-  <!-- FULL-BLEED EDGE-TO-EDGE 3D COURSE CANVAS -->
-  <div id="canvas-wrap" aria-label="27-Hole Kaeng Krachan Golf Course"></div>
+<body data-mode="drone">
+  <!-- FULL-BLEED PHOTOREALISTIC 3D AERIAL TERRAIN CANVAS -->
+  <div id="canvas-wrap" aria-label="27-Hole Kaeng Krachan 3D Aerial Course"></div>
+  <div class="sp-edge-vignette" aria-hidden="true"></div>
 
-  <!-- IN-WORLD FLOATING PIN DISTANCE PILL (PROJECTED LIVE OVER RED FLAGSTICK) -->
-  <div class="gc-pin-flag-tag" id="pin-flag-tag">
-    <span class="gc-pft-val" id="pin-flag-yds">538y</span>
+  <!-- IN-WORLD 3D PROJECTED AR TELEMETRY LAYER (FAIRWAY YARDAGES + PIN + CALLOUT) -->
+  <div class="sp-ar-layer" id="ar-layer" aria-hidden="true">
+    <div class="sp-ar-pin is-hidden" id="ar-pin-badge">
+      <svg viewBox="0 0 24 24"><path d="M6 21V4l11 4-11 4" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="sp-ar-yd is-hidden" id="ar-seg-0">245 yd</div>
+    <div class="sp-ar-yd is-hidden" id="ar-seg-1">186 yd</div>
+    <div class="sp-ar-yd is-hidden" id="ar-seg-2">118 yd</div>
+    <div class="sp-ar-callout is-hidden" id="ar-callout">
+      <div class="sp-arc-badge">
+        <span class="sp-arc-lbl">Par</span>
+        <strong id="ar-co-par">5</strong>
+      </div>
+      <div class="sp-arc-rows">
+        <div class="sp-arc-row">
+          <span id="ar-co-dist-lbl">Distance to Hole</span>
+          <strong id="ar-co-dist">538 yd</strong>
+        </div>
+        <div class="sp-arc-row">
+          <span id="ar-co-elev-lbl">Elevation Change</span>
+          <strong id="ar-co-elev">+23 ft</strong>
+        </div>
+      </div>
+    </div>
+    <!-- Compact Pin Distance Tag for Play / Flight Mode -->
+    <div class="sp-play-pin-tag is-hidden" id="pin-flag-tag">
+      <span id="pin-flag-yds">538y</span>
+    </div>
   </div>
 
   <!-- LOADING SPLASH -->
   <div id="loading-screen">
-    <img class="loader-crest" src="/assets/icons/badge_hole.webp" alt="" width="76" height="76" />
-    <div class="loader-title">KAENG KRACHAN GOLF</div>
-    <div class="loader-sub">27 HOLES · JACK NICKLAUS MOUNTAIN</div>
+    <div class="sp-loader-ring">
+      <svg viewBox="0 0 36 36" width="38" height="38">
+        <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(210,250,40,0.22)" stroke-width="2.5"/>
+        <path d="M18 3 A15 15 0 0 1 33 18" fill="none" stroke="#d2fa28" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="loader-title">KAENG KRACHAN</div>
+    <div class="loader-sub">27-HOLE SPATIAL TELEMETRY · LOADING 3D</div>
   </div>
 
   <!-- ======================================================================
-       FRAMELESS 2.5D ANIME GAME HUD (ZERO DARK RECTANGULAR WEB BOXES!)
+       TOP SPATIAL NAVIGATION BAR (FROSTED FOREST GLASS + VOLT ACTIVE PILL)
        ====================================================================== -->
-
-  <!-- TOP-LEFT: ROYAL LAUREL HOLE CREST + 2-LAYER ROTATING WIND COMPASS + SHOT -->
-  <div class="gc-top-left">
-    <button class="gc-hole-crest-btn" id="btn-open-map" type="button" aria-label="เปิดแผนผัง 27 หลุม">
-      <span class="gc-crest-wrap">
-        <img class="gc-crest-img" src="/assets/icons/badge_hole.webp" alt="" width="56" height="56" decoding="async" />
-        <span class="gc-crest-code" id="hud-hole-code">C3</span>
+  <header class="sp-topbar">
+    <button class="sp-brand" id="btn-brand-map" type="button" aria-label="Kaeng Krachan 27 Holes">
+      <span class="sp-brand-mark">
+        <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9" fill="#d2fa28"/><path d="M12 3a9 9 0 0 0 0 18c-3.2 0-5.4-4-5.4-9S8.8 3 12 3z" fill="#0b150e"/></svg>
       </span>
-      <span class="gc-crest-meta">
-        <strong class="gc-cm-par" id="hud-hole-meta">PAR 5 · 538y</strong>
-        <span class="gc-cm-course" id="hud-course-name">MOUNTAIN · NICKLAUS</span>
-      </span>
+      <span class="sp-brand-name">KKCC<span class="sp-brand-x">27</span></span>
     </button>
 
-    <!-- 2-LAYER GPU-ROTATING 2.5D ANIME WIND COMPASS -->
-    <div class="gc-wind-hud" aria-label="ความเร็วและทิศลม">
-      <div class="gc-wind-compass">
-        <img class="gc-wc-dial" src="/assets/icons/wind_dial.webp" alt="" width="58" height="58" decoding="async" />
-        <img class="gc-wc-arrow" id="wind-arrow" src="/assets/icons/wind_arrow.webp" alt="" width="58" height="58" decoding="async" />
-      </div>
-      <div class="gc-wind-readout">
-        <span class="gc-wind-num" id="hud-wind">8.2</span>
-        <span class="gc-wind-unit">MPH</span>
-      </div>
-    </div>
-
-    <!-- FRAMELESS OUTLINED SHOT & LIE TELEMETRY -->
-    <div class="gc-shot-float">
-      <span class="gc-sf-stroke">SHOT <strong id="hud-stroke">1</strong></span>
-      <span class="gc-sf-lie" id="hud-lie">TEE</span>
-    </div>
-  </div>
-
-  <!-- TOP-RIGHT: TROPHY SCORECARD + CLEAN CAPSULE ACTIONS + FRAMELESS MINI-MAP -->
-  <div class="gc-top-right">
-    <div class="gc-icon-row">
-      <button class="gc-trophy-btn" id="btn-open-share" type="button" title="Scorecard" aria-label="การ์ดสกอร์ 27 หลุม">
-        <img src="/assets/icons/icon_trophy27.webp" alt="" width="44" height="44" decoding="async" />
-        <span class="gc-trophy-pill" id="hud-total-score">0/27</span>
+    <nav class="sp-nav-capsule" aria-label="โหมดหลัก">
+      <button class="sp-nav-btn active" id="nav-tactics" type="button">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        <span id="lbl-nav-tactics">Tactics</span>
       </button>
-      <button class="gc-pill-btn" id="btn-lang" type="button" title="TH/EN">EN</button>
-      <button class="gc-pill-btn gc-pill-book" id="btn-open-book" type="button" title="Book Tee Time" aria-label="จองออกรอบ">
-        <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-        <span id="lbl-book-short">จอง</span>
+      <button class="sp-nav-btn" id="nav-play" type="button">
+        <svg viewBox="0 0 24 24"><path d="M6 21V4l12 4.5L6 13"/></svg>
+        <span id="lbl-nav-play">Play</span>
+      </button>
+      <button class="sp-nav-btn" id="nav-map" type="button">
+        <svg viewBox="0 0 24 24"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>
+        <span id="lbl-nav-map">27H Map</span>
+      </button>
+      <button class="sp-nav-btn" id="nav-score" type="button">
+        <svg viewBox="0 0 24 24"><path d="M7 20h10M12 16v4M5 4h14v5a7 7 0 0 1-14 0V4z"/></svg>
+        <span id="lbl-nav-score">Score</span>
+        <span class="sp-nav-count" id="hud-total-score">0/27</span>
+      </button>
+    </nav>
+
+    <div class="sp-top-right">
+      <button class="sp-icon-pill sp-mobile-only" id="btn-mobile-telemetry" type="button" aria-label="ดูข้อมูล Telemetry">
+        <svg viewBox="0 0 24 24"><path d="M4 19h16M7 15v-4M12 15V7M17 15v-6"/></svg>
+      </button>
+      <button class="sp-icon-pill" id="btn-lang" type="button" title="สลับภาษา TH/EN">EN</button>
+      <button class="sp-icon-pill" id="btn-mute" type="button" aria-label="เปิด/ปิดเสียง">
+        <svg id="icon-vol-on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        <svg id="icon-vol-off" class="is-hidden" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
+      </button>
+      <button class="sp-book-pill" id="btn-open-book" type="button" aria-label="จองออกรอบ">
+        <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <span id="lbl-book-short">จองออกรอบ</span>
       </button>
     </div>
-
-    <button class="gc-minimap-frame" id="btn-minimap" type="button" aria-label="สลับมุมเล็งเป้าบนสนาม">
-      <canvas id="hole-minimap" width="144" height="208"></canvas>
-      <span class="gc-mm-badge" id="mm-caption">AIM</span>
-    </button>
-  </div>
+  </header>
 
   <!-- FRIEND CHALLENGE BANNER (ONLY ON ?challenger=...) -->
-  <div class="gc-challenge-banner is-hidden" id="challenge-banner">
-    <span class="gc-cb-text" id="challenge-banner-text"></span>
-    <button class="gc-cb-btn" id="btn-accept-challenge" type="button">PLAY!</button>
-  </div>
-
-  <!-- KINETIC FRAMELESS ANIME BROADCAST CALLOUT (ZERO HEAVY DARK BOX!) -->
-  <div class="gc-broadcast-banner is-hidden" id="shot-callout" role="status" aria-live="polite">
-    <div class="gc-bb-main" id="co-title">PERFECT SHOT!</div>
-    <div class="gc-bb-sub" id="co-sub">DRIVER · 268 YDS</div>
+  <div class="sp-challenge-banner is-hidden" id="challenge-banner">
+    <span id="challenge-banner-text"></span>
+    <button class="sp-cb-btn" id="btn-accept-challenge" type="button">PLAY</button>
   </div>
 
   <!-- ======================================================================
-       BOTTOM-LEFT: FRAMELESS 2.5D SPIN BALL + AIM OPTICAL SCOPE + RETRY
+       LEFT SPATIAL TELEMETRY RAIL (HERO HEADER + COURSE CONDITIONS + AI TIP)
        ====================================================================== -->
-  <div class="gc-bottom-left" id="bottom-left-controls">
-    <div class="gc-spin-wrap">
-      <div class="gc-spin-popover is-hidden" id="spin-popover" aria-label="ปรับ Topspin / Backspin">
-        <div class="gc-sp-lbl">TOP</div>
-        <div class="gc-sp-ball" id="spin-pad">
-          <img class="gc-sp-ball-img" src="/assets/icons/spin_ball.webp" alt="" width="76" height="76" draggable="false" />
-          <div class="gc-sp-cross" id="spin-cross"></div>
-        </div>
-        <div class="gc-sp-lbl">BACK</div>
-        <div class="gc-sp-val" id="spin-val">0</div>
+  <aside class="sp-left-rail" id="left-rail" aria-label="สภาพสนามและคำแนะนำ AI Caddie">
+    <div class="sp-venue-hero">
+      <div class="sp-pill-row">
+        <span class="sp-pill-volt" id="lbl-now-playing">Now Playing at</span>
+        <span class="sp-pill-live"><span class="sp-live-dot"></span>LIVE</span>
       </div>
-      <button class="gc-sprite-btn" id="btn-spin-toggle" type="button" aria-label="ปรับสปินลูก">
-        <span class="gc-spin-sprite-wrap">
-          <img class="gc-sprite-img" src="/assets/icons/spin_ball.webp" alt="" width="56" height="56" decoding="async" />
-          <span class="gc-spin-mini-dot" id="spin-mini-dot"></span>
+      <h1 class="sp-venue-title" id="hud-venue-title">Kaeng Krachan</h1>
+      <div class="sp-venue-meta">
+        <span class="sp-vm-item">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <span id="hud-date">28 Dec 2026</span>
         </span>
-        <span class="gc-sprite-lbl">SPIN</span>
-      </button>
+        <span class="sp-vm-sep">|</span>
+        <span class="sp-vm-item">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span id="hud-course-name">Mountain C · Nicklaus</span>
+        </span>
+      </div>
     </div>
 
-    <button class="gc-sprite-btn" id="btn-cam-toggle" type="button" aria-label="มุมเล็งเป้า">
-      <img class="gc-sprite-img" src="/assets/icons/btn_aim.webp" alt="" width="56" height="56" decoding="async" />
-      <span class="gc-sprite-lbl" id="lbl-aim-orb">AIM</span>
-    </button>
+    <!-- CARD 1: COURSE CONDITIONS (LIVE WIND + REAL OPEN-METEO KAENG KRACHAN WEATHER) -->
+    <section class="sp-glass-card sp-cond-card">
+      <div class="sp-card-head">
+        <span class="sp-card-title">
+          <svg viewBox="0 0 24 24"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M4 13h16M7 17h10"/></svg>
+          <span id="lbl-cond-title">Course Conditions</span>
+        </span>
+        <span class="sp-weather-src" id="hud-weather-src">GPS 12.88°N</span>
+      </div>
+      <!-- Subtle top-right wind compass arc decoration -->
+      <svg class="sp-compass-decor" id="wind-compass-svg" viewBox="0 0 72 72" aria-hidden="true">
+        <circle cx="52" cy="20" r="24" fill="none" stroke="rgba(224,244,228,0.16)" stroke-width="1"/>
+        <g id="wind-arrow-g" transform="rotate(48 52 20)">
+          <line x1="52" y1="20" x2="52" y2="2" stroke="#d2fa28" stroke-width="2" stroke-linecap="round"/>
+          <polygon points="52,0 48,7 56,7" fill="#d2fa28"/>
+        </g>
+      </svg>
+      <div class="sp-wind-chip">
+        <svg viewBox="0 0 24 24"><path d="M9.6 4.6A2 2 0 1 1 11 8H2M12.6 19.4A2 2 0 1 0 14 16H2M17.7 7.7A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+        <span id="hud-wind-rel">Crosswind Right</span>
+      </div>
+      <div class="sp-wind-main">
+        <strong id="hud-wind">8.5</strong>
+        <span id="hud-wind-dir">Mph, Northeast</span>
+      </div>
+      <div class="sp-subgrid-2">
+        <div class="sp-subtile">
+          <div class="sp-st-top">
+            <strong id="hud-temp">29° C</strong>
+            <span class="sp-st-ico"><svg viewBox="0 0 24 24"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg></span>
+          </div>
+          <span class="sp-st-lbl" id="lbl-temp">Temperature</span>
+        </div>
+        <div class="sp-subtile">
+          <div class="sp-st-top">
+            <strong id="hud-humid">62%</strong>
+            <span class="sp-st-ico"><svg viewBox="0 0 24 24"><path d="M12 2.7 6.3 9.4a7 7 0 1 0 11.4 0L12 2.7z"/></svg></span>
+          </div>
+          <span class="sp-st-lbl" id="lbl-humid">Humidity</span>
+        </div>
+      </div>
+    </section>
 
-    <button class="gc-retry-chip" id="btn-retry" type="button" aria-label="ตีใหม่">
+    <!-- CARD 2: AI CADDIE TIP (DYNAMIC WIND + DEM ELEVATION + VOLT BALL HORIZON!) -->
+    <section class="sp-glass-card sp-ai-card">
+      <div class="sp-card-head">
+        <span class="sp-card-title">
+          <svg viewBox="0 0 24 24"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+          <span id="lbl-ai-title">AI Caddie Tip</span>
+        </span>
+        <button class="sp-card-act" id="btn-apply-tip" type="button" title="ใช้ไม้นี้และเข้าสู่โหมดตี">
+          <svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+        </button>
+      </div>
+      <div class="sp-ai-sub">
+        <span class="sp-volt-dot"></span>
+        <span id="hud-ai-meta">Live Telemetry · DEM Calibrated</span>
+      </div>
+      <p class="sp-ai-copy" id="hud-ai-text"></p>
+      <!-- Signature Acid-Lime Dimpled Golf Ball Horizon Accent -->
+      <svg class="sp-ai-ball-arc" viewBox="0 0 280 76" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="voltBallGrad" cx="50%" cy="18%" r="72%">
+            <stop offset="0%" stop-color="#e4ff5c" stop-opacity="0.96"/>
+            <stop offset="52%" stop-color="#9ad418" stop-opacity="0.62"/>
+            <stop offset="100%" stop-color="#223a0b" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="voltGlow" cx="50%" cy="100%" r="65%">
+            <stop offset="0%" stop-color="#d2fa28" stop-opacity="0.58"/>
+            <stop offset="100%" stop-color="#d2fa28" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="280" height="76" fill="url(#voltGlow)"/>
+        <ellipse cx="140" cy="102" rx="116" ry="74" fill="url(#voltBallGrad)" stroke="rgba(235,255,130,0.48)" stroke-width="1"/>
+        <g fill="rgba(26,44,8,0.28)" stroke="rgba(240,255,150,0.34)" stroke-width="0.7">
+          <ellipse cx="140" cy="40" rx="8" ry="4.4"/><ellipse cx="116" cy="43" rx="8" ry="4.4"/><ellipse cx="164" cy="43" rx="8" ry="4.4"/>
+          <ellipse cx="94" cy="50" rx="7.5" ry="4.2"/><ellipse cx="186" cy="50" rx="7.5" ry="4.2"/>
+          <ellipse cx="128" cy="54" rx="8.5" ry="4.8"/><ellipse cx="152" cy="54" rx="8.5" ry="4.8"/>
+          <ellipse cx="104" cy="61" rx="8.2" ry="4.6"/><ellipse cx="176" cy="61" rx="8.2" ry="4.6"/>
+          <ellipse cx="140" cy="67" rx="9" ry="5"/><ellipse cx="78" cy="64" rx="7" ry="4"/><ellipse cx="202" cy="64" rx="7" ry="4"/>
+        </g>
+      </svg>
+    </section>
+  </aside>
+
+  <!-- ======================================================================
+       RIGHT SPATIAL TELEMETRY RAIL (DESKTOP RAIL / MOBILE SLIDE-UP SHEET)
+       ====================================================================== -->
+  <aside class="sp-right-rail" id="right-rail" aria-label="สถิติหลุมและการวิเคราะห์ไม้กอล์ฟ">
+    <div class="sp-sheet-bar sp-mobile-only">
+      <span class="sp-sheet-title" id="lbl-sheet-title">Telemetry &amp; Club Analytics</span>
+      <button class="sp-modal-close" id="btn-close-sheet" type="button" aria-label="ปิด">×</button>
+    </div>
+
+    <!-- Mobile-only mirrored Weather + AI Caddie inside the drawer -->
+    <div class="sp-mobile-only sp-drawer-cond">
+      <div class="sp-dc-row">
+        <span id="mob-wind-summary">8.5 Mph · Crosswind</span>
+        <span id="mob-weather-summary">29°C · 62%</span>
+      </div>
+      <p class="sp-dc-tip" id="mob-ai-text"></p>
+    </div>
+
+    <!-- CARD 3: HOLE TELEMETRY (REAL DEM + SCORECARD SPECS) -->
+    <section class="sp-glass-card">
+      <div class="sp-card-head">
+        <span class="sp-card-title">
+          <svg viewBox="0 0 24 24"><path d="M5 21V4l11 4-11 4"/></svg>
+          <span id="lbl-hole-stats">Hole Telemetry</span>
+        </span>
+        <button class="sp-card-act" id="btn-open-map-stat" type="button" title="เปิดแผนผัง 27 หลุม">
+          <svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+        </button>
+      </div>
+      <div class="sp-stat-grid-2x2">
+        <div class="sp-mini-stat">
+          <span class="sp-ms-ico"><svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
+          <div><span class="sp-ms-lbl" id="lbl-st-elev">Elevation Δ</span><strong id="stat-elev">+23 ft</strong></div>
+        </div>
+        <div class="sp-mini-stat">
+          <span class="sp-ms-ico"><svg viewBox="0 0 24 24"><path d="M5 21V4l10 3.5L5 11"/></svg></span>
+          <div><span class="sp-ms-lbl" id="lbl-st-hcp">Hole Rank</span><strong id="stat-hcp">HCP 1</strong></div>
+        </div>
+        <div class="sp-mini-stat">
+          <span class="sp-ms-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></span>
+          <div><span class="sp-ms-lbl" id="lbl-st-tees">White / Red</span><strong id="stat-tees">516 / 475y</strong></div>
+        </div>
+        <div class="sp-mini-stat">
+          <span class="sp-ms-ico"><svg viewBox="0 0 24 24"><path d="M7 20h10M12 16v4M5 4h14v5a7 7 0 0 1-14 0V4z"/></svg></span>
+          <div><span class="sp-ms-lbl" id="lbl-st-best">Best Score</span><strong id="stat-best">—</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CARD 4: SHOT DISPERSION (100% REAL RECORDED SHOTS FROM LOCALSTORAGE!) -->
+    <section class="sp-glass-card">
+      <div class="sp-card-head">
+        <span class="sp-card-title">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="5"/><path d="M12 15v6M9 21h6"/></svg>
+          <span id="lbl-tee-shots">Shot Dispersion</span>
+        </span>
+        <span class="sp-shot-total" id="stat-shot-count">0 shots</span>
+      </div>
+      <div class="sp-disp-bars" id="dispersion-bars" aria-label="กราฟทิศทางช็อตจริง"></div>
+      <div class="sp-disp-legend">
+        <div><span class="sp-dl-lbl"><i class="sp-dot red"></i><span id="lbl-miss-l">Left Miss</span></span><strong id="stat-miss-l">—</strong></div>
+        <div><span class="sp-dl-lbl"><i class="sp-dot volt"></i><span id="lbl-fw-hit">Fairway</span></span><strong id="stat-fw-pct">—</strong></div>
+        <div><span class="sp-dl-lbl"><i class="sp-dot amber"></i><span id="lbl-miss-r">Right Miss</span></span><strong id="stat-miss-r">—</strong></div>
+      </div>
+      <div class="sp-disp-hint" id="dispersion-empty"></div>
+    </section>
+
+    <!-- CARD 5: CLUB ANALYTICS (REAL CLUBS PHYSICS + SPIN BIAS + CLUB HEAD) -->
+    <section class="sp-glass-card sp-club-card">
+      <div class="sp-card-head">
+        <span class="sp-card-title">
+          <svg viewBox="0 0 24 24"><path d="M17 3 9 19a2.5 2.5 0 0 1-4.5-1.5c0-1.4 1.1-2.5 2.5-2.5h4"/></svg>
+          <span id="lbl-club-analytics">Club Analytics</span>
+        </span>
+        <button class="sp-card-act" id="btn-open-club-menu" type="button" title="เลือกไม้กอล์ฟทั้ง 9 ชิ้น">
+          <svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+        </button>
+      </div>
+      <div class="sp-club-hero">
+        <button class="sp-club-select-pill" id="btn-club-cycle" type="button">
+          <span id="hud-club-short">DRIVER</span>
+          <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <img class="sp-club-render" id="hud-club-img" src="/assets/icons/club_driver.webp" alt="Driver" width="60" height="60" decoding="async" />
+      </div>
+      <div class="sp-subgrid-3">
+        <div class="sp-subtile">
+          <span class="sp-st-lbl" id="lbl-ca-carry">Carry</span>
+          <strong><span id="club-stat-carry">264</span> <small>yds</small></strong>
+        </div>
+        <div class="sp-subtile">
+          <span class="sp-st-lbl" id="lbl-ca-total">Total Est.</span>
+          <strong><span id="club-stat-total">282</span> <small>yds</small></strong>
+        </div>
+        <div class="sp-subtile">
+          <span class="sp-st-lbl" id="lbl-ca-loft">Loft</span>
+          <strong id="club-stat-loft">13.5°</strong>
+        </div>
+      </div>
+      <div class="sp-spin-slider-row">
+        <span class="sp-ssr-lbl">BACK</span>
+        <input type="range" id="spin-range" class="sp-spin-range" min="-5" max="5" step="1" value="0" aria-label="ปรับสปินลูกกอล์ฟ" />
+        <span class="sp-ssr-lbl">TOP</span>
+        <strong class="sp-ssr-val" id="spin-val">0</strong>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ======================================================================
+       MOBILE COMPACT TOP TELEMETRY STRIP (ONLY ON < 1080px IN DRONE/TACTICS MODE)
+       ====================================================================== -->
+  <div class="sp-mobile-strip sp-mobile-only" id="mobile-strip">
+    <button class="sp-ms-pill" id="btn-ms-open-sheet" type="button">
+      <span class="sp-ms-code" id="mob-hole-code">C3</span>
+      <span class="sp-ms-sep">·</span>
+      <span id="mob-hole-meta">PAR 5 · 538y</span>
+      <span class="sp-ms-sep">·</span>
+      <span class="sp-ms-wind" id="mob-wind-chip">8.5 MPH</span>
+      <span class="sp-ms-more">↗</span>
+    </button>
+  </div>
+
+  <!-- ======================================================================
+       PLAY / SLING MODE COMPACT HUD (ZERO OBSTRUCTION DURING SHOT & FLIGHT!)
+       ====================================================================== -->
+  <div class="sp-play-tl" id="play-hud-tl">
+    <div class="sp-play-chip">
+      <span class="sp-pc-badge" id="play-hole-code">C3</span>
+      <div class="sp-pc-info">
+        <strong id="play-hole-meta">PAR 5 · 538y</strong>
+        <span>SHOT <strong id="hud-stroke">1</strong> · <span id="hud-lie">TEE</span></span>
+      </div>
+      <div class="sp-pc-wind">
+        <svg class="sp-pw-arrow" id="play-wind-arrow" viewBox="0 0 24 24"><path d="M12 4l6 14-6-3.5L6 18 12 4z" fill="#d2fa28"/></svg>
+        <strong id="play-wind-val">8.5</strong>
+        <small>MPH</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="sp-play-bl" id="play-hud-bl">
+    <button class="sp-ctrl-pill" id="btn-back-drone" type="button">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>
+      <span id="lbl-back-drone">Drone</span>
+    </button>
+    <button class="sp-ctrl-pill" id="btn-cam-toggle" type="button">
+      <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
+      <span id="lbl-aim-orb">Aim</span>
+    </button>
+    <button class="sp-ctrl-pill sp-ctrl-ico" id="btn-retry" type="button" aria-label="ตีใหม่">
       <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
     </button>
   </div>
 
-  <!-- ======================================================================
-       BOTTOM-RIGHT: FRAMELESS 2.5D ANIME GOLF CLUB HEAD + BAG DRAWER
-       ====================================================================== -->
-  <div class="gc-bottom-right" id="bottom-right-controls">
-    <div class="gc-club-drawer is-hidden" id="club-drawer" role="listbox" aria-label="ถุงไม้กอล์ฟ 9 ชิ้น"></div>
-    <button class="gc-club-sprite-btn" id="btn-club-toggle" type="button" aria-label="เปลี่ยนไม้กอล์ฟ">
-      <img class="gc-club-img" id="hud-club-img" src="/assets/icons/club_driver.webp" alt="Driver" width="76" height="76" decoding="async" />
-      <span class="gc-club-name" id="hud-club-short">DRIVER</span>
-      <span class="gc-club-yds" id="hud-club-yds">264 YD</span>
+  <div class="sp-play-br" id="play-hud-br">
+    <button class="sp-club-fab" id="btn-club-toggle" type="button" aria-label="เปลี่ยนไม้กอล์ฟ">
+      <img id="play-club-img" src="/assets/icons/club_driver.webp" alt="Driver" width="44" height="44" decoding="async" />
+      <div class="sp-cf-meta">
+        <strong id="play-club-name">DRIVER</strong>
+        <span id="hud-club-yds">264 YD</span>
+      </div>
     </button>
   </div>
 
+  <!-- FLOATING 9-CLUB BAG DRAWER (SHARED BETWEEN TACTICS & PLAY!) -->
+  <div class="sp-club-drawer is-hidden" id="club-drawer" role="listbox" aria-label="ถุงไม้กอล์ฟ 9 ชิ้น"></div>
+
   <!-- ======================================================================
-       BOTTOM-CENTER: 2.5D PULL-BACK THUMB SLING & EMERALD TAKE SHOT CTA
+       BOTTOM SPATIAL DOCK (CAM SWITCHER + HERO HOLE HUB + ZOOM + TAKE SHOT)
        ====================================================================== -->
-  <div class="gc-sling-anchor" id="sling-stage">
+  <footer class="sp-bottom-dock" id="bottom-dock">
+    <div class="sp-cam-pill" role="group" aria-label="สลับมุมกล้อง">
+      <button class="sp-cam-btn active" data-cam="drone" type="button">Cam 1</button>
+      <button class="sp-cam-btn" data-cam="tee" type="button">Cam 2</button>
+      <button class="sp-cam-btn" data-cam="green" type="button">Cam 3</button>
+    </div>
+
+    <div class="sp-hole-hub-wrap">
+      <div class="sp-yards-pill">
+        <span id="lbl-dock-yards">Yards</span> <strong id="dock-yards">538</strong>
+      </div>
+      <div class="sp-hole-hub">
+        <button class="sp-hh-arrow" id="btn-prev-hole" type="button" aria-label="หลุมก่อนหน้า">
+          <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div class="sp-hh-stat">
+          <strong id="dock-par">5</strong>
+          <span>Par</span>
+        </div>
+        <button class="sp-hh-core" id="btn-hub-hole" type="button" aria-label="เปิดแผนที่ 27 หลุม">
+          <strong id="dock-hole-num">C3</strong>
+          <span id="lbl-dock-hole">Hole</span>
+        </button>
+        <div class="sp-hh-stat">
+          <strong id="dock-hcp">1</strong>
+          <span>Hcp</span>
+        </div>
+        <button class="sp-hh-arrow" id="btn-next-hole-dock" type="button" aria-label="หลุมถัดไป">
+          <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="sp-dock-right">
+      <div class="sp-zoom-pill">
+        <button class="sp-z-btn" id="btn-zoom-out" type="button" aria-label="ซูมออก">−</button>
+        <button class="sp-z-btn" id="btn-zoom-in" type="button" aria-label="ซูมเข้า">+</button>
+      </div>
+      <button class="sp-volt-cta" id="btn-enter-play" type="button">
+        <span id="lbl-enter-play">TAKE SHOT</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- PULL-BACK THUMB SLING STAGE (ONLY ACTIVE IN PLAY / SLING MODE!) -->
+  <div class="sp-sling-stage is-hidden" id="sling-stage">
     <canvas id="sling-canvas"></canvas>
-    <button class="gc-take-shot-btn is-hidden" id="btn-take-shot" type="button">TAKE SHOT</button>
+    <button class="sp-volt-cta sp-take-shot-aim is-hidden" id="btn-take-shot" type="button">TAKE SHOT</button>
+  </div>
+
+  <!-- KINETIC BROADCAST SHOT CALLOUT -->
+  <div class="sp-callout is-hidden" id="shot-callout" role="status" aria-live="polite">
+    <div class="sp-co-main" id="co-title">PERFECT SHOT</div>
+    <div class="sp-co-sub" id="co-sub">DRIVER · 268 YDS</div>
   </div>
 
   <!-- HOLE COMPLETE CELEBRATION BAR -->
-  <div class="gc-holed-banner is-hidden" id="holed-bar">
-    <div class="gc-hb-badge" id="hb-badge">BIRDIE!</div>
-    <div class="gc-hb-meta" id="hb-meta">HOLE C3 · 4 STROKES (PAR 5)</div>
-    <div class="gc-hb-row">
-      <button class="gc-hb-sec" id="btn-holed-share" type="button">SHARE CARD</button>
-      <button class="gc-hb-pri" id="btn-next-hole" type="button">NEXT HOLE →</button>
+  <div class="sp-holed-bar is-hidden" id="holed-bar">
+    <div class="sp-hb-badge" id="hb-badge">BIRDIE</div>
+    <div class="sp-hb-meta" id="hb-meta">HOLE C3 · 4 STROKES (PAR 5)</div>
+    <div class="sp-hb-row">
+      <button class="sp-hb-sec" id="btn-holed-share" type="button">SHARE CARD</button>
+      <button class="sp-hb-pri" id="btn-next-hole" type="button">NEXT HOLE →</button>
     </div>
   </div>
 
   <!-- ======================================================================
-       MODAL 1: REAL 1:1 27-HOLE PROMOTIONAL OVERWORLD MAP (3 REAL LOOPS!)
+       MODAL 1: REAL 1:1 27-HOLE OVERWORLD MAP (DARK TINTED GLASS + VOLT!)
        ====================================================================== -->
-  <div class="gc-modal-backdrop is-hidden" id="map-modal" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
-    <div class="gc-modal gc-modal-overworld">
-      <div class="gc-modal-head">
-        <div class="gc-mh-left">
-          <img class="gc-mh-icon" src="/assets/icons/badge_hole.webp" alt="" width="40" height="40" />
-          <div>
-            <div class="gc-modal-kicker">KAENG KRACHAN · 2.1×2.1 KM REAL PLAN</div>
-            <h2 class="gc-modal-title" id="map-modal-title">แผนที่สนามจริง 27 หลุม</h2>
-          </div>
+  <div class="sp-modal-backdrop is-hidden" id="map-modal" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
+    <div class="sp-modal sp-modal-overworld">
+      <div class="sp-modal-head">
+        <div>
+          <div class="sp-modal-kicker">KAENG KRACHAN · 2.1×2.1 KM REAL PLAN</div>
+          <h2 class="sp-modal-title" id="map-modal-title">แผนที่สนามจริง 27 หลุม</h2>
         </div>
-        <button class="gc-modal-close" id="btn-close-map" type="button" aria-label="ปิด">×</button>
+        <button class="sp-modal-close" id="btn-close-map" type="button" aria-label="ปิด">×</button>
       </div>
-      <div class="gc-saga-tabs-bar">
-        <div class="gc-course-tabs gc-course-tabs-4" role="tablist">
+      <div class="sp-tabs-bar">
+        <div class="sp-course-tabs" role="tablist">
           <button class="gc-ctab active" data-course="ALL" type="button">27 หลุม</button>
           <button class="gc-ctab" data-course="C" type="button">ภูเขา C</button>
           <button class="gc-ctab" data-course="A" type="button">ทะเลสาบ A</button>
@@ -229,39 +514,36 @@
   <!-- ======================================================================
        MODAL 2: VIRAL EMOJI & 1080x1350 PNG SCORECARD SHARE
        ====================================================================== -->
-  <div class="gc-modal-backdrop is-hidden" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
-    <div class="gc-modal gc-modal-wide">
-      <div class="gc-modal-head">
-        <div class="gc-mh-left">
-          <img class="gc-mh-icon" src="/assets/icons/icon_trophy27.webp" alt="" width="40" height="40" />
-          <div>
-            <div class="gc-modal-kicker">CLUBHOUSE SCORECARD</div>
-            <h2 class="gc-modal-title" id="share-modal-title">การ์ดสถิติแก่งกระจาน 27 หลุม</h2>
-          </div>
+  <div class="sp-modal-backdrop is-hidden" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="sp-modal sp-modal-wide">
+      <div class="sp-modal-head">
+        <div>
+          <div class="sp-modal-kicker">CLUBHOUSE SCORECARD · 27 HOLES</div>
+          <h2 class="sp-modal-title" id="share-modal-title">การ์ดสถิติแก่งกระจาน 27 หลุม</h2>
         </div>
-        <button class="gc-modal-close" id="btn-close-share" type="button" aria-label="ปิด">×</button>
+        <button class="sp-modal-close" id="btn-close-share" type="button" aria-label="ปิด">×</button>
       </div>
-      <div class="gc-modal-body gc-share-grid">
-        <div class="gc-card-preview">
+      <div class="sp-modal-body sp-share-grid">
+        <div class="sp-card-preview">
           <canvas id="share-preview-canvas" width="540" height="675"></canvas>
         </div>
-        <div class="gc-card-controls">
-          <p class="gc-modal-sub" id="share-modal-sub"></p>
-          <div class="gc-field">
+        <div class="sp-card-controls">
+          <p class="sp-modal-sub" id="share-modal-sub"></p>
+          <div class="sp-field">
             <label for="input-player-name">PLAYER NAME</label>
-            <input type="text" id="input-player-name" class="gc-input" maxlength="20" placeholder="Pro Aon" />
+            <input type="text" id="input-player-name" class="sp-input" maxlength="20" placeholder="Pro Aon" />
           </div>
-          <pre class="gc-emoji-box" id="emoji-preview"></pre>
-          <div class="gc-voucher-box">
-            <div class="gc-voucher-tag" id="voucher-badge">CAMPAIGN PREVIEW · READY FOR CLUB POS</div>
-            <div class="gc-voucher-code" id="voucher-code">KKCC-BIRDIE-PRO429</div>
-            <div class="gc-voucher-note" id="voucher-note"></div>
+          <pre class="sp-emoji-box" id="emoji-preview"></pre>
+          <div class="sp-voucher-box">
+            <div class="sp-voucher-tag" id="voucher-badge">CAMPAIGN PREVIEW · READY FOR CLUB POS</div>
+            <div class="sp-voucher-code" id="voucher-code">KKCC-BIRDIE-PRO429</div>
+            <div class="sp-voucher-note" id="voucher-note"></div>
           </div>
-          <div class="gc-modal-actions">
-            <button class="gc-btn-green" id="btn-copy-emoji" type="button">คัดลอกผล Emoji (ส่ง LINE)</button>
-            <div class="gc-row-2">
-              <button class="gc-btn-slate" id="btn-download-card" type="button">ดาวน์โหลด PNG</button>
-              <button class="gc-btn-slate" id="btn-copy-link" type="button">ลิงก์ท้าเพื่อน</button>
+          <div class="sp-modal-actions">
+            <button class="sp-btn-volt" id="btn-copy-emoji" type="button">คัดลอกผล Emoji (ส่ง LINE)</button>
+            <div class="sp-row-2">
+              <button class="sp-btn-glass" id="btn-download-card" type="button">ดาวน์โหลด PNG</button>
+              <button class="sp-btn-glass" id="btn-copy-link" type="button">ลิงก์ท้าเพื่อน</button>
             </div>
           </div>
         </div>
@@ -272,33 +554,33 @@
   <!-- ======================================================================
        MODAL 3: TEE-TIME & STAY & PLAY BOOKING
        ====================================================================== -->
-  <div class="gc-modal-backdrop is-hidden" id="book-modal" role="dialog" aria-modal="true" aria-labelledby="book-modal-title">
-    <div class="gc-modal">
-      <div class="gc-modal-head">
+  <div class="sp-modal-backdrop is-hidden" id="book-modal" role="dialog" aria-modal="true" aria-labelledby="book-modal-title">
+    <div class="sp-modal">
+      <div class="sp-modal-head">
         <div>
-          <div class="gc-modal-kicker">PHETCHABURI · 45 MIN FROM HUA HIN</div>
-          <h2 class="gc-modal-title" id="book-modal-title">จองออกรอบ &amp; Stay &amp; Play</h2>
+          <div class="sp-modal-kicker">PHETCHABURI · 45 MIN FROM HUA HIN</div>
+          <h2 class="sp-modal-title" id="book-modal-title">จองออกรอบ &amp; Stay &amp; Play</h2>
         </div>
-        <button class="gc-modal-close" id="btn-close-book" type="button" aria-label="ปิด">×</button>
+        <button class="sp-modal-close" id="btn-close-book" type="button" aria-label="ปิด">×</button>
       </div>
-      <div class="gc-modal-body">
-        <div class="gc-kv-list">
-          <div class="gc-kv-row"><span>สนาม</span><strong>แก่งกระจาน คันทรี่ คลับ (27 หลุม)</strong></div>
-          <div class="gc-kv-row"><span>คอร์สไฮไลต์</span><strong>Mountain (Jack Nicklaus) · Lake · Valley</strong></div>
-          <div class="gc-kv-row"><span>เบอร์ติดต่อ</span><strong>081-585-3499</strong></div>
+      <div class="sp-modal-body">
+        <div class="sp-kv-list">
+          <div class="sp-kv-row"><span>สนาม</span><strong>แก่งกระจาน คันทรี่ คลับ (27 หลุม)</strong></div>
+          <div class="sp-kv-row"><span>คอร์สไฮไลต์</span><strong>Mountain (Jack Nicklaus) · Lake · Valley</strong></div>
+          <div class="sp-kv-row"><span>เบอร์ติดต่อ</span><strong>081-585-3499</strong></div>
         </div>
-        <div class="gc-rate-box">
-          <div class="gc-rate-head" id="book-rate-ref"></div>
-          <div class="gc-rate-note" id="book-rate-disclaimer"></div>
+        <div class="sp-rate-box">
+          <div class="sp-rate-head" id="book-rate-ref"></div>
+          <div class="sp-rate-note" id="book-rate-disclaimer"></div>
         </div>
-        <div class="gc-modal-actions">
-          <a class="gc-btn-green" id="btn-call-club" href="tel:0815853499">โทรจองสนาม 081-585-3499</a>
-          <a class="gc-btn-slate" id="btn-open-maps" href="https://www.google.com/maps/place/Kaeng+Krachan+Country+Club/@12.8822666,99.7564023,17z" target="_blank" rel="noopener">เปิดพิกัด Google Maps</a>
+        <div class="sp-modal-actions">
+          <a class="sp-btn-volt" id="btn-call-club" href="tel:0815853499">โทรจองสนาม 081-585-3499</a>
+          <a class="sp-btn-glass" id="btn-open-maps" href="https://www.google.com/maps/place/Kaeng+Krachan+Country+Club/@12.8822666,99.7564023,17z" target="_blank" rel="noopener">เปิดพิกัด Google Maps</a>
         </div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="/app.js?v=20261228l"></script>
+  <script type="module" src="/app.js?v=20261228m"></script>
 </body>
 </html>

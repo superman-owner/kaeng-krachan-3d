@@ -240,168 +240,164 @@ export class GolfClashSling {
       }
       buildFanPath();
 
-      // Vibrant 2.5D Anime Accuracy Fan Gradient
+      // Sleek Spatial Telemetry Accuracy Arc (Dark Glass Track + Volt Sweet Spot + Coral Outer Edge!)
       const g = ctx.createLinearGradient(fx - 106, fy - rOuter, fx + 106, fy - rOuter);
-      g.addColorStop(0.00, "#ef414e");
-      g.addColorStop(0.22, "#ff8e2b");
-      g.addColorStop(0.42, "#ffe14d");
-      g.addColorStop(0.50, "#62eb72");
-      g.addColorStop(0.58, "#ffe14d");
-      g.addColorStop(0.78, "#ff8e2b");
-      g.addColorStop(1.00, "#ef414e");
-      ctx.fillStyle = g;
+      g.addColorStop(0.00, "rgba(232, 69, 82, 0.90)");
+      g.addColorStop(0.24, "rgba(242, 182, 61, 0.85)");
+      g.addColorStop(0.43, "rgba(210, 250, 40, 0.92)");
+      g.addColorStop(0.50, "#d2fa28");
+      g.addColorStop(0.57, "rgba(210, 250, 40, 0.92)");
+      g.addColorStop(0.76, "rgba(242, 182, 61, 0.85)");
+      g.addColorStop(1.00, "rgba(232, 69, 82, 0.90)");
+      ctx.fillStyle = "rgba(10, 20, 13, 0.72)";
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      // Seamless Glossy Anime Upper Specular Sweep clipped cleanly INSIDE fan (no stray stroke!)
+      // Inner luminous telemetry band inside frosted track
       ctx.save();
       buildFanPath();
       ctx.clip();
       ctx.beginPath();
-      ctx.arc(fx, fy, rOuter - 2, a0, a1);
-      ctx.arc(fx, fy, (rOuter + rInner) * 0.5 + 3, a1, a0, true);
+      ctx.arc(fx, fy, rOuter - 5, a0, a1);
+      ctx.arc(fx, fy, rInner + 5, a1, a0, true);
       ctx.closePath();
-      ctx.fillStyle = "rgba(255, 255, 255, 0.32)";
+      ctx.fillStyle = g;
       ctx.fill();
       ctx.restore();
 
-      // Clean Unbroken Outer Anime Indigo Ink Outline
+      // Subtle frosted hairline border (zero cartoon thick navy outline!)
       buildFanPath();
-      ctx.lineWidth = 3.8;
-      ctx.strokeStyle = "#16243e";
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "rgba(226, 244, 228, 0.34)";
       ctx.stroke();
 
-      // Gleaming Bullseye Medallion right inside the fan crown!
+      // Precision Volt Target Reticle right inside the fan crown
       const bullY = fy - (rOuter + rInner) * 0.5;
       ctx.beginPath();
-      ctx.arc(fx, bullY, 15.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#fffcf0";
+      ctx.arc(fx, bullY, 13.5, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(11, 21, 14, 0.86)";
       ctx.fill();
-      ctx.lineWidth = 2.4;
-      ctx.strokeStyle = "#16243e";
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#d2fa28";
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(fx, bullY, 11, 0, Math.PI * 2);
-      ctx.fillStyle = "#2296f3";
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(fx, bullY, 6, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffe04d";
+      ctx.arc(fx, bullY, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#d2fa28";
       ctx.fill();
 
-      // Bold Tapered White Anime Pointer Needle
+      // Crisp Tapered White/Volt Telemetry Pointer Needle
       const nAng = mid + this.needlePos * span;
-      const tipX = fx + Math.cos(nAng) * (rOuter + 9);
-      const tipY = fy + Math.sin(nAng) * (rOuter + 9);
-      const baseX = fx + Math.cos(nAng) * (rInner - 14);
-      const baseY = fy + Math.sin(nAng) * (rInner - 14);
+      const tipX = fx + Math.cos(nAng) * (rOuter + 8);
+      const tipY = fy + Math.sin(nAng) * (rOuter + 8);
+      const baseX = fx + Math.cos(nAng) * (rInner - 12);
+      const baseY = fy + Math.sin(nAng) * (rInner - 12);
       const perpX = -Math.sin(nAng);
       const perpY = Math.cos(nAng);
 
       ctx.beginPath();
       ctx.moveTo(tipX, tipY);
-      ctx.lineTo(baseX + perpX * 6.8, baseY + perpY * 6.8);
-      ctx.lineTo(baseX - perpX * 6.8, baseY - perpY * 6.8);
+      ctx.lineTo(baseX + perpX * 5.2, baseY + perpY * 5.2);
+      ctx.lineTo(baseX - perpX * 5.2, baseY - perpY * 5.2);
       ctx.closePath();
-      ctx.fillStyle = Math.abs(this.needlePos) <= 0.125 ? "#fff6a8" : "#ffffff";
+      ctx.fillStyle = Math.abs(this.needlePos) <= 0.125 ? "#d2fa28" : "#f4f8f4";
       ctx.fill();
-      ctx.lineWidth = 2.4;
-      ctx.strokeStyle = "#16243e";
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(11, 21, 14, 0.85)";
       ctx.stroke();
       ctx.restore();
     }
 
     // ------------------------------------------------------------------------
-    // 2. TACTILE TURQUOISE / GOLD-LOCK / FIERY-OVERPOWER TARGET RING (ZERO % TEXT!)
+    // 2. SPATIAL DARK-GLASS + VOLT TARGET SOCKET (ZERO % TEXT!)
     // ------------------------------------------------------------------------
-    const pulse = 1.0 + Math.sin(this.clock * 4.5) * 0.05;
-    const ringR = 34 * (this.dragging ? 1.0 : pulse);
+    const pulse = 1.0 + Math.sin(this.clock * 4.2) * 0.045;
+    const ringR = 33 * (this.dragging ? 1.0 : pulse);
     ctx.save();
 
-    // Animated Overpower fiery pulse wave rings when pulled past 100%!
+    // Animated Overpower coral pulse wave rings when pulled past 100%
     if (isOver) {
       const waveT = (this.clock * 2.8) % 1.0;
       ctx.beginPath();
       ctx.arc(this.cx, this.fullPowerY, ringR + 8 + waveT * 22, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(255, 92, 58, ${(1 - waveT) * 0.72})`;
-      ctx.lineWidth = 4.5 * (1 - waveT * 0.6);
+      ctx.strokeStyle = `rgba(232, 69, 82, ${(1 - waveT) * 0.78})`;
+      ctx.lineWidth = 4 * (1 - waveT * 0.6);
       ctx.stroke();
     }
 
-    // Outer translucent electric cyan / gold-sweet-spot / red-overpower halo ring
+    // Outer translucent Volt / coral halo ring
     ctx.beginPath();
-    ctx.arc(this.cx, this.fullPowerY, ringR + 8, 0, Math.PI * 2);
+    ctx.arc(this.cx, this.fullPowerY, ringR + 7, 0, Math.PI * 2);
     ctx.strokeStyle = isOver
-      ? "rgba(255, 84, 62, 0.78)"
+      ? "rgba(232, 69, 82, 0.76)"
       : isNearFull
-        ? "rgba(255, 224, 92, 0.85)"
-        : "rgba(92, 232, 214, 0.36)";
-    ctx.lineWidth = isNearFull || isOver ? 7.5 : 5;
+        ? "rgba(210, 250, 40, 0.72)"
+        : "rgba(210, 250, 40, 0.24)";
+    ctx.lineWidth = isNearFull || isOver ? 6 : 3.5;
     ctx.stroke();
 
-    // Main circular power socket
+    // Main circular dark-glass power socket
     ctx.beginPath();
     ctx.arc(this.cx, this.fullPowerY, ringR, 0, Math.PI * 2);
     ctx.fillStyle = isOver
-      ? "rgba(232, 58, 44, 0.30)"
+      ? "rgba(232, 69, 82, 0.28)"
       : isNearFull
-        ? "rgba(92, 238, 160, 0.28)"
-        : "rgba(9, 26, 22, 0.28)";
+        ? "rgba(210, 250, 40, 0.22)"
+        : "rgba(11, 21, 14, 0.56)";
     ctx.fill();
-    ctx.lineWidth = 3.2;
-    ctx.strokeStyle = isOver ? "#ff6b57" : isNearFull ? "#ffe36b" : "#56e5d5";
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = isOver ? "#e84552" : isNearFull ? "#d2fa28" : "rgba(210, 250, 40, 0.75)";
     ctx.stroke();
 
     // Crisp target cross inside socket
-    ctx.strokeStyle = isNearFull ? "rgba(255, 248, 200, 0.92)" : "rgba(255, 255, 255, 0.68)";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = isNearFull ? "#d2fa28" : "rgba(244, 248, 244, 0.72)";
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(this.cx - 9, this.fullPowerY);
-    ctx.lineTo(this.cx + 9, this.fullPowerY);
-    ctx.moveTo(this.cx, this.fullPowerY - 9);
-    ctx.lineTo(this.cx, this.fullPowerY + 9);
+    ctx.moveTo(this.cx - 8, this.fullPowerY);
+    ctx.lineTo(this.cx + 8, this.fullPowerY);
+    ctx.moveTo(this.cx, this.fullPowerY - 8);
+    ctx.lineTo(this.cx, this.fullPowerY + 8);
     ctx.stroke();
 
-    // Clean Wordless Bouncing Downward Pull-Prompt Chevrons (when idle — pure visual intuition!)
+    // Clean Wordless Bouncing Downward Pull-Prompt Chevrons (when idle)
     if (!this.dragging) {
-      const bob = Math.sin(this.clock * 4.4) * 4.5;
+      const bob = Math.sin(this.clock * 4.0) * 4.0;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       for (let k = 0; k < 2; k++) {
-        const cy = this.restY + 34 + k * 11 + bob;
-        ctx.globalAlpha = k === 0 ? 0.95 : 0.6;
-        ctx.strokeStyle = "#16243e";
-        ctx.lineWidth = 5.5;
+        const cy = this.restY + 34 + k * 10 + bob;
+        ctx.globalAlpha = k === 0 ? 0.92 : 0.50;
+        ctx.strokeStyle = "rgba(11, 21, 14, 0.72)";
+        ctx.lineWidth = 4.2;
         ctx.beginPath();
-        ctx.moveTo(this.cx - 9, cy - 4);
-        ctx.lineTo(this.cx, cy + 4);
-        ctx.lineTo(this.cx + 9, cy - 4);
+        ctx.moveTo(this.cx - 8, cy - 3.5);
+        ctx.lineTo(this.cx, cy + 3.5);
+        ctx.lineTo(this.cx + 8, cy - 3.5);
         ctx.stroke();
-        ctx.strokeStyle = "#fffcf0";
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#d2fa28";
+        ctx.lineWidth = 2.2;
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
     }
 
     // ------------------------------------------------------------------------
-    // 3. GOLF CLASH BENDING CURVED CURL ARROWS (PURE VISUAL — ZERO % TEXT!)
+    // 3. TELEMETRY BENDING CURVED CURL ARROWS (VOLT / CORAL)
     // ------------------------------------------------------------------------
     if (this.dragging && this.powerRatio > 0.1) {
-      // Elastic glowing tension tether
+      // Elastic tension tether
       ctx.beginPath();
       ctx.moveTo(this.cx, this.restY);
       ctx.lineTo(this.ballX + shakeX, this.ballY + shakeY);
-      ctx.lineWidth = 3;
-      ctx.setLineDash([5, 5]);
-      ctx.strokeStyle = isOver ? "#ff6854" : isNearFull ? "#ffe36b" : "#70f5e6";
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = isOver ? "#e84552" : "#d2fa28";
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Draw iconic Golf Clash curved directional arrow sweeping cleanly beside the pulled ball!
+      // Draw curved directional arrow sweeping cleanly beside the pulled ball
       if (Math.abs(this.curlRatio) > 0.10) {
         const mag = Math.min(1.0, Math.abs(this.curlRatio));
-        const dir = this.curlRatio > 0 ? 1 : -1; // Pulling right (+1) curls left (Draw); pulling left (-1) curls right (Fade)
+        const dir = this.curlRatio > 0 ? 1 : -1;
         const bx0 = this.ballX + shakeX;
         const by0 = this.ballY + shakeY;
         const rArc = 38 + mag * 8;
@@ -413,43 +409,42 @@ export class GolfClashSling {
         ctx.lineCap = "round";
         ctx.beginPath();
         ctx.arc(bx0, by0, rArc, startA, endA, dir > 0);
-        ctx.strokeStyle = "#16243e";
-        ctx.lineWidth = 7.5;
+        ctx.strokeStyle = "rgba(11, 21, 14, 0.76)";
+        ctx.lineWidth = 6.5;
         ctx.stroke();
-        ctx.strokeStyle = this.isPutter ? "#70f5e6" : "#ffe059";
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#d2fa28";
+        ctx.lineWidth = 3.2;
         ctx.stroke();
 
-        // Crisp arrowhead at the sweeping tip
         const ax = bx0 + Math.cos(endA) * rArc;
         const ay = by0 + Math.sin(endA) * rArc;
         const tanA = endA + (dir > 0 ? -Math.PI * 0.5 : Math.PI * 0.5);
         ctx.beginPath();
-        ctx.moveTo(ax + Math.cos(tanA) * 8, ay + Math.sin(tanA) * 8);
-        ctx.lineTo(ax + Math.cos(tanA + 2.4) * 9, ay + Math.sin(tanA + 2.4) * 9);
-        ctx.lineTo(ax + Math.cos(tanA - 2.4) * 9, ay + Math.sin(tanA - 2.4) * 9);
+        ctx.moveTo(ax + Math.cos(tanA) * 7, ay + Math.sin(tanA) * 7);
+        ctx.lineTo(ax + Math.cos(tanA + 2.4) * 8, ay + Math.sin(tanA + 2.4) * 8);
+        ctx.lineTo(ax + Math.cos(tanA - 2.4) * 8, ay + Math.sin(tanA - 2.4) * 8);
         ctx.closePath();
-        ctx.fillStyle = this.isPutter ? "#70f5e6" : "#ffe059";
+        ctx.fillStyle = "#d2fa28";
         ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = "#16243e";
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "rgba(11, 21, 14, 0.85)";
         ctx.stroke();
         ctx.restore();
       }
     }
 
     // ------------------------------------------------------------------------
-    // 4. 2.5D ANIME HAND-PAINTED DIMPLED GOLF BALL HANDLE (spin_ball.webp!)
+    // 4. DIMPLED GOLF BALL HANDLE WITH VOLT FOCUS RING
     // ------------------------------------------------------------------------
     const bx = this.ballX + shakeX;
     const by = this.ballY + shakeY;
-    const bRad = this.dragging ? 29 : 27;
+    const bRad = this.dragging ? 28 : 26;
 
     if (this.dragging) {
       ctx.beginPath();
       ctx.arc(bx, by, bRad + 4.5, 0, Math.PI * 2);
-      ctx.strokeStyle = isOver ? "rgba(255, 92, 74, 0.85)" : "rgba(107, 242, 255, 0.85)";
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = isOver ? "rgba(232, 69, 82, 0.9)" : "rgba(210, 250, 40, 0.9)";
+      ctx.lineWidth = 2.6;
       ctx.stroke();
     }
 
