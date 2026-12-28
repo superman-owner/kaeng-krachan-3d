@@ -60,6 +60,7 @@ const MUST_EXIST = [
   "styles.css",
   "app.js",
   "data/holes27.js",
+  "data/overworldShapes.js",
   "engine/terrain.js",
   "engine/physics.js",
   "engine/sling.js",

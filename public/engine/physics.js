@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { sampleTerrain, sampleNormal } from "./terrain.js?v=20261228w";
+import { sampleTerrain, sampleNormal } from "./terrain.js?v=20261228x";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;

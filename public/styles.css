@@ -830,6 +830,64 @@ body[data-mode="flight"] .sp-topbar {
 .gc-ow-world { position: relative; width: 1000px; height: 1000px; }
 .gc-ow-bg { width: 1000px; height: 1000px; display: block; border-radius: 14px; }
 
+/* Interactive 1:1 SVG Hover Outlines around all 27 holes & 3 course loops */
+.gc-ow-svg {
+  position: absolute; inset: 0; width: 1000px; height: 1000px; z-index: 2;
+  pointer-events: none; overflow: visible;
+}
+.gc-ow-hull {
+  fill: none; stroke-width: 3.5; stroke-dasharray: 10 7;
+  opacity: 0; transition: opacity 0.2s ease, fill-opacity 0.2s ease;
+  pointer-events: none;
+}
+.gc-ow-hull.course-C { stroke: #f4c856; fill: rgba(244, 200, 86, 0.08); }
+.gc-ow-hull.course-A { stroke: #58d4ff; fill: rgba(88, 212, 255, 0.08); }
+.gc-ow-hull.course-B { stroke: #d2fa28; fill: rgba(210, 250, 40, 0.08); }
+.gc-ow-hull.is-course-hover { opacity: 0.94; stroke-dasharray: none; }
+.gc-ow-hull.is-parent-hover { opacity: 0.62; }
+.gc-ow-hull.is-course-focus { opacity: 0.68; }
+
+.gc-ow-hole-g { pointer-events: none; }
+.gc-ow-hole-hit {
+  pointer-events: auto; cursor: pointer;
+  fill: rgba(255, 255, 255, 0);
+  stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round;
+  transition: fill 0.16s ease, stroke 0.16s ease, stroke-width 0.16s ease, opacity 0.18s ease, filter 0.16s ease;
+}
+.gc-ow-hole-g.course-C .gc-ow-hole-hit { stroke: rgba(244, 200, 86, 0.42); }
+.gc-ow-hole-g.course-A .gc-ow-hole-hit { stroke: rgba(88, 212, 255, 0.42); }
+.gc-ow-hole-g.course-B .gc-ow-hole-hit { stroke: rgba(210, 250, 40, 0.40); }
+
+.gc-ow-hole-center {
+  fill: none; stroke-width: 2.2; stroke-dasharray: 7 5; stroke-linecap: round;
+  opacity: 0; pointer-events: none; transition: opacity 0.16s ease;
+}
+.gc-ow-hole-g.course-C .gc-ow-hole-center { stroke: #f6d57a; }
+.gc-ow-hole-g.course-A .gc-ow-hole-center { stroke: #84dfff; }
+.gc-ow-hole-g.course-B .gc-ow-hole-center { stroke: #d2fa28; }
+
+.gc-ow-hole-g.is-dim .gc-ow-hole-hit { opacity: 0.14; }
+.gc-ow-hole-g.is-course-hover .gc-ow-hole-hit { stroke-width: 2.8; }
+.gc-ow-hole-g.course-C.is-course-hover .gc-ow-hole-hit { stroke: #f6d57a; fill: rgba(244, 200, 86, 0.15); }
+.gc-ow-hole-g.course-A.is-course-hover .gc-ow-hole-hit { stroke: #84dfff; fill: rgba(88, 212, 255, 0.15); }
+.gc-ow-hole-g.course-B.is-course-hover .gc-ow-hole-hit { stroke: #d2fa28; fill: rgba(210, 250, 40, 0.15); }
+
+.gc-ow-hole-g.is-selected .gc-ow-hole-hit {
+  stroke: rgba(210, 250, 40, 0.82); stroke-width: 2.6;
+  fill: rgba(210, 250, 40, 0.10);
+}
+.gc-ow-hole-g.is-hovered .gc-ow-hole-hit {
+  stroke: #d2fa28; stroke-width: 3.8;
+  fill: rgba(210, 250, 40, 0.24);
+  filter: drop-shadow(0 0 8px rgba(210, 250, 40, 0.72));
+}
+.gc-ow-hole-g.is-hovered .gc-ow-hole-center { opacity: 0.95; }
+
+.gc-ow-node.is-hovered { z-index: 10; transform: translate(-50%, -50%) scale(1.16); }
+.gc-ow-node.is-hovered .gc-ow-orb {
+  box-shadow: 0 0 0 4px rgba(210, 250, 40, 0.55), 0 8px 20px rgba(0, 0, 0, 0.6);
+}
+
 .gc-ow-dr-pill {
   position: absolute; transform: translate(-50%, -50%); z-index: 3; pointer-events: none;
   padding: 4px 10px; border-radius: 99px;

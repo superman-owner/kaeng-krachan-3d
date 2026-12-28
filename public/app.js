@@ -5,17 +5,18 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228w";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228w";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261228w";
-import { GolfClashSling } from "./engine/sling.js?v=20261228w";
+} from "./data/holes27.js?v=20261228x";
+import { OVERWORLD_HOLE_SHAPES, OVERWORLD_COURSE_HULLS } from "./data/overworldShapes.js?v=20261228x";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228x";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261228x";
+import { GolfClashSling } from "./engine/sling.js?v=20261228x";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
   formatToPar,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228w";
+} from "./engine/sharecard.js?v=20261228x";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -1330,7 +1331,7 @@ function renderHUD() {
 // ============================================================================
 // REAL 1:1 27-HOLE OVERWORLD MAP MODAL (PAN & ZOOM + 3 REAL LOOPS)
 // ============================================================================
-const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228w";
+const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228x";
 const OW_SIZE = 1000;
 const OW_CLUBHOUSE = { ox: 0.568, oy: 0.352 };
 const OW_DRIVING_RANGE = { ox: 0.605, oy: 0.1701 };
@@ -1348,6 +1349,8 @@ const OW_CAMERA_FOCUS = {
 
 let owFocusMode = "ALL";
 let owSelectedHoleId = null;
+let owHoverHoleId = null;
+let owHoverCourse = null;
 let owScale = 0.36;
 let owTx = 0;
 let owTy = 0;
@@ -1399,13 +1402,12 @@ function focusOverworldMode(mode) {
   applyOverworldTransform(scale, vw * 0.5 - f.cx * scale, vh * 0.5 - f.cy * scale);
 
   document.querySelectorAll(".gc-ctab").forEach((tab) => tab.classList.toggle("active", tab.dataset.course === mode));
-  document.querySelectorAll(".gc-ow-node").forEach((el) => el.classList.toggle("is-dim", mode !== "ALL" && el.dataset.course !== mode));
-  document.querySelectorAll(".gc-ow-zone").forEach((el) => el.classList.toggle("is-dim", mode !== "ALL" && el.dataset.course !== mode));
+  syncOverworldHighlightState();
 }
 
-function updateOverworldDock(holeId) {
+function updateOverworldDock(holeId, previewOnly = false) {
   const hole = HOLES_27.find((h) => h.id === holeId) || getHole();
-  owSelectedHoleId = hole.id;
+  if (!previewOnly) owSelectedHoleId = hole.id;
   document.getElementById("ow-dock-code").textContent = hole.id;
   document.getElementById("ow-dock-meta").textContent = `PAR ${hole.par} · ${hole.blue}y (W ${hole.white}y)`;
   const dElev = (hole.demGreenM ?? 75) - (hole.demTeeM ?? 75);
@@ -1414,12 +1416,67 @@ function updateOverworldDock(holeId) {
   document.getElementById("ow-dock-note").textContent = lang === "th" ? hole.noteTh : hole.noteEn;
   document.getElementById("btn-ow-play").textContent = lang === "th" ? `เปิดหลุม ${hole.id} →` : `VIEW ${hole.id} →`;
 
-  document.querySelectorAll(".gc-ow-node").forEach((el) => {
-    const isSel = el.dataset.hid === hole.id;
+  if (!previewOnly) syncOverworldHighlightState();
+}
+
+function syncOverworldHighlightState() {
+  const mode = owFocusMode;
+  const hHole = owHoverHoleId;
+  const hHoleCourse = hHole ? (HOLES_27.find((h) => h.id === hHole)?.course || null) : null;
+  const hCourse = owHoverCourse;
+
+  document.querySelectorAll(".gc-ow-hull").forEach((el) => {
+    const c = el.dataset.course;
+    el.classList.toggle("is-course-hover", hCourse === c);
+    el.classList.toggle("is-parent-hover", !hCourse && hHoleCourse === c);
+    el.classList.toggle("is-course-focus", !hCourse && !hHoleCourse && mode === c);
+  });
+
+  document.querySelectorAll(".gc-ow-hole-g").forEach((el) => {
+    const hid = el.dataset.hid;
+    const c = el.dataset.course;
+    const isHov = hid === hHole;
+    const isCourseHov = hCourse === c;
+    const isSel = hid === owSelectedHoleId;
+    const dimByMode = mode !== "ALL" && c !== mode;
+    const dimByHover = (hCourse && c !== hCourse) || (hHole && hid !== hHole && c !== hHoleCourse);
+    el.classList.toggle("is-hovered", isHov);
+    el.classList.toggle("is-course-hover", isCourseHov && !isHov);
     el.classList.toggle("is-selected", isSel);
+    el.classList.toggle("is-dim", Boolean(dimByMode || dimByHover));
+  });
+
+  document.querySelectorAll(".gc-ow-node").forEach((el) => {
+    const hid = el.dataset.hid;
+    const c = el.dataset.course;
+    const isSel = hid === owSelectedHoleId;
+    const isHov = hid === hHole;
+    const dimByMode = mode !== "ALL" && c !== mode;
+    const dimByHover = (hCourse && c !== hCourse) || (hHole && hid !== hHole && c !== hHoleCourse);
+    el.classList.toggle("is-selected", isSel);
+    el.classList.toggle("is-hovered", isHov && !isSel);
+    el.classList.toggle("is-dim", Boolean(dimByMode || dimByHover));
     const pin = el.querySelector(".gc-ow-pin");
     if (pin) pin.classList.toggle("is-hidden", !isSel);
   });
+
+  document.querySelectorAll(".gc-ow-zone").forEach((el) => {
+    const c = el.dataset.course;
+    const dimByMode = mode !== "ALL" && c !== mode;
+    const dimByHover = (hCourse && c !== hCourse) || (hHoleCourse && c !== hHoleCourse);
+    el.classList.toggle("is-dim", Boolean(dimByMode || dimByHover));
+  });
+}
+
+function setOverworldHover(holeId, courseCode) {
+  owHoverHoleId = holeId || null;
+  owHoverCourse = courseCode || null;
+  syncOverworldHighlightState();
+  if (owHoverHoleId) {
+    updateOverworldDock(owHoverHoleId, true);
+  } else if (owSelectedHoleId) {
+    updateOverworldDock(owSelectedHoleId, true);
+  }
 }
 
 function bindOverworldInteractions() {
@@ -1524,8 +1581,23 @@ function render27HoleModal(resetFocus = false) {
     `;
   }).join("");
 
+  const hullsSvg = ["C", "A", "B"].map((code) => `
+    <path class="gc-ow-hull course-${code}" data-course="${code}" d="${OVERWORLD_COURSE_HULLS[code]}" />
+  `).join("");
+
+  const holesSvg = OVERWORLD_HOLE_SHAPES.map((s) => `
+    <g class="gc-ow-hole-g course-${s.course}" data-hid="${s.id}" data-course="${s.course}">
+      <path class="gc-ow-hole-hit" d="${s.d}" />
+      <path class="gc-ow-hole-center" d="${s.centerD}" />
+    </g>
+  `).join("");
+
   world.innerHTML = `
     <img class="gc-ow-bg" src="${OVERWORLD_IMG}" alt="Kaeng Krachan 27-Hole Real Satellite Map" width="1000" height="1000" decoding="sync" draggable="false" />
+    <svg class="gc-ow-svg" viewBox="0 0 1000 1000" aria-hidden="true">
+      ${hullsSvg}
+      ${holesSvg}
+    </svg>
     <div class="gc-ow-dr-pill" style="left:${OW_DRIVING_RANGE.ox * 100}%;top:${OW_DRIVING_RANGE.oy * 100}%">DRIVING RANGE</div>
     <div class="gc-ow-clubhouse" style="left:${OW_CLUBHOUSE.ox * 100}%;top:${OW_CLUBHOUSE.oy * 100}%">
       <span class="gc-ow-hub-dot"></span>
@@ -1535,26 +1607,47 @@ function render27HoleModal(resetFocus = false) {
     ${nodesHtml}
   `;
 
+  owHoverHoleId = null;
+  owHoverCourse = null;
+
   const vp = document.getElementById("ow-viewport");
+  const selectOrOpenHole = (hid, courseCode) => {
+    if (Date.now() - Number(vp.dataset.justDragged || 0) < 180) return;
+    if (hid === owSelectedHoleId && owFocusMode !== "ALL") {
+      const idx = HOLES_27.findIndex((h) => h.id === hid);
+      document.getElementById("map-modal").classList.add("is-hidden");
+      if (idx >= 0) loadHole(idx, "drone");
+      return;
+    }
+    updateOverworldDock(hid);
+    if (owFocusMode === "ALL") focusOverworldMode(courseCode);
+  };
+
+  world.querySelectorAll(".gc-ow-hole-g").forEach((g) => {
+    const hid = g.dataset.hid;
+    const c = g.dataset.course;
+    const hit = g.querySelector(".gc-ow-hole-hit");
+    hit.addEventListener("pointerenter", () => setOverworldHover(hid, null));
+    hit.addEventListener("pointerleave", () => { if (owHoverHoleId === hid) setOverworldHover(null, null); });
+    hit.addEventListener("click", () => selectOrOpenHole(hid, c));
+  });
+
   world.querySelectorAll(".gc-ow-zone").forEach((btn) => {
+    const c = btn.dataset.course;
+    btn.addEventListener("pointerenter", () => setOverworldHover(null, c));
+    btn.addEventListener("pointerleave", () => { if (owHoverCourse === c) setOverworldHover(null, null); });
     btn.addEventListener("click", () => {
       if (Date.now() - Number(vp.dataset.justDragged || 0) < 180) return;
-      focusOverworldMode(btn.dataset.course);
+      focusOverworldMode(c);
     });
   });
+
   world.querySelectorAll(".gc-ow-node").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (Date.now() - Number(vp.dataset.justDragged || 0) < 180) return;
-      const hid = btn.dataset.hid;
-      if (hid === owSelectedHoleId && owFocusMode !== "ALL") {
-        const idx = HOLES_27.findIndex((h) => h.id === hid);
-        document.getElementById("map-modal").classList.add("is-hidden");
-        if (idx >= 0) loadHole(idx, "drone");
-        return;
-      }
-      updateOverworldDock(hid);
-      if (owFocusMode === "ALL") focusOverworldMode(btn.dataset.course);
-    });
+    const hid = btn.dataset.hid;
+    const c = btn.dataset.course;
+    btn.addEventListener("pointerenter", () => setOverworldHover(hid, null));
+    btn.addEventListener("pointerleave", () => { if (owHoverHoleId === hid) setOverworldHover(null, null); });
+    btn.addEventListener("click", () => selectOrOpenHole(hid, c));
   });
 
   updateOverworldDock(curId);
@@ -1972,8 +2065,15 @@ document.getElementById("btn-ms-open-sheet").addEventListener("click", () => tog
 document.getElementById("btn-close-sheet").addEventListener("click", () => toggleMobileSheet(false));
 
 document.querySelectorAll(".gc-ctab").forEach((tab) => {
+  const code = tab.dataset.course;
+  tab.addEventListener("pointerenter", () => {
+    if (code !== "ALL") setOverworldHover(null, code);
+  });
+  tab.addEventListener("pointerleave", () => {
+    if (owHoverCourse === code) setOverworldHover(null, null);
+  });
   tab.addEventListener("click", () => {
-    const code = tab.dataset.course;
+    setOverworldHover(null, null);
     focusOverworldMode(code);
     if (code !== "ALL") {
       const firstH = getCourseHoles(code)[0];
