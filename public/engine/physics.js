@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { sampleTerrain, sampleNormal } from "./terrain.js?v=20261228q";
+import { sampleTerrain, sampleNormal } from "./terrain.js?v=20261228r";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -146,9 +146,41 @@ export class GolfAudio {
 }
 
 /**
- * Calibrated launch vector helper shared by real shot physics AND Golf Clash Ball Guide preview!
+ * Work-energy kinematic launch speed for putts: guarantees a 100% pull reaches the target cup
+ * cleanly with firm ~1.05 m/s entry pace at ANY distance (1m tap-ins to 35m lag putts),
+ * accurately compensating for fringe/rough friction AND uphill/downhill green elevation!
  */
-function computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface, spinAdjust = 0) {
+export function computePuttBaseSpeed(hole, startPos, targetPos, lieSurface) {
+  const distM = Math.max(0.4, Math.hypot(targetPos.x - startPos.x, targetPos.z - startPos.z));
+  const y0 = sampleTerrain(hole, startPos.x, startPos.z).y;
+  const y1 = sampleTerrain(hole, targetPos.x, targetPos.z).y;
+  const dY = y1 - y0;
+
+  let muEff = 0.115;
+  if (lieSurface === "fringe") {
+    const fringeSpan = Math.min(distM, 2.6);
+    muEff = (fringeSpan * 0.20 + Math.max(0, distM - fringeSpan) * 0.115) / distM;
+  } else if (lieSurface === "fairway" || lieSurface === "tee") {
+    muEff = 0.22;
+  } else if (lieSurface === "semilow") {
+    muEff = 0.34;
+  } else if (lieSurface === "rough") {
+    muEff = 0.56;
+  } else if (lieSurface === "bunker") {
+    muEff = 1.4;
+  }
+
+  // Rolling slope acceleration uses 0.72 * g in physics loop
+  const slopeWork = Math.max(-0.55 * muEff * distM, 0.72 * dY);
+  const vCup = 1.08; // Healthy confident cup-entry speed so putts never die short at the lip
+  const speed = Math.sqrt(Math.max(1.2, 2 * GRAVITY * (muEff * distM + slopeWork) + vCup * vCup));
+  return Math.max(1.8, Math.min(12.8, speed));
+}
+
+/**
+ * Calibrated launch vector helper shared by real shot physics AND Ball Guide preview!
+ */
+function computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface, spinAdjust = 0, puttBaseSpeed = null) {
   let lieFactor = 1.0;
   if (lieSurface === "bunker" && !club.isPutter) lieFactor = 0.72;
   else if (lieSurface === "rough" && !club.isPutter) lieFactor = 0.84;
@@ -163,7 +195,10 @@ function computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, 
   const dirZ = -Math.cos(launchYaw);
 
   if (club.isPutter) {
-    const speed = 10.8 * Math.pow(effPower, 1.12);
+    // True linear-to-target kinematic scaling: 100% pull = exact target speed, 112% = firm extra pace, 50% = gentle lag!
+    const speed = puttBaseSpeed
+      ? Math.max(0.55, puttBaseSpeed * Math.max(0.16, powerRatio) * accuracyPenalty)
+      : 10.8 * Math.sqrt(Math.max(0.05, effPower));
     return {
       vel: new THREE.Vector3(dirX * speed, 0, dirZ * speed),
       backspin: 0,
@@ -196,8 +231,8 @@ function computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, 
 /**
  * Deterministic Golf Clash Ball-Guide Trajectory Predictor (Calm air — player compensates for Wind!).
  */
-export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, curlRatio, lieSurface, spinAdjust = 0) {
-  const params = computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, 0, lieSurface, spinAdjust);
+export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, curlRatio, lieSurface, spinAdjust = 0, puttBaseSpeed = null) {
+  const params = computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, 0, lieSurface, spinAdjust, puttBaseSpeed);
   const p = startPos.clone();
   const v = params.vel.clone();
   let backspin = params.backspin;
@@ -330,7 +365,7 @@ export class GolfPhysicsEngine {
     this.restTimer = 0;
   }
 
-  launch(hole, club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface, isPerfect, spinAdjust = 0) {
+  launch(hole, club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface, isPerfect, spinAdjust = 0, puttBaseSpeed = null) {
     this.startPos.copy(this.pos);
     this.lastSafePos.copy(this.pos);
     this.aimYawRad = aimYawRad;
@@ -341,7 +376,7 @@ export class GolfPhysicsEngine {
     this.trailPoints = [this.pos.clone()];
     this.trailAccum = 0;
 
-    const params = computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface, spinAdjust);
+    const params = computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface, spinAdjust, puttBaseSpeed);
     this.vel.copy(params.vel);
     this.backspin = params.backspin;
     this.sidespin = params.sidespin;

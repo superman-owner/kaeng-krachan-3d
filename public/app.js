@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228q";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228q";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228q";
-import { GolfClashSling } from "./engine/sling.js?v=20261228q";
+} from "./data/holes27.js?v=20261228r";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228r";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261228r";
+import { GolfClashSling } from "./engine/sling.js?v=20261228r";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,7 +16,7 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228q";
+} from "./engine/sharecard.js?v=20261228r";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -560,8 +560,9 @@ function updateBallGuide() {
   const lie = sampleTerrain(hole, physics.pos.x, physics.pos.z).surface;
   const distToTargetM = Math.hypot(targetPos.x - physics.pos.x, targetPos.z - physics.pos.z);
   const maxClubM = club.carryYds * M_PER_YARD;
+  const puttBaseSpeed = club.isPutter ? computePuttBaseSpeed(hole, physics.pos, targetPos, lie) : null;
   const basePower = club.isPutter
-    ? Math.min(1.0, Math.max(0.18, Math.pow(distToTargetM / 28, 0.72)))
+    ? 1.0
     : Math.min(1.0, Math.max(0.22, distToTargetM / Math.max(10, maxClubM)));
 
   const sim = simulateBallGuide(
@@ -572,7 +573,8 @@ function updateBallGuide() {
     basePower * livePullPower,
     liveCurlRatio,
     lie,
-    spinAdjust
+    spinAdjust,
+    puttBaseSpeed
   );
   for (const pt of sim.points) {
     const gy = activeWorld.getExactMeshY(pt.x, pt.z) + 0.04;
@@ -600,8 +602,9 @@ function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerf
   const distToTargetM = Math.hypot(targetPos.x - physics.pos.x, targetPos.z - physics.pos.z);
   const maxClubM = club.carryYds * M_PER_YARD;
 
+  const puttBaseSpeed = club.isPutter ? computePuttBaseSpeed(hole, physics.pos, targetPos, lie) : null;
   const basePower = club.isPutter
-    ? Math.min(1.0, Math.max(0.18, Math.pow(distToTargetM / 28, 0.72)))
+    ? 1.0
     : Math.min(1.0, Math.max(0.22, distToTargetM / Math.max(10, maxClubM)));
 
   strokesOnHole += 1;
@@ -620,7 +623,7 @@ function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerf
   const curlTxt = Math.abs(curlRatio) > 0.18 ? (curlRatio < 0 ? " · FADE" : " · DRAW") : "";
   showCallout(tagTxt, `${club.name}${curlTxt}`, 1800);
 
-  physics.launch(hole, club, launchYaw, basePower * pullPower, curlRatio, needleErr, lie, isPerfect, spinAdjust);
+  physics.launch(hole, club, launchYaw, basePower * pullPower, curlRatio, needleErr, lie, isPerfect, spinAdjust, puttBaseSpeed);
   renderHUD();
 }
 
@@ -1240,7 +1243,10 @@ function renderHUD() {
   document.getElementById("lbl-back-drone").textContent = lang === "th" ? "มุมโดรน" : "Drone";
   document.getElementById("play-club-svg").innerHTML = clubSvg;
   document.getElementById("play-club-name").textContent = club.name;
-  document.getElementById("hud-club-yds").textContent = `${club.carryYds} YD`;
+  const pinDistM = physics.getDistanceToPinM(hole);
+  document.getElementById("hud-club-yds").textContent = club.isPutter
+    ? `${pinDistM.toFixed(1)} M PUTT`
+    : `${club.carryYds} YD`;
   document.getElementById("btn-next-hole").textContent = t.btnNextHole;
 
   // Shared 9-Club Drawer
@@ -1281,7 +1287,7 @@ function renderHUD() {
 // ============================================================================
 // REAL 1:1 27-HOLE OVERWORLD MAP MODAL (PAN & ZOOM + 3 REAL LOOPS)
 // ============================================================================
-const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228n";
+const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228r";
 const OW_SIZE = 1000;
 const OW_CLUBHOUSE = { ox: 0.568, oy: 0.352 };
 const OW_DRIVING_RANGE = { ox: 0.605, oy: 0.1701 };
@@ -1461,17 +1467,12 @@ function render27HoleModal(resetFocus = false) {
     const sc = scoreMap[h.id];
     const diff = sc ? sc.strokes - h.par : null;
     const isSel = h.id === curId;
-    const stars = !sc ? 0 : diff <= -1 ? 3 : diff === 0 ? 2 : 1;
     const cls = ["gc-ow-node", `course-${h.course}`, isSel ? "is-selected" : "", sc ? "is-done" : ""].filter(Boolean).join(" ");
-    const starsHtml = sc
-      ? `<div class="gc-ow-stars">${[1, 2, 3].map((n) => `<img class="gc-ow-star-img${n === 2 ? " mid" : ""}" src="${n <= stars ? "/assets/icons/saga_star_on.webp" : "/assets/icons/saga_star_off.webp"}" alt="" width="14" height="14" decoding="sync" />`).join("")}</div>`
-      : "";
     const miniScore = sc ? `<span class="gc-ow-score">${formatToPar(diff)}</span>` : "";
 
     return `
       <button class="${cls}" data-hid="${h.id}" data-course="${h.course}" type="button" style="left:${ox * 100}%;top:${oy * 100}%">
-        <span class="gc-ow-pin ${isSel ? "" : "is-hidden"}">${lang === "th" ? "เลือกหลุม" : "ACTIVE"}</span>
-        ${starsHtml}
+        <span class="gc-ow-pin ${isSel ? "" : "is-hidden"}">${lang === "th" ? "หลุมที่เลือก" : "ACTIVE"}</span>
         <div class="gc-ow-orb">
           <span class="gc-ow-code">${h.id}</span>
           ${miniScore}
@@ -1481,10 +1482,10 @@ function render27HoleModal(resetFocus = false) {
   }).join("");
 
   world.innerHTML = `
-    <img class="gc-ow-bg" src="${OVERWORLD_IMG}" alt="Kaeng Krachan 27-Hole Real Overworld Map" width="1000" height="1000" decoding="sync" draggable="false" />
+    <img class="gc-ow-bg" src="${OVERWORLD_IMG}" alt="Kaeng Krachan 27-Hole Real Satellite Map" width="1000" height="1000" decoding="sync" draggable="false" />
     <div class="gc-ow-dr-pill" style="left:${OW_DRIVING_RANGE.ox * 100}%;top:${OW_DRIVING_RANGE.oy * 100}%">DRIVING RANGE</div>
     <div class="gc-ow-clubhouse" style="left:${OW_CLUBHOUSE.ox * 100}%;top:${OW_CLUBHOUSE.oy * 100}%">
-      <img src="/assets/icons/saga_clubhouse.webp" alt="Clubhouse 95m" width="112" height="77" decoding="sync" />
+      <span class="gc-ow-hub-dot"></span>
       <span class="gc-ow-hub-pill">CLUBHOUSE · 95m</span>
     </div>
     ${zonesHtml}
