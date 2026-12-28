@@ -424,7 +424,19 @@ export function buildCourseWorld(scene, hole, isMobile) {
   }
   group.add(cloudGroup);
 
-  scene.fog = new THREE.FogExp2(0x1f3626, 0.00088);
+  scene.fog = new THREE.FogExp2(0x132617, 0.00125);
+
+  // Seamless Outer Forested Horizon Skirt (eliminates any square terrain cut-off from high aerial drone view!)
+  const skirtGeo = track(new THREE.RingGeometry(Math.min(sizeX, sizeZ) * 0.42, 1450, 48));
+  skirtGeo.rotateX(-Math.PI * 0.5);
+  const skirtMat = track(new THREE.MeshStandardMaterial({
+    color: 0x163118,
+    roughness: 0.96,
+    metalness: 0.0,
+  }));
+  const skirtMesh = new THREE.Mesh(skirtGeo, skirtMat);
+  skirtMesh.position.set(centerX, Math.min(-14, (hole.teeElevM || 0) - 8), centerZ);
+  group.add(skirtMesh);
 
   // 2. Sculpted Photorealistic PBR Terrain Mesh with Spline-Aligned Pro Mowing Stripes & Cart Path!
   const segX = isMobile ? 128 : 172;
@@ -460,57 +472,62 @@ export function buildCourseWorld(scene, hole, isMobile) {
     const stripe = smoothstep(-0.25, 0.25, mowWave) * 0.058 - 0.026;
     const greenStripe = smoothstep(-0.2, 0.2, Math.sin((x * 0.55 + z * 0.55) * 1.15)) * 0.048 - 0.022;
 
-    // Subtle limestone resort cart path winding along the outer rough
-    const cartOffset = sp.width * 0.5 + 11.5;
-    const isCartPath =
-      surface === "rough" &&
-      sp.tNorm > 0.03 &&
-      sp.tNorm < 0.97 &&
-      Math.abs(sp.signedDist * cartSide - cartOffset) < 1.65;
+    // Natural pale sandy-limestone shoreline transition right around lake edges (aerial resort polish!)
+    let shoreBlend = 0;
+    for (const lk of hole.lakes) {
+      const ldx = x - lk.x, ldz = z - lk.z;
+      const lc = Math.cos(lk.rot || 0), ls = Math.sin(lk.rot || 0);
+      const ld = Math.hypot((ldx * lc - ldz * ls) / lk.rx, (ldx * ls + ldz * lc) / lk.rz);
+      if (ld >= 0.88 && ld <= 1.16) {
+        const s = Math.sin(((ld - 0.88) / 0.28) * Math.PI);
+        if (s > shoreBlend) shoreBlend = s;
+      }
+    }
 
     let r = 0.09, g = 0.22, b = 0.08;
     if (surface === "green") {
       // Sunlit championship velvet Bermuda putting green
-      r = 0.25 + greenStripe * 0.85 + grain * 0.35;
-      g = 0.54 + greenStripe * 1.15 + grain * 0.35;
+      r = 0.26 + greenStripe * 0.88 + grain * 0.35;
+      g = 0.56 + greenStripe * 1.18 + grain * 0.35;
       b = 0.16 + grain * 0.22;
     } else if (surface === "fringe") {
-      r = 0.20 + grain * 0.35;
-      g = 0.45 + grain * 0.35;
+      r = 0.21 + grain * 0.35;
+      g = 0.47 + grain * 0.35;
       b = 0.13 + grain * 0.2;
     } else if (surface === "tee") {
-      r = 0.23 + stripe * 0.7;
-      g = 0.49 + stripe * 1.0;
+      r = 0.24 + stripe * 0.7;
+      g = 0.51 + stripe * 1.0;
       b = 0.15;
     } else if (surface === "fairway") {
       // Deep sunlit emerald mowed fairway (matching aerial broadcast photography!)
-      r = 0.19 + stripe * 0.95 + grain * 0.42 + macroPatch * 0.3;
-      g = 0.44 + stripe * 1.25 + grain * 0.45 + macroPatch * 0.45;
+      r = 0.20 + stripe * 0.98 + grain * 0.42 + macroPatch * 0.3;
+      g = 0.46 + stripe * 1.28 + grain * 0.45 + macroPatch * 0.45;
       b = 0.12 + grain * 0.22;
     } else if (surface === "semilow") {
       // Rich first-cut rough framing the fairway edge
       r = 0.13 + grain * 0.42 + macroPatch * 0.3;
-      g = 0.33 + grain * 0.52 + macroPatch * 0.42;
+      g = 0.34 + grain * 0.52 + macroPatch * 0.42;
       b = 0.10 + grain * 0.22;
     } else if (surface === "bunker") {
-      // Warm natural ivory-quartz resort silica sand with gentle cavity depth shading
-      r = 0.85 + grain * 0.35;
-      g = 0.80 + grain * 0.35;
-      b = 0.66 + grain * 0.28;
+      // Warm natural ivory-quartz resort silica sand
+      r = 0.88 + grain * 0.32;
+      g = 0.83 + grain * 0.32;
+      b = 0.69 + grain * 0.25;
     } else if (surface === "water") {
-      // Deep slate-navy lake bed
-      r = 0.04; g = 0.11; b = 0.15;
-    } else if (isCartPath) {
-      // Subtle weathered concrete resort cart path
-      r = 0.46 + grain * 0.5;
-      g = 0.47 + grain * 0.5;
-      b = 0.43 + grain * 0.4;
+      // Rich slate-teal lake bed
+      r = 0.05; g = 0.16; b = 0.22;
     } else {
       // Deep Phetchaburi tropical forest rough & mountain canopy floor
       const altTint = clamp((y - 6) / 52, 0, 1);
-      r = 0.075 + grain * 0.35 + macroPatch * 0.38 + altTint * 0.025;
-      g = 0.205 + grain * 0.48 + macroPatch * 0.55 - altTint * 0.015;
+      r = 0.078 + grain * 0.35 + macroPatch * 0.38 + altTint * 0.025;
+      g = 0.215 + grain * 0.48 + macroPatch * 0.55 - altTint * 0.015;
       b = 0.072 + grain * 0.24 + altTint * 0.02;
+      if (shoreBlend > 0.05) {
+        const sb = shoreBlend * 0.62;
+        r = r * (1 - sb) + 0.68 * sb;
+        g = g * (1 - sb) + 0.63 * sb;
+        b = b * (1 - sb) + 0.49 * sb;
+      }
     }
 
     colors[i * 3] = clamp(r, 0, 1);
@@ -562,6 +579,47 @@ export function buildCourseWorld(scene, hole, isMobile) {
     return yC + (yB - yC) * (1.0 - fx) + (yD - yC) * (1.0 - fz);
   }
 
+  // Smooth Continuous Concrete Resort Cart Path Ribbon (razor-sharp curve, zero jagged vertex stairs!)
+  if (hole.par >= 4) {
+    const cpCurve = new THREE.CatmullRomCurve3(hole.waypoints.map((w) => new THREE.Vector3(w.x, 0, w.z)));
+    const cpSteps = 56;
+    const cpPos = [];
+    const cpIdx = [];
+    const pathHalfW = 1.45;
+    for (let i = 0; i <= cpSteps; i++) {
+      const t = 0.02 + (i / cpSteps) * 0.96;
+      const pt = cpCurve.getPoint(t);
+      const tan = cpCurve.getTangent(t).normalize();
+      const rx = -tan.z, rz = tan.x;
+      const sp = closestOnSpline(hole.waypoints, pt.x, pt.z);
+      const off = (sp.width * 0.5 + 12.2) * cartSide;
+      const cx = pt.x + rx * off;
+      const cz = pt.z + rz * off;
+      const lx = cx - rx * pathHalfW, lz = cz - rz * pathHalfW;
+      const rrx = cx + rx * pathHalfW, rrz = cz + rz * pathHalfW;
+      cpPos.push(lx, getExactMeshY(lx, lz) + 0.07, lz);
+      cpPos.push(rrx, getExactMeshY(rrx, rrz) + 0.07, rrz);
+      if (i < cpSteps) {
+        const b = i * 2;
+        cpIdx.push(b, b + 1, b + 3, b, b + 3, b + 2);
+      }
+    }
+    const cpGeo = track(new THREE.BufferGeometry());
+    cpGeo.setAttribute("position", new THREE.Float32BufferAttribute(cpPos, 3));
+    cpGeo.setIndex(cpIdx);
+    cpGeo.computeVertexNormals();
+    const cpMat = track(new THREE.MeshStandardMaterial({
+      color: 0x8e938a,
+      roughness: 0.92,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    }));
+    const cpMesh = new THREE.Mesh(cpGeo, cpMat);
+    cpMesh.receiveShadow = true;
+    group.add(cpMesh);
+  }
+
   // 3. Reflective Deep Aerial Reservoir / Lake Surfaces (per-lake watertight polar discs)
   let waterUniforms = null;
   if (hole.lakes.length > 0) {
@@ -597,9 +655,9 @@ export function buildCourseWorld(scene, hole, isMobile) {
     waterUniforms = {
       uTime: { value: 0 },
       uSunDir: { value: sunDir },
-      uDeep: { value: new THREE.Color(0x061b29) },
-      uShallow: { value: new THREE.Color(0x113a4e) },
-      uSky: { value: new THREE.Color(0x4b7fa1) },
+      uDeep: { value: new THREE.Color(0x0c2f44) },
+      uShallow: { value: new THREE.Color(0x1f627a) },
+      uSky: { value: new THREE.Color(0x73abc7) },
     };
     const waterMat = track(new THREE.ShaderMaterial({
       transparent: true,
@@ -659,7 +717,7 @@ export function buildCourseWorld(scene, hole, isMobile) {
 
   // 4. Dense Photorealistic Organic Rainforest Canopy Trees Casting Real Aerial Shadows!
   const treeCoords = [];
-  const treeTarget = isMobile ? 380 : 680;
+  const treeTarget = isMobile ? 480 : 940;
   let seed = (hole.num * 3571 + hole.course.charCodeAt(0) * 997) >>> 0;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -667,14 +725,14 @@ export function buildCourseWorld(scene, hole, isMobile) {
   };
 
   let tries = 0;
-  while (treeCoords.length < treeTarget && tries < 7800) {
+  while (treeCoords.length < treeTarget && tries < 10500) {
     tries++;
-    const x = centerX + (rand() - 0.5) * (sizeX * 0.90);
-    const z = centerZ + (rand() - 0.5) * (sizeZ * 0.90);
+    const x = centerX + (rand() - 0.5) * (sizeX * 0.94);
+    const z = centerZ + (rand() - 0.5) * (sizeZ * 0.94);
     const sp = closestOnSpline(hole.waypoints, x, z);
 
     // Keep clean unobstructed playing corridor + cart path + tee & green sightlines
-    if (sp.dist < sp.width * 0.5 + 14.5) continue;
+    if (sp.dist < sp.width * 0.5 + 15.5) continue;
     if (Math.hypot(x - hole.tee.x, z - hole.tee.z) < 23) continue;
     if (Math.hypot(x - hole.greenCenter.x, z - hole.greenCenter.z) < 26) continue;
 
@@ -706,16 +764,16 @@ export function buildCourseWorld(scene, hole, isMobile) {
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCoords.length);
     trunks.castShadow = !isMobile;
 
-    const crownLoGeo = track(createOrganicCanopyGeo(3.2, 2, 1.3));
+    const crownLoGeo = track(createOrganicCanopyGeo(3.6, 2, 1.3));
     crownLoGeo.translate(0, 5.2, 0);
-    const crownLoMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.90, metalness: 0.0 }));
+    const crownLoMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0 }));
     const crownsLo = new THREE.InstancedMesh(crownLoGeo, crownLoMat, treeCoords.length);
     crownsLo.castShadow = true;
     crownsLo.receiveShadow = true;
 
-    const crownHiGeo = track(createOrganicCanopyGeo(2.35, 2, 3.7));
-    crownHiGeo.translate(0.55, 7.2, -0.35);
-    const crownHiMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0.0 }));
+    const crownHiGeo = track(createOrganicCanopyGeo(2.65, 2, 3.7));
+    crownHiGeo.translate(0.75, 7.2, -0.45);
+    const crownHiMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.0 }));
     const crownsHi = new THREE.InstancedMesh(crownHiGeo, crownHiMat, treeCoords.length);
     crownsHi.castShadow = !isMobile;
     crownsHi.receiveShadow = true;

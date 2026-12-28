@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228m";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228m";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228m";
-import { GolfClashSling } from "./engine/sling.js?v=20261228m";
+} from "./data/holes27.js?v=20261228n";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228n";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228n";
+import { GolfClashSling } from "./engine/sling.js?v=20261228n";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,31 +16,56 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228m";
+} from "./engine/sharecard.js?v=20261228n";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
 const STORAGE_KEY = "kkcc_27h_scores_v2";
 const SHOT_LOG_KEY = "kkcc_shot_log_v1";
 
-// Pre-Rendered WebP Club Head Graphics (< 10 KB each, preloaded for instant swap)
-const CLUB_ICON_MAP = {
-  dr: "/assets/icons/club_driver.webp",
-  "3w": "/assets/icons/club_3wood.webp",
-  "5i": "/assets/icons/club_5iron.webp",
-  "7i": "/assets/icons/club_5iron.webp",
-  "8i": "/assets/icons/club_5iron.webp",
-  "9i": "/assets/icons/club_5iron.webp",
-  pw: "/assets/icons/club_pw.webp",
-  sw: "/assets/icons/club_sw.webp",
-  pt: "/assets/icons/club_putter.webp",
-};
-function getClubIconUrl(club) {
-  return CLUB_ICON_MAP[club.id] || CLUB_ICON_MAP["5i"];
-}
-for (const url of new Set(Object.values(CLUB_ICON_MAP))) {
-  const pre = new Image();
-  pre.src = url;
+// Sleek Forged Metallic Titanium/Chrome Golf Club Vector Graphics (matches Pro Broadcast HUD — zero cartoon icons!)
+function getForgedClubSvg(clubId) {
+  const isWood = clubId === "dr" || clubId === "3w";
+  const isPutter = clubId === "pt";
+  const isWedge = clubId === "pw" || clubId === "sw";
+  if (isWood) {
+    return `<svg viewBox="0 0 64 64" fill="none">
+      <defs>
+        <linearGradient id="cMetalW" x1="12" y1="16" x2="54" y2="50" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#f4f8f5"/><stop offset="45%" stop-color="#9aa8a0"/><stop offset="100%" stop-color="#2c3831"/>
+        </linearGradient>
+      </defs>
+      <path d="M46 6 35 36" stroke="#d5e2d9" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M14 44c-2-8 4-15 15-16l10 1c3 1 5 4 4 8l-2 7c-2 5-7 8-14 8-7 0-11-3-13-8z" fill="url(#cMetalW)" stroke="rgba(255,255,255,0.45)" stroke-width="1.2"/>
+      <path d="M19 42c4-5 11-7 19-6" stroke="#d2fa28" stroke-width="1.6" stroke-linecap="round" opacity="0.88"/>
+    </svg>`;
+  }
+  if (isPutter) {
+    return `<svg viewBox="0 0 64 64" fill="none">
+      <defs>
+        <linearGradient id="cMetalP" x1="12" y1="30" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#f2f7f4"/><stop offset="55%" stop-color="#8c9b92"/><stop offset="100%" stop-color="#27322b"/>
+        </linearGradient>
+      </defs>
+      <path d="M44 6 39 38" stroke="#d5e2d9" stroke-width="2.4" stroke-linecap="round"/>
+      <rect x="13" y="38" width="32" height="11" rx="4" fill="url(#cMetalP)" stroke="rgba(255,255,255,0.42)" stroke-width="1.2"/>
+      <line x1="25" y1="41" x2="33" y2="41" stroke="#d2fa28" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`;
+  }
+  // Forged cavity-back Iron / Wedge (twin angled blades matching GOLFX Club Analytics!)
+  const grooveColor = isWedge ? "#d2fa28" : "rgba(255,255,255,0.52)";
+  return `<svg viewBox="0 0 64 64" fill="none">
+    <defs>
+      <linearGradient id="cMetalI" x1="10" y1="18" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#f6faf7"/><stop offset="50%" stop-color="#99a89f"/><stop offset="100%" stop-color="#29352e"/>
+      </linearGradient>
+    </defs>
+    <path d="M51 8 38 35" stroke="#c5d4cb" stroke-width="2.2" stroke-linecap="round" opacity="0.6"/>
+    <path d="M24 31 38 28c2 0 4 2 3 5l-3 9c-1 3-4 5-8 5h-7c-3 0-4-2-3-5l4-11z" fill="#3a4a40" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+    <path d="M43 10 30 39" stroke="#e3eee7" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M13 42c-1-3 1-6 4-7l14-4c3-1 5 1 4 4l-3 11c-1 4-4 6-9 6h-5c-3 0-5-2-5-5v-5z" fill="url(#cMetalI)" stroke="rgba(255,255,255,0.48)" stroke-width="1.2"/>
+    <path d="M17 42h10M17 45.5h9M18 49h7" stroke="${grooveColor}" stroke-width="1.15" stroke-linecap="round"/>
+  </svg>`;
 }
 
 // ============================================================================
@@ -811,23 +836,23 @@ let slingLookBiasY = 0;
 function computeCameraTargets(dt = 0.016) {
   const hole = getHole();
 
-  // 1. PHOTOREALISTIC AERIAL DRONE TACTICS CAMERA (HERO BROADCAST ANGLE!)
+  // 1. PHOTOREALISTIC AERIAL DRONE TACTICS CAMERA (FULL-BLEED EDGE-TO-EDGE BROADCAST ANGLE!)
   if (camMode === "drone") {
     const midX = (hole.tee.x + hole.greenCenter.x) * 0.5;
     const midZ = (hole.tee.z + hole.greenCenter.z) * 0.5;
     const midY = sampleTerrain(hole, midX, midZ).y;
     const span = Math.max(150, hole.lenM);
     const isPortrait = window.innerWidth < window.innerHeight;
-    const dist = span * (isPortrait ? 0.92 : 0.78) * droneZoomScale;
-    const height = span * (isPortrait ? 0.62 : 0.56) * droneZoomScale;
-    // Slight diagonal broadcast angle so lakes, dogleg contour, and tree shadows pop dramatically!
-    const baseAngle = (hole.doglegM >= 0 ? -0.36 : 0.36) + droneOrbitOffset;
+    // Steeper overhead aerial broadcast angle so lush forest fills 100% of frame edge-to-edge (zero empty sky corners!)
+    const dist = span * (isPortrait ? 0.72 : 0.56) * droneZoomScale;
+    const height = span * (isPortrait ? 0.80 : 0.74) * droneZoomScale;
+    const baseAngle = (hole.doglegM >= 0 ? -0.34 : 0.34) + droneOrbitOffset;
     desiredCamPos.set(
       midX + Math.sin(baseAngle) * dist,
       midY + height,
       midZ + Math.cos(baseAngle) * dist
     );
-    desiredCamLook.set(midX, midY - 4, midZ - span * 0.04);
+    desiredCamLook.set(midX, midY - 6, midZ + span * 0.02);
     return;
   }
 
@@ -1064,7 +1089,7 @@ function renderHUD() {
   document.getElementById("hud-wind-rel").textContent = relWind.label;
   document.getElementById("hud-wind").textContent = windMph.toFixed(1);
   document.getElementById("hud-wind-dir").textContent = `Mph, ${getCompassLabel(windAngleDeg)}`;
-  document.getElementById("wind-arrow-g").setAttribute("transform", `rotate(${windAngleDeg} 52 20)`);
+  document.getElementById("wind-arrow-g").setAttribute("transform", `rotate(${windAngleDeg} 48 24)`);
   document.getElementById("hud-temp").textContent = `${liveWeather.tempC}° C`;
   document.getElementById("hud-humid").textContent = `${liveWeather.humidPct}%`;
   document.getElementById("lbl-temp").textContent = lang === "th" ? "อุณหภูมิ" : "Temperature";
@@ -1088,7 +1113,7 @@ function renderHUD() {
 
   // Card 3: Hole Telemetry (100% Real Copernicus DEM + Scorecard!)
   document.getElementById("lbl-hole-stats").textContent = lang === "th" ? "ข้อมูลภูมิประเทศหลุม" : "Hole Telemetry";
-  document.getElementById("lbl-st-elev").textContent = lang === "th" ? "ต่างระดับ DEM" : "Elevation Δ";
+  document.getElementById("lbl-st-elev").textContent = lang === "th" ? "ต่างระดับ DEM" : "Elevation";
   document.getElementById("stat-elev").textContent = elevFtStr;
   document.getElementById("lbl-st-hcp").textContent = lang === "th" ? "ความยาก" : "Hole Rank";
   document.getElementById("stat-hcp").textContent = `HCP ${hole.hcp}`;
@@ -1127,16 +1152,15 @@ function renderHUD() {
     document.getElementById("stat-fw-pct").textContent = "—";
     document.getElementById("stat-miss-r").textContent = "—";
     document.getElementById("dispersion-empty").textContent = lang === "th"
-      ? "กด TAKE SHOT เพื่อตีเก็บสถิติทิศทางลูกจริง"
-      : "Hit your first shot to record real dispersion telemetry.";
+      ? "กด ออกรอบตี เพื่อตีเก็บสถิติทิศทางลูกจริง"
+      : "Tap TAKE SHOT to record real dispersion telemetry.";
   }
 
   // Card 5: Club Analytics
   document.getElementById("lbl-club-analytics").textContent = lang === "th" ? "วิเคราะห์ไม้กอล์ฟ" : "Club Analytics";
   document.getElementById("hud-club-short").textContent = `${club.name} · ${club.loftDeg}°`;
-  const clubUrl = getClubIconUrl(club);
-  const clubImgEl = document.getElementById("hud-club-img");
-  if (clubImgEl.getAttribute("src") !== clubUrl) clubImgEl.setAttribute("src", clubUrl);
+  const clubSvg = getForgedClubSvg(club.id);
+  document.getElementById("hud-club-svg").innerHTML = clubSvg;
   document.getElementById("club-stat-carry").textContent = String(club.carryYds);
   document.getElementById("club-stat-total").textContent = String(caddie.totalEst);
   document.getElementById("club-stat-loft").textContent = `${club.loftDeg}°`;
@@ -1165,8 +1189,7 @@ function renderHUD() {
   document.getElementById("play-wind-arrow").style.transform = `rotate(${windAngleDeg}deg)`;
   document.getElementById("lbl-aim-orb").textContent = camMode === "aim" ? "Sling" : "Aim";
   document.getElementById("lbl-back-drone").textContent = lang === "th" ? "มุมโดรน" : "Drone";
-  const playClubImg = document.getElementById("play-club-img");
-  if (playClubImg.getAttribute("src") !== clubUrl) playClubImg.setAttribute("src", clubUrl);
+  document.getElementById("play-club-svg").innerHTML = clubSvg;
   document.getElementById("play-club-name").textContent = club.name;
   document.getElementById("hud-club-yds").textContent = `${club.carryYds} YD`;
   document.getElementById("btn-next-hole").textContent = t.btnNextHole;
@@ -1176,7 +1199,7 @@ function renderHUD() {
   drawer.innerHTML = CLUBS.map((c) => `
     <button class="gc-cd-btn ${c.id === selectedClubId ? "active" : ""}" data-cid="${c.id}" type="button">
       <span class="gc-cd-left">
-        <img class="gc-cd-thumb" src="${getClubIconUrl(c)}" alt="" width="24" height="24" />
+        <span class="gc-cd-ico">${getForgedClubSvg(c.id)}</span>
         <span>${c.name}</span>
       </span>
       <span>${c.carryYds}y</span>
@@ -1209,7 +1232,7 @@ function renderHUD() {
 // ============================================================================
 // REAL 1:1 27-HOLE OVERWORLD MAP MODAL (PAN & ZOOM + 3 REAL LOOPS)
 // ============================================================================
-const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228m";
+const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228n";
 const OW_SIZE = 1000;
 const OW_CLUBHOUSE = { ox: 0.568, oy: 0.352 };
 const OW_DRIVING_RANGE = { ox: 0.605, oy: 0.1701 };
