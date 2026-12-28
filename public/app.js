@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228n";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228n";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228n";
-import { GolfClashSling } from "./engine/sling.js?v=20261228n";
+} from "./data/holes27.js?v=20261228o";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228o";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228o";
+import { GolfClashSling } from "./engine/sling.js?v=20261228o";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,7 +16,7 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228n";
+} from "./engine/sharecard.js?v=20261228o";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -1713,8 +1713,9 @@ function animate() {
         camera.lookAt(smoothLook);
       }
     } else if (camMode === "sling") {
-      if (ballNdcVec.y < -0.38 || ballNdcVec.y > -0.14) {
-        const err = ballNdcVec.y < -0.38 ? (ballNdcVec.y + 0.30) : (ballNdcVec.y + 0.18);
+      // Keep the 3D ball cleanly visible above the elevated pull-back sling on both desktop & mobile!
+      if (ballNdcVec.y < -0.18 || ballNdcVec.y > 0.08) {
+        const err = ballNdcVec.y < -0.18 ? (ballNdcVec.y + 0.12) : (ballNdcVec.y - 0.02);
         slingLookBiasY = THREE.MathUtils.clamp(slingLookBiasY + err * 24.0 * dt, -14.0, 8.0);
       }
     }
