@@ -667,6 +667,7 @@ html, body {
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: fill;
   display: block;
   pointer-events: none;
 }
@@ -795,20 +796,6 @@ html, body {
 .gc-stage-node.is-active .gc-sn-score-mini {
   background: rgba(22, 36, 62, 0.14);
   color: var(--gc-ink);
-}
-
-/* Signature Hole 2.5D Anime Royal Gold Crown Sprite (hugs right rim cleanly BELOW the 3rd star — ZERO overlap!) */
-.gc-sn-crown-img {
-  position: absolute;
-  top: 20px;
-  right: -20px;
-  width: 28px;
-  height: 28px;
-  display: block;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 5px rgba(22, 36, 62, 0.46));
-  pointer-events: none;
-  z-index: 4;
 }
 
 /* Bouncing Active Stage Pin Bubble (Crisp iOS SF Pro / Anuphan Variable weight 700, zero faux-bold!) */

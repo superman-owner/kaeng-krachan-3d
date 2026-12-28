@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228f";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228f";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228f";
-import { GolfClashSling } from "./engine/sling.js?v=20261228f";
+} from "./data/holes27.js?v=20261228h";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228h";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228h";
+import { GolfClashSling } from "./engine/sling.js?v=20261228h";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,7 +16,7 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228f";
+} from "./engine/sharecard.js?v=20261228h";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -983,108 +983,11 @@ const SAGA_NODES_XY = [
   { x: 46, y: 170  }, // Hole 9
 ];
 
-function buildSagaScenerySvg(courseCode) {
-  // Smooth cubic Bezier winding road passing cleanly through all 9 SAGA_NODES_XY points (viewBox 0 0 400 1660)
-  const pts = SAGA_NODES_XY.map((p) => [p.x * 4, p.y]);
-  let pathD = `M 200 1565 L ${pts[0][0]} ${pts[0][1]}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x0, y0] = pts[i];
-    const [x1, y1] = pts[i + 1];
-    const cy = (y0 + y1) * 0.5;
-    pathD += ` C ${x0} ${cy}, ${x1} ${cy}, ${x1} ${y1}`;
-  }
-
-  const themes = {
-    C: {
-      bgTop: "#49b86c", bgMid: "#62cf72", bgBot: "#3aa65c",
-      roadBorder: "#6b471e", roadFill: "#f7e5b4", roadCenter: "#fff8df",
-      extraScenery: `
-        <!-- Dramatic Jack Nicklaus Mountain Ridges & Terraced Emerald Hills -->
-        <path d="M 0 0 L 400 0 L 400 270 Q 290 195, 195 265 Q 95 335, 0 230 Z" fill="#2c824c" opacity="0.72"/>
-        <ellipse cx="42" cy="480" rx="115" ry="105" fill="#359c56" opacity="0.65"/>
-        <ellipse cx="365" cy="760" rx="120" ry="126" fill="#2e8e4f" opacity="0.62"/>
-        <ellipse cx="36" cy="1110" rx="112" ry="110" fill="#329452" opacity="0.62"/>
-        <ellipse cx="355" cy="1365" rx="108" ry="98" fill="#2d8c4d" opacity="0.58"/>
-        <!-- Sparkling Mountain Tarn Pond near Hole C7 -->
-        <ellipse cx="104" cy="492" rx="66" ry="42" fill="#f7ecc8"/>
-        <ellipse cx="104" cy="492" rx="59" ry="36" fill="#2ca8eb" stroke="#164e82" stroke-width="3"/>
-        <path d="M 76 484 L 116 484 M 96 500 L 130 500" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
-      `,
-    },
-    A: {
-      bgTop: "#3fb8a8", bgMid: "#5ad488", bgBot: "#42ba70",
-      roadBorder: "#6b471e", roadFill: "#f8e8be", roadCenter: "#fffbe6",
-      extraScenery: `
-        <!-- Sparkling Kaeng Krachan East Reservoir Lagoons & Sandy Beaches -->
-        <ellipse cx="330" cy="245" rx="112" ry="82" fill="#f7ecc8"/>
-        <ellipse cx="330" cy="245" rx="103" ry="74" fill="#26a8f0" stroke="#164e82" stroke-width="3.5"/>
-        <path d="M 276 232 L 348 232 M 308 258 L 368 258" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
-        <ellipse cx="70" cy="700" rx="106" ry="82" fill="#f7ecc8"/>
-        <ellipse cx="70" cy="700" rx="97" ry="74" fill="#26a8f0" stroke="#164e82" stroke-width="3.5"/>
-        <path d="M 28 690 L 96 690 M 54 714 L 110 714" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
-        <ellipse cx="335" cy="1105" rx="108" ry="78" fill="#f7ecc8"/>
-        <ellipse cx="335" cy="1105" rx="99" ry="70" fill="#26a8f0" stroke="#164e82" stroke-width="3.5"/>
-        <path d="M 288 1094 L 352 1094 M 310 1118 L 366 1118" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
-      `,
-    },
-    B: {
-      bgTop: "#44b362", bgMid: "#6bd46e", bgBot: "#3aa156",
-      roadBorder: "#6b471e", roadFill: "#f6e4b2", roadCenter: "#fff7dc",
-      extraScenery: `
-        <!-- Lush Valley B Rainforest Bowl & Winding Stream -->
-        <path d="M 380 370 Q 210 520, 120 690 Q 40 860, 340 1040 Q 420 1130, 360 1330" fill="none" stroke="#f7ecc8" stroke-width="40" stroke-linecap="round"/>
-        <path d="M 380 370 Q 210 520, 120 690 Q 40 860, 340 1040 Q 420 1130, 360 1330" fill="none" stroke="#2aa8e8" stroke-width="28" stroke-linecap="round"/>
-        <path d="M 380 370 Q 210 520, 120 690 Q 40 860, 340 1040 Q 420 1130, 360 1330" fill="none" stroke="#a6f0ff" stroke-width="5" stroke-dasharray="14 26" stroke-linecap="round" opacity="0.72"/>
-      `,
-    },
-  };
-  const th = themes[courseCode] || themes.C;
-
-  // Stylized 2.5D anime tree clusters placed cleanly off the winding path
-  const treeCoords = [
-    [42,175,18],[346,155,20],[364,365,17],[46,375,19],[356,555,21],[42,580,17],
-    [352,865,19],[48,930,20],[354,1205,18],[48,1255,20],[342,1430,21],[58,1475,18],
-    [220,400,15],[188,750,16],[225,1070,15],[155,1375,16]
-  ];
-  const treesSvg = treeCoords.map(([tx, ty, r]) => `
-    <g>
-      <ellipse cx="${tx + 4}" cy="${ty + r * 0.72}" rx="${r * 0.9}" ry="${r * 0.45}" fill="#123d24" opacity="0.28"/>
-      <circle cx="${tx}" cy="${ty}" r="${r}" fill="#1b8245" stroke="#134529" stroke-width="3"/>
-      <circle cx="${tx - r * 0.28}" cy="${ty - r * 0.28}" r="${r * 0.56}" fill="#68e07c"/>
-    </g>
-  `).join("");
-
-  return `
-    <svg class="gc-saga-bg" viewBox="0 0 400 1660" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="sgBg" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="${th.bgTop}"/>
-          <stop offset="52%" stop-color="${th.bgMid}"/>
-          <stop offset="100%" stop-color="${th.bgBot}"/>
-        </linearGradient>
-      </defs>
-      <rect width="400" height="1660" fill="url(#sgBg)"/>
-      <!-- Soft mowed diagonal golf stripes -->
-      <g opacity="0.09" stroke="#ffffff" stroke-width="28">
-        <line x1="-60" y1="150" x2="460" y2="50"/>
-        <line x1="-60" y1="340" x2="460" y2="240"/>
-        <line x1="-60" y1="530" x2="460" y2="430"/>
-        <line x1="-60" y1="720" x2="460" y2="620"/>
-        <line x1="-60" y1="910" x2="460" y2="810"/>
-        <line x1="-60" y1="1100" x2="460" y2="1000"/>
-        <line x1="-60" y1="1290" x2="460" y2="1190"/>
-        <line x1="-60" y1="1480" x2="460" y2="1380"/>
-      </g>
-      ${th.extraScenery}
-      <!-- Winding Candy-Crush Fairway Cobblestone Trail! -->
-      <path d="${pathD}" fill="none" stroke="rgba(16, 42, 28, 0.25)" stroke-width="42" stroke-linecap="round" transform="translate(0, 6)"/>
-      <path d="${pathD}" fill="none" stroke="${th.roadBorder}" stroke-width="38" stroke-linecap="round"/>
-      <path d="${pathD}" fill="none" stroke="${th.roadFill}" stroke-width="30" stroke-linecap="round"/>
-      <path d="${pathD}" fill="none" stroke="${th.roadCenter}" stroke-width="6" stroke-dasharray="14 14" stroke-linecap="round" opacity="0.9"/>
-      ${treesSvg}
-    </svg>
-  `;
-}
+const SAGA_MAP_IMG = {
+  C: "/assets/maps/saga_map_c.webp?v=20261228h",
+  A: "/assets/maps/saga_map_a.webp?v=20261228h",
+  B: "/assets/maps/saga_map_b.webp?v=20261228h",
+};
 
 function getCourseBannerIconSvg(code) {
   if (code === "C") {
@@ -1143,9 +1046,6 @@ function render27HoleModal() {
     }).join("");
 
     const miniScore = sc ? `<span class="gc-sn-score-mini">${formatToPar(diff)}</span>` : "";
-    const crown = h.signature
-      ? `<img class="gc-sn-crown-img" src="/assets/icons/saga_crown.webp" alt="" width="34" height="34" decoding="async" />`
-      : "";
     const playPin = isCur ? `<span class="gc-sn-play-pin">${lang === "th" ? "ด่านนี้!" : "PLAY!"}</span>` : "";
 
     return `
@@ -1153,7 +1053,6 @@ function render27HoleModal() {
         ${playPin}
         <div class="gc-sn-stars">${starsHtml}</div>
         <div class="gc-sn-orb">
-          ${crown}
           <span class="gc-sn-code">${h.id}</span>
           ${miniScore}
         </div>
@@ -1162,8 +1061,9 @@ function render27HoleModal() {
     `;
   }).join("");
 
+  const mapSrc = SAGA_MAP_IMG[activeCourseTab] || SAGA_MAP_IMG.C;
   world.innerHTML = `
-    ${buildSagaScenerySvg(activeCourseTab)}
+    <img class="gc-saga-bg" src="${mapSrc}" alt="" decoding="async" draggable="false" />
     <div class="gc-saga-banner" style="top:18px">${getCourseBannerIconSvg(activeCourseTab)}<span>${courseBannerTxt}</span></div>
     ${nodesHtml}
     <img class="gc-saga-clubhouse" src="/assets/icons/saga_clubhouse.webp" alt="Kaeng Krachan Clubhouse" width="168" height="116" decoding="async" />
