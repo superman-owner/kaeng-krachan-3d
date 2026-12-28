@@ -1,42 +1,41 @@
 // ============================================================================
-// GOLF CLASH PULL-BACK THUMB SLING & PENDULUM NEEDLE WIDGET (60FPS CANVAS2D)
-// One-Thumb Portrait Control:
-//   1. Press & Pull the 3D-shaded Golf Ball DOWN toward the glowing center ring = POWER
-//   2. Drag LEFT / RIGHT while pulling = REAL DRAW / FADE CURL (live bending arrow!)
-//   3. Pull past center ring = OVERPOWER (+10% distance with faster shaking needle)
-//   4. Release right when the swinging white needle hits GOLD CENTER = PERFECT SHOT!
-//   5. Slide back UP above start zone = Cancel shot safely without penalty!
+// GOLF CLASH PULL-BACK THUMB SLING & BEVELED FAN METER (60FPS CANVAS2D)
+// Authentic Mobile Golf Game Feel:
+//   - Floating transparently directly over 3D grass (zero dark box behind it)
+//   - Large pulsing cyan-gold target ring + 3D dimpled golf ball handle
+//   - Wide beveled Golf Clash accuracy fan (Red -> Orange -> Yellow -> Bullseye)
+//   - Live bending curl arrows when dragging left/right (Fade / Draw)
+//   - Overpower red energy pulse + spark shake past 100%
 // ============================================================================
 
 export class GolfClashSling {
   constructor(canvas, callbacks) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
-    this.cb = callbacks; // { onPullChange({active, power, curl, overpower}), onRelease({power, curl, needleErr, tag, isPerfect}), onCancel() }
+    this.cb = callbacks;
 
     this.enabled = false;
     this.isPutter = false;
     this.needleSpeed = 1.1;
 
-    // Geometry in logical CSS pixels (300 x 250 canvas floating bottom-center!)
-    this.W = 300;
-    this.H = 250;
+    this.W = 340;
+    this.H = 268;
     this.cx = this.W * 0.5;
-    this.restY = 104;     // Initial ball resting Y (top of pull zone)
-    this.fullPowerY = 186; // Center of glowing cyan-gold 100% power ring (82px pull)
-    this.maxPullY = 216;   // Overpower bottom limit (+30px past 100%)
-    this.maxCurlX = 88;    // Max horizontal curl drag left/right
+    this.restY = 112;
+    this.fullPowerY = 196;
+    this.maxPullY = 230;
+    this.maxCurlX = 96;
 
-    // Live interaction state
     this.dragging = false;
     this.pointerId = null;
     this.ballX = this.cx;
     this.ballY = this.restY;
-    this.powerRatio = 0;   // 0..1.12
-    this.curlRatio = 0;    // -1..+1 (negative = dragged left -> fade right; positive = dragged right -> draw left)
-    this.needlePos = 0;    // -1..+1
+    this.powerRatio = 0;
+    this.curlRatio = 0;
+    this.needlePos = 0;
     this.needleDir = 1;
-    this.pulseClock = 0;
+    this.clock = 0;
+    this.burstFlash = 0; // 0..1 celebratory flash ring on release
 
     this.resize();
     this.bindEvents();
@@ -83,13 +82,12 @@ export class GolfClashSling {
       if (!this.enabled) return;
       const pt = this.getLocalPt(e);
       const dist = Math.hypot(pt.x - this.cx, pt.y - this.restY);
-      // Generous ergonomic thumb grab area around the golf ball & target ring
-      if (dist <= 62 || (pt.y >= this.restY - 26 && Math.abs(pt.x - this.cx) <= 72)) {
+      if (dist <= 68 || (pt.y >= this.restY - 26 && Math.abs(pt.x - this.cx) <= 78)) {
         e.preventDefault();
         e.stopPropagation();
         this.dragging = true;
         this.pointerId = e.pointerId;
-        this.needlePos = -0.35;
+        this.needlePos = -0.32;
         this.needleDir = 1;
         this.canvas.setPointerCapture?.(e.pointerId);
         this.updateDragPoint(pt);
@@ -110,7 +108,6 @@ export class GolfClashSling {
       this.dragging = false;
       this.pointerId = null;
 
-      // If user slid ball back UP into cancel zone (< 16% pull), cancel cleanly!
       if (this.powerRatio < 0.16) {
         this.reset();
         this.cb.onCancel?.();
@@ -122,11 +119,12 @@ export class GolfClashSling {
       let tag = "good";
       let effectiveErr = this.needlePos;
 
-      if (absErr <= 0.115) {
+      if (absErr <= 0.125) {
         isPerfect = true;
         tag = "perfect";
-        effectiveErr = 0; // Pure gold center bullseye!
-      } else if (absErr <= 0.36) {
+        effectiveErr = 0;
+        this.burstFlash = 1.0;
+      } else if (absErr <= 0.38) {
         tag = this.needlePos < 0 ? "greatLeft" : "greatRight";
       }
 
@@ -155,7 +153,6 @@ export class GolfClashSling {
     const pullPx = Math.max(0, clampedY - this.restY);
     const fullSpan = this.fullPowerY - this.restY;
 
-    // 0 -> 1.0 at center target circle; 1.0 -> 1.12 in Overpower zone below!
     if (pullPx <= fullSpan) {
       this.powerRatio = pullPx / fullSpan;
     } else {
@@ -163,7 +160,6 @@ export class GolfClashSling {
       this.powerRatio = 1.0 + extra * 0.12;
     }
 
-    // Horizontal curl disabled when putting for surgical straight putts
     if (this.isPutter) {
       this.ballX = this.cx;
       this.curlRatio = 0;
@@ -182,216 +178,245 @@ export class GolfClashSling {
     });
   }
 
-  /**
-   * Advances pendulum needle & draws the Golf Clash Pull-Back Sling canvas every frame.
-   */
   render(dt) {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.W, this.H);
     if (!this.enabled) return;
 
-    this.pulseClock += dt;
+    this.clock += dt;
+    if (this.burstFlash > 0) this.burstFlash = Math.max(0, this.burstFlash - dt * 3.5);
 
-    // Advance oscillating Golf Clash pendulum needle while thumb is pulled back
     if (this.dragging && this.powerRatio >= 0.16) {
-      const overMult = this.powerRatio > 1.02 ? 1.55 : 1.0;
-      const spd = 2.05 * this.needleSpeed * overMult;
+      const overMult = this.powerRatio > 1.02 ? 1.52 : 1.0;
+      const spd = 2.0 * this.needleSpeed * overMult;
       this.needlePos += this.needleDir * spd * dt;
       if (this.needlePos >= 1.0) { this.needlePos = 1.0; this.needleDir = -1; }
       if (this.needlePos <= -1.0) { this.needlePos = -1.0; this.needleDir = 1; }
     }
 
-    const isOverpower = this.dragging && this.powerRatio > 1.02;
-    const shakeX = isOverpower ? (Math.random() - 0.5) * 4.5 : 0;
-    const shakeY = isOverpower ? (Math.random() - 0.5) * 3.0 : 0;
+    const isOver = this.dragging && this.powerRatio > 1.02;
+    const isNearFull = this.dragging && this.powerRatio >= 0.90 && this.powerRatio <= 1.04;
+    const shakeX = isOver ? (Math.random() - 0.5) * 5.0 : 0;
+    const shakeY = isOver ? (Math.random() - 0.5) * 3.5 : 0;
 
     // ------------------------------------------------------------------------
-    // 1. CURVED PENDULUM TIMING ARC (Golf Clash signature arc above the ball!)
+    // 1. GOLF CLASH WIDE BEVELED FAN ACCURACY METER (Matches App Store Frame 1!)
     // ------------------------------------------------------------------------
     if (this.dragging && this.powerRatio >= 0.16) {
-      const arcCx = this.cx;
-      const arcCy = 152;
-      const arcR = 96;
-      const span = 0.72; // radians half-sweep (~41 deg each side)
-      const startA = -Math.PI * 0.5 - span;
-      const endA = -Math.PI * 0.5 + span;
+      const fx = this.cx;
+      const fy = 178;
+      const rOuter = 132;
+      const rInner = 86;
+      const span = 0.78;
+      const mid = -Math.PI * 0.5;
+      const a0 = mid - span;
+      const a1 = mid + span;
 
-      // Dark subtle backing arc for razor contrast against bright grass
       ctx.save();
+      // Fan silhouette path (thick curved wing shape!)
       ctx.beginPath();
-      ctx.arc(arcCx, arcCy, arcR, startA - 0.03, endA + 0.03);
-      ctx.lineWidth = 22;
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "rgba(13, 25, 20, 0.78)";
+      ctx.arc(fx, fy, rOuter, a0, a1);
+      ctx.arc(fx, fy, rInner, a1, a0, true);
+      ctx.closePath();
+
+      // Vibrant Golf Clash Fan Gradient (Red -> Orange -> Yellow -> Lime-Gold -> Yellow -> Orange -> Red)
+      const g = ctx.createLinearGradient(fx - 102, fy - rOuter, fx + 102, fy - rOuter);
+      g.addColorStop(0.00, "#e23a2c");
+      g.addColorStop(0.24, "#f48824");
+      g.addColorStop(0.42, "#f8db3c");
+      g.addColorStop(0.50, "#9be84d");
+      g.addColorStop(0.58, "#f8db3c");
+      g.addColorStop(0.76, "#f48824");
+      g.addColorStop(1.00, "#e23a2c");
+      ctx.fillStyle = g;
+      ctx.fill();
+
+      // Crisp glossy white inner rim + dark sports outline
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "rgba(11, 24, 18, 0.82)";
       ctx.stroke();
 
-      // Color zones matching Golf Clash precision accuracy bands: Red -> Amber -> Gold Center
-      const drawBand = (a0, a1, color, lw = 15) => {
-        ctx.beginPath();
-        ctx.arc(arcCx, arcCy, arcR, a0, a1);
-        ctx.lineWidth = lw;
-        ctx.lineCap = "butt";
-        ctx.strokeStyle = color;
-        ctx.stroke();
-      };
-      const mid = -Math.PI * 0.5;
-      drawBand(startA, endA, "#d94e3b", 15);
-      drawBand(mid - span * 0.62, mid + span * 0.62, "#e59a38", 15);
-      drawBand(mid - span * 0.36, mid + span * 0.36, "#eed15d", 15);
-      // Center Gold Bullseye Sweet-Spot
-      drawBand(mid - span * 0.115, mid + span * 0.115, "#f8e48c", 17);
-
-      // Center Bullseye Dot on top of arc
-      const bx = arcCx;
-      const by = arcCy - arcR;
+      // Center Bullseye Target Ring right inside the fan crown!
+      const bullY = fy - (rOuter + rInner) * 0.5;
       ctx.beginPath();
-      ctx.arc(bx, by, 7.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#c6a463";
+      ctx.arc(fx, bullY, 15, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(fx, bullY, 11.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#1c89e8";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(fx, bullY, 6.2, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffd53d";
+      ctx.fill();
+
+      // Bold Tapered White Golf Clash Arrow Pointer Needle
+      const nAng = mid + this.needlePos * span;
+      const tipX = fx + Math.cos(nAng) * (rOuter + 8);
+      const tipY = fy + Math.sin(nAng) * (rOuter + 8);
+      const baseX = fx + Math.cos(nAng) * (rInner - 14);
+      const baseY = fy + Math.sin(nAng) * (rInner - 14);
+      const perpX = -Math.sin(nAng);
+      const perpY = Math.cos(nAng);
+
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(baseX + perpX * 6.5, baseY + perpY * 6.5);
+      ctx.lineTo(baseX - perpX * 6.5, baseY - perpY * 6.5);
+      ctx.closePath();
+      ctx.fillStyle = Math.abs(this.needlePos) <= 0.125 ? "#fff6a8" : "#ffffff";
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = "#f3efe6";
+      ctx.strokeStyle = "#0b1a14";
       ctx.stroke();
 
-      // Oscillating White Pointer Needle
-      const nAng = mid + this.needlePos * span;
-      const nx0 = arcCx + Math.cos(nAng) * (arcR - 22);
-      const ny0 = arcCy + Math.sin(nAng) * (arcR - 22);
-      const nx1 = arcCx + Math.cos(nAng) * (arcR + 15);
-      const ny1 = arcCy + Math.sin(nAng) * (arcR + 15);
-      ctx.beginPath();
-      ctx.moveTo(nx0, ny0);
-      ctx.lineTo(nx1, ny1);
-      ctx.lineWidth = 4.5;
-      ctx.lineCap = "round";
-      ctx.strokeStyle = Math.abs(this.needlePos) <= 0.115 ? "#f8e48c" : "#ffffff";
-      ctx.stroke();
-
-      // Live Power % & Overpower readout right under the arc
-      ctx.font = "600 12px 'IBM Plex Mono', monospace";
+      // Bold Outlined Sports Power Label
+      ctx.font = "800 13px 'Inter', 'Anuphan', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillStyle = isOverpower ? "#f26d5b" : "#f3efe6";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(8, 18, 14, 0.9)";
       const pct = Math.round(this.powerRatio * 100);
-      ctx.fillText(isOverpower ? `OVERPOWER ${pct}%` : `${pct}% POWER`, this.cx, 88);
+      const txt = isOver ? `OVERPOWER ${pct}%` : `${pct}%`;
+      ctx.strokeText(txt, fx, fy - rInner + 20);
+      ctx.fillStyle = isOver ? "#ff6854" : "#ffffff";
+      ctx.fillText(txt, fx, fy - rInner + 20);
       ctx.restore();
     }
 
     // ------------------------------------------------------------------------
-    // 2. TARGET POWER RING (Glows Gold when locked at 100% power!)
+    // 2. PULSING TURQUOISE-CYAN GOLF CLASH POWER TARGET RING
     // ------------------------------------------------------------------------
-    const ringR = 30;
-    const isNearFull = this.dragging && this.powerRatio >= 0.92 && this.powerRatio <= 1.03;
+    const pulse = 1.0 + Math.sin(this.clock * 4.5) * 0.05;
+    const ringR = 34 * (this.dragging ? 1.0 : pulse);
     ctx.save();
-    // Subtle translucent ring fill
+
+    // Outer translucent electric cyan / red energy halo ring
+    ctx.beginPath();
+    ctx.arc(this.cx, this.fullPowerY, ringR + 8, 0, Math.PI * 2);
+    ctx.strokeStyle = isOver
+      ? "rgba(255, 84, 62, 0.55)"
+      : isNearFull
+        ? "rgba(86, 245, 224, 0.72)"
+        : "rgba(92, 232, 214, 0.34)";
+    ctx.lineWidth = isNearFull || isOver ? 7 : 5;
+    ctx.stroke();
+
+    // Main circular power socket
     ctx.beginPath();
     ctx.arc(this.cx, this.fullPowerY, ringR, 0, Math.PI * 2);
-    ctx.fillStyle = isOverpower
-      ? "rgba(217, 78, 59, 0.24)"
+    ctx.fillStyle = isOver
+      ? "rgba(226, 58, 44, 0.28)"
       : isNearFull
-        ? "rgba(198, 164, 99, 0.28)"
-        : "rgba(13, 25, 20, 0.42)";
+        ? "rgba(62, 230, 210, 0.30)"
+        : "rgba(9, 26, 22, 0.32)";
     ctx.fill();
-
-    ctx.lineWidth = isNearFull || isOverpower ? 3 : 2;
-    ctx.strokeStyle = isOverpower
-      ? "#e05543"
-      : isNearFull
-        ? "#f4d786"
-        : "rgba(243, 239, 230, 0.55)";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = isOver ? "#ff6b57" : isNearFull ? "#8afef0" : "#56e5d5";
     ctx.stroke();
 
-    // Inner reticle crosshairs inside target ring
-    ctx.strokeStyle = "rgba(243, 239, 230, 0.35)";
-    ctx.lineWidth = 1.2;
+    // Crisp target cross inside socket
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(this.cx - 8, this.fullPowerY);
-    ctx.lineTo(this.cx + 8, this.fullPowerY);
-    ctx.moveTo(this.cx, this.fullPowerY - 8);
-    ctx.lineTo(this.cx, this.fullPowerY + 8);
+    ctx.moveTo(this.cx - 9, this.fullPowerY);
+    ctx.lineTo(this.cx + 9, this.fullPowerY);
+    ctx.moveTo(this.cx, this.fullPowerY - 9);
+    ctx.lineTo(this.cx, this.fullPowerY + 9);
     ctx.stroke();
 
-    // Gentle downward guide chevrons when resting so user IMMEDIATELY knows to pull DOWN!
+    // Animated Downward Pull-Prompt Chevrons (when idle — zero text box needed!)
     if (!this.dragging) {
-      const bob = Math.sin(this.pulseClock * 3.8) * 3.5;
-      ctx.strokeStyle = "rgba(243, 239, 230, 0.72)";
-      ctx.lineWidth = 2;
+      const bob = Math.sin(this.clock * 4.2) * 4.0;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       for (let k = 0; k < 2; k++) {
         const cy = this.restY + 34 + k * 11 + bob;
+        ctx.globalAlpha = k === 0 ? 0.92 : 0.55;
         ctx.beginPath();
-        ctx.moveTo(this.cx - 8, cy - 4);
-        ctx.lineTo(this.cx, cy + 3);
-        ctx.lineTo(this.cx + 8, cy - 4);
+        ctx.moveTo(this.cx - 9, cy - 4);
+        ctx.lineTo(this.cx, cy + 4);
+        ctx.lineTo(this.cx + 9, cy - 4);
         ctx.stroke();
       }
-      ctx.font = "600 11px 'Anuphan', 'Inter', sans-serif";
+      ctx.globalAlpha = 1;
+      ctx.font = "700 12px 'Anuphan', 'Inter', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillStyle = "#f3efe6";
-      ctx.fillText(this.isPutter ? "ลากลงเพื่อพัตต์" : "ลากลูกถอยหลัง", this.cx, this.fullPowerY + 46);
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "rgba(8, 18, 14, 0.85)";
+      const prompt = this.isPutter ? "ลากลงเพื่อพัตต์" : "ลากลูกถอยหลังเพื่อตี";
+      ctx.strokeText(prompt, this.cx, this.fullPowerY + 52);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(prompt, this.cx, this.fullPowerY + 52);
     }
 
     // ------------------------------------------------------------------------
-    // 3. ELASTIC TENSION LINE & LIVE CURL INDICATOR ARROW
+    // 3. LIVE CURL BENDING ARROWS (LEFT = FADE, RIGHT = DRAW)
     // ------------------------------------------------------------------------
-    if (this.dragging && this.powerRatio > 0.08) {
+    if (this.dragging && this.powerRatio > 0.1) {
+      // Elastic cyan-gold tension tether
       ctx.beginPath();
       ctx.moveTo(this.cx, this.restY);
       ctx.lineTo(this.ballX + shakeX, this.ballY + shakeY);
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = isOverpower ? "#e05543" : "#c6a463";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = isOver ? "#ff6854" : "#70f5e6";
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Show Draw / Fade Curl Label when user drags horizontally!
       if (!this.isPutter && Math.abs(this.curlRatio) > 0.14) {
-        const curlPct = Math.round(Math.abs(this.curlRatio) * 100);
-        const dirTxt = this.curlRatio < 0 ? `FADE ↷ ${curlPct}%` : `↶ DRAW ${curlPct}%`;
-        ctx.font = "600 11px 'IBM Plex Mono', monospace";
+        const pct = Math.round(Math.abs(this.curlRatio) * 100);
+        const lbl = this.curlRatio < 0 ? `FADE ↷ ${pct}%` : `↶ DRAW ${pct}%`;
+        ctx.font = "800 12px 'Inter', sans-serif";
         ctx.textAlign = "center";
-        ctx.fillStyle = "#f4d786";
-        ctx.fillText(dirTxt, this.ballX, this.ballY + 38);
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = "rgba(8, 18, 14, 0.9)";
+        ctx.strokeText(lbl, this.ballX, this.ballY + 42);
+        ctx.fillStyle = "#ffd95c";
+        ctx.fillText(lbl, this.ballX, this.ballY + 42);
       }
     }
 
     // ------------------------------------------------------------------------
-    // 4. DRAGGABLE 3D-SHADED GOLF BALL HANDLE
+    // 4. TACTILE 3D-SHADED DIMPLED GOLF BALL HANDLE
     // ------------------------------------------------------------------------
     const bx = this.ballX + shakeX;
     const by = this.ballY + shakeY;
-    const bRad = this.dragging ? 25 : 23;
+    const bRad = this.dragging ? 28 : 26;
 
-    // Subtle elevation shadow under handle
+    // Grounded drop shadow
     ctx.beginPath();
-    ctx.arc(bx, by + 3, bRad, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.arc(bx, by + 4, bRad, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
     ctx.fill();
 
-    // Matte-lit spherical golf ball shading
-    const grad = ctx.createRadialGradient(bx - 7, by - 8, 3, bx, by, bRad);
-    grad.addColorStop(0, "#ffffff");
-    grad.addColorStop(0.65, "#ece9e1");
-    grad.addColorStop(1, "#b8b4aa");
+    // 3D glossy golf ball gradient
+    const bg = ctx.createRadialGradient(bx - 8, by - 9, 3, bx, by, bRad);
+    bg.addColorStop(0.0, "#ffffff");
+    bg.addColorStop(0.62, "#f2f2ee");
+    bg.addColorStop(1.0, "#b8bec4");
     ctx.beginPath();
     ctx.arc(bx, by, bRad, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
+    ctx.fillStyle = bg;
     ctx.fill();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = this.dragging ? "#c6a463" : "rgba(13, 25, 20, 0.45)";
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = isOver ? "#ff6854" : this.dragging ? "#56e5d5" : "rgba(12, 30, 24, 0.55)";
     ctx.stroke();
 
-    // Crisp subtle dimple dots + KK stamp on the golf ball
-    ctx.fillStyle = "rgba(13, 25, 20, 0.14)";
-    const dimples = [[-9, -6], [0, -10], [9, -6], [-11, 3], [11, 3], [-6, 10], [6, 10]];
+    // Dimples + athletic gold-emerald KKCC emblem stamp
+    ctx.fillStyle = "rgba(22, 42, 36, 0.13)";
+    const dimples = [[-10, -7], [0, -12], [10, -7], [-12, 3], [12, 3], [-7, 11], [7, 11]];
     for (const [dx, dy] of dimples) {
       ctx.beginPath();
-      ctx.arc(bx + dx, by + dy, 2.0, 0, Math.PI * 2);
+      ctx.arc(bx + dx, by + dy, 2.3, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.font = "600 9px 'IBM Plex Mono', monospace";
+    ctx.font = "800 9.5px 'Inter', sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#0d1914";
+    ctx.fillStyle = "#0e3b2b";
     ctx.fillText("KKCC", bx, by + 1);
     ctx.restore();
   }

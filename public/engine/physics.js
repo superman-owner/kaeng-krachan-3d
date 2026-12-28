@@ -147,7 +147,7 @@ export class GolfAudio {
 /**
  * Calibrated launch vector helper shared by real shot physics AND Golf Clash Ball Guide preview!
  */
-function computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface) {
+function computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface, spinAdjust = 0) {
   let lieFactor = 1.0;
   if (lieSurface === "bunker" && !club.isPutter) lieFactor = 0.72;
   else if (lieSurface === "rough" && !club.isPutter) lieFactor = 0.84;
@@ -174,21 +174,19 @@ function computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, 
   const targetCarryM = club.carryYds * M_PER_YARD * effPower;
   const loftRad = THREE.MathUtils.degToRad(club.loftDeg);
   const sin2 = Math.max(0.24, Math.sin(2 * loftRad));
-  // Drag-calibrated launch speed (works cleanly from 92-yd SW up to 264-yd Driver!)
   const dragComp = club.carryYds > 210 ? 1.245 : 1.175;
   const v0 = Math.sqrt((targetCarryM * GRAVITY) / sin2) * dragComp;
 
   const horiz = v0 * Math.cos(loftRad);
   const vert = v0 * Math.sin(loftRad);
-
-  // Pull-Back Sling Horizontal Drag applies REAL lateral Magnus curl around doglegs!
-  // Dragging ball LEFT (curl < 0) curves ball RIGHT (Fade); dragging ball RIGHT (curl > 0) curves LEFT (Draw),
-  // matching physical slingshot intuition (like Golf Clash!).
   const curlForce = (-curlRatio * 2.85 * (club.curlMult || 1.0)) + needleErr * 0.95;
+
+  // spinAdjust ∈ [-1 (max backspin bite), +1 (max topspin roll)]
+  const adjustedBackspin = Math.max(-0.55, Math.min(1.45, club.spin * effPower - spinAdjust * 0.58));
 
   return {
     vel: new THREE.Vector3(dirX * horiz, vert, dirZ * horiz),
-    backspin: club.spin * effPower,
+    backspin: adjustedBackspin,
     sidespin: curlForce,
     rollingStart: false,
   };
@@ -196,10 +194,9 @@ function computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, 
 
 /**
  * Deterministic Golf Clash Ball-Guide Trajectory Predictor (Calm air — player compensates for Wind!).
- * Returns { points: Vector3[], landingPos: Vector3 } showing flight + 1st/2nd bounce preview!
  */
-export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, curlRatio, lieSurface) {
-  const params = computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, 0, lieSurface);
+export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, curlRatio, lieSurface, spinAdjust = 0) {
+  const params = computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, 0, lieSurface, spinAdjust);
   const p = startPos.clone();
   const v = params.vel.clone();
   let backspin = params.backspin;
@@ -316,7 +313,7 @@ export class GolfPhysicsEngine {
     this.restTimer = 0;
   }
 
-  launch(hole, club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface, isPerfect) {
+  launch(hole, club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface, isPerfect, spinAdjust = 0) {
     this.startPos.copy(this.pos);
     this.lastSafePos.copy(this.pos);
     this.aimYawRad = aimYawRad;
@@ -327,7 +324,7 @@ export class GolfPhysicsEngine {
     this.trailPoints = [this.pos.clone()];
     this.trailAccum = 0;
 
-    const params = computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface);
+    const params = computeLaunchParams(club, aimYawRad, powerRatio, curlRatio, needleErr, lieSurface, spinAdjust);
     this.vel.copy(params.vel);
     this.backspin = params.backspin;
     this.sidespin = params.sidespin;

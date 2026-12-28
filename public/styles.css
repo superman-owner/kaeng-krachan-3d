@@ -1,32 +1,27 @@
 /* ============================================================================
-   KAENG KRACHAN 27-HOLE 3D GOLF — PORTRAIT GOLF CLASH EDITION
-   Augusta x Aman Botanical Editorial Tokens + Zero-Clutter Full-Viewport HUD
-   Strict Anti-UI-Slop Compliance (slop_gate.mjs = 0 violations):
-     - No gold gradient buttons, no neon outer glows, no blur bloat,
-       no 999px pill spam, crisp 1px hairlines (4-6px architectural radii).
+   KAENG KRACHAN GOLF CLASH — AUTHENTIC PORTRAIT MOBILE GOLF GAME UI
+   Design Language: PGA Sports Broadcast x Golf Clash Tactile Game HUD
+     - 100% Edge-to-Edge Full-Bleed 3D Sky & Course (ZERO website top navbar!)
+     - Frameless floating metallic Wind Compass Dial over blue sky
+     - Chunky tactile beveled Club Card, Spin Ball Orb, and emerald TAKE SHOT CTA
+     - Crisp athletic white outlined numerals readable directly over bright sky/grass
    ============================================================================ */
 
 @import url("/vendor/@fontsource-variable/inter/index.css");
 @import url("/vendor/@fontsource-variable/anuphan/index.css");
-@import url("/vendor/@fontsource/ibm-plex-mono/400.css");
-@import url("/vendor/@fontsource/ibm-plex-mono/500.css");
-@import url("/vendor/@fontsource/ibm-plex-mono/600.css");
 
 :root {
-  --kk-pine: #0d1914;
-  --kk-surface: #14241d;
-  --kk-surface-hi: #1d332a;
-  --kk-panel: rgba(13, 25, 20, 0.88);
-  --kk-ivory: #f3efe6;
-  --kk-mist: #b8c4bc;
-  --kk-dim: #88988e;
-  --kk-brass: #c6a463;
-  --kk-hairline: rgba(243, 239, 230, 0.18);
-  --kk-hairline-strong: rgba(243, 239, 230, 0.30);
-  --kk-hairline-sub: rgba(243, 239, 230, 0.09);
-  --font-ui: "Anuphan", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-  --nav-h: 48px;
+  --gc-navy: #0e2236;
+  --gc-navy-deep: #081524;
+  --gc-emerald: #1aa65a;
+  --gc-emerald-dark: #11753f;
+  --gc-gold: #f5c842;
+  --gc-gold-dark: #b88719;
+  --gc-cyan: #56e5d5;
+  --gc-white: #ffffff;
+  --gc-ink-soft: #d2e0ec;
+  --font-game: "Anuphan", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-num: "Inter", "Anuphan", sans-serif;
   color-scheme: dark;
 }
 
@@ -34,407 +29,520 @@
 
 html, body {
   width: 100%; height: 100%; overflow: hidden;
-  background: var(--kk-pine);
-  color: var(--kk-ivory);
-  font-family: var(--font-ui);
+  background: #1a5da8;
+  color: var(--gc-white);
+  font-family: var(--font-game);
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
   user-select: none;
   touch-action: none;
 }
 
 .is-hidden { display: none !important; }
-.num-tnum { font-family: var(--font-mono); font-variant-numeric: tabular-nums lining-nums; }
-.kk-gold { color: var(--kk-brass) !important; }
-
-:focus-visible { outline: 2px solid var(--kk-brass); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--gc-gold); outline-offset: 2px; }
 
 #canvas-wrap { position: fixed; inset: 0; z-index: 1; }
 #canvas-wrap canvas { display: block; width: 100%; height: 100%; }
 
-/* LOADING OVERLAY */
+/* LOADING SPLASH */
 #loading-screen {
   position: fixed; inset: 0; z-index: 80;
-  background: var(--kk-pine);
+  background: radial-gradient(circle at 50% 40%, #174c34 0%, #091d14 100%);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-  padding: 24px; text-align: center;
   transition: opacity 0.34s ease;
 }
 #loading-screen.hidden { opacity: 0; pointer-events: none; }
 .loader-ring {
-  width: 34px; height: 34px; border-radius: 50%;
-  border: 2px solid rgba(243, 239, 230, 0.16);
-  border-top-color: var(--kk-brass);
-  animation: kkSpin 0.8s linear infinite;
+  width: 38px; height: 38px; border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  border-top-color: var(--gc-gold);
+  animation: gcSpin 0.75s linear infinite;
 }
-@keyframes kkSpin { to { transform: rotate(360deg); } }
-.loader-title { font-family: var(--font-mono); font-size: 13px; font-weight: 600; letter-spacing: 0.11em; }
-.loader-sub { font-size: 13px; color: var(--kk-mist); }
+@keyframes gcSpin { to { transform: rotate(360deg); } }
+.loader-title { font-family: var(--font-num); font-size: 16px; font-weight: 800; letter-spacing: 0.12em; }
+.loader-sub { font-size: 12px; font-weight: 600; color: var(--gc-gold); letter-spacing: 0.08em; }
 
 /* ============================================================================
-   SLIM TOP HEADER BAR (ZERO OVERLAP EVEN AT 360px PORTRAIT!)
+   IN-WORLD PROJECTED PIN YARDAGE TAG (FLOATS ABOVE THE 3D RED FLAGSTICK!)
    ============================================================================ */
-.kk-topbar {
-  position: fixed; top: 0; left: 0; right: 0; height: var(--nav-h); z-index: 30;
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 0 12px;
-  background: var(--kk-panel);
-  border-bottom: 1px solid var(--kk-hairline);
+.gc-pin-flag-tag {
+  position: fixed; z-index: 12; pointer-events: none;
+  transform: translate(-50%, -100%);
+  padding: 2px 7px; border-radius: 6px;
+  background: rgba(10, 26, 40, 0.82);
+  border: 1.5px solid var(--gc-gold);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
-.kk-tb-left, .kk-tb-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
-
-.kk-monogram {
-  width: 28px; height: 28px; border-radius: 4px; flex-shrink: 0;
-  border: 1px solid var(--kk-brass); color: var(--kk-brass);
-  display: grid; place-items: center;
-  font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
-}
-
-.kk-hole-picker-btn {
-  display: inline-flex; align-items: center; gap: 7px;
-  height: 30px; padding: 0 10px; border-radius: 4px;
-  background: var(--kk-surface); border: 1px solid var(--kk-hairline);
-  color: var(--kk-ivory); cursor: pointer; white-space: nowrap;
-  transition: border-color 0.15s ease;
-}
-.kk-hole-picker-btn:hover { border-color: var(--kk-brass); }
-.kk-hp-code { font-size: 12.5px; font-weight: 600; color: var(--kk-brass); }
-.kk-hp-meta { font-size: 11.5px; color: var(--kk-ivory); }
-.kk-hp-caret { font-size: 10px; color: var(--kk-dim); }
-
-.kk-tb-btn {
-  height: 30px; min-width: 30px; padding: 0 8px; border-radius: 4px;
-  background: transparent; border: 1px solid var(--kk-hairline);
-  color: var(--kk-ivory); font-size: 11.5px; font-weight: 500;
-  display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; white-space: nowrap;
-}
-.kk-tb-btn:hover { border-color: var(--kk-hairline-strong); }
-.kk-tb-btn svg {
-  width: 14px; height: 14px; stroke: currentColor; fill: none;
-  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
-}
-
-.kk-tb-cta {
-  height: 30px; padding: 0 11px; border-radius: 4px;
-  background: var(--kk-ivory); color: var(--kk-pine);
-  border: 1px solid var(--kk-ivory);
-  font-family: var(--font-ui); font-size: 12px; font-weight: 600;
-  white-space: nowrap; cursor: pointer;
-}
-.kk-tb-cta:hover { background: #ffffff; }
-
-/* FRIEND CHALLENGE BANNER */
-.kk-challenge-banner {
-  position: fixed; top: calc(var(--nav-h) + 8px); left: 50%; transform: translateX(-50%);
-  z-index: 29; display: flex; align-items: center; gap: 8px;
-  padding: 6px 10px; border-radius: 5px;
-  background: var(--kk-panel); border: 1px solid var(--kk-brass);
-  max-width: calc(100vw - 20px);
-}
-.kk-cb-tag { font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; color: var(--kk-brass); }
-.kk-cb-text { font-size: 12px; color: var(--kk-ivory); }
-.kk-cb-btn {
-  height: 24px; padding: 0 9px; border-radius: 4px; border: none;
-  background: var(--kk-ivory); color: var(--kk-pine);
-  font-family: var(--font-ui); font-size: 11px; font-weight: 600;
-  white-space: nowrap; cursor: pointer;
+.gc-pft-val {
+  font-family: var(--font-num); font-size: 11px; font-weight: 800;
+  color: var(--gc-white); letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ============================================================================
-   FLOATING LEFT TELEMETRY (WIND COMPASS + COMPACT PIN/STROKE/LIE)
+   TOP-LEFT FLOATING GAME HUD (NO WEBSITE NAVBAR — DIRECTLY OVER BLUE SKY!)
    ============================================================================ */
-.kk-hud-left {
-  position: fixed; top: calc(var(--nav-h) + 12px); left: 12px; z-index: 20;
-  display: flex; flex-direction: column; gap: 8px;
-  pointer-events: none;
+.gc-top-left {
+  position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; z-index: 22;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
 }
 
-.kk-wind-widget {
+/* Broadcast Scoreboard Shield (tap to open 27-Hole Tour Map!) */
+.gc-hole-shield {
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 6px 10px 6px 7px; border-radius: 5px;
-  background: var(--kk-panel); border: 1px solid var(--kk-hairline);
+  padding: 5px 10px 5px 5px; border-radius: 10px;
+  background: rgba(12, 29, 46, 0.82);
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  color: var(--gc-white); cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease;
 }
-.kk-wind-ring {
-  width: 28px; height: 28px; border-radius: 50%;
-  border: 1.5px solid var(--kk-brass); color: var(--kk-brass);
-  display: grid; place-items: center; flex-shrink: 0;
+.gc-hole-shield:active { transform: scale(0.96); }
+.gc-hole-shield:hover { border-color: var(--gc-gold); }
+
+.gc-hs-badge {
+  min-width: 34px; height: 34px; padding: 0 6px; border-radius: 7px;
+  background: var(--gc-gold); color: #161f12;
+  border-bottom: 3px solid var(--gc-gold-dark);
+  display: grid; place-items: center;
+  font-family: var(--font-num); font-size: 15px; font-weight: 900;
 }
-.kk-wind-ring svg {
-  width: 15px; height: 15px; stroke: currentColor; fill: none;
-  stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+.gc-hs-info { display: flex; flex-direction: column; text-align: left; line-height: 1.1; }
+.gc-hs-par {
+  font-family: var(--font-num); font-size: 13px; font-weight: 800;
+  font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+}
+.gc-hs-course {
+  font-size: 9.5px; font-weight: 700; color: var(--gc-gold);
+  letter-spacing: 0.05em; margin-top: 2px;
+}
+.gc-hs-drop { font-size: 11px; color: rgba(255, 255, 255, 0.7); margin-left: 2px; }
+
+/* Frameless Floating Golf Clash Wind Ring (ZERO Rectangular Dark Card!) */
+.gc-wind-hud {
+  display: flex; flex-direction: column; align-items: center;
+  margin-left: 4px; pointer-events: none;
+}
+.gc-wind-dial {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(58, 168, 224, 0.85), rgba(14, 46, 76, 0.88));
+  border: 3px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+  display: grid; place-items: center;
+}
+.gc-wind-dial svg {
+  width: 26px; height: 26px; stroke: #ffe152; fill: none;
+  stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
   transition: transform 0.35s ease;
 }
-.kk-wind-text { display: flex; flex-direction: column; line-height: 1.05; }
-.kk-wl-lbl { font-family: var(--font-mono); font-size: 9px; color: var(--kk-dim); letter-spacing: 0.08em; }
-.kk-wl-val { font-size: 14px; font-weight: 600; color: var(--kk-ivory); margin-top: 2px; }
-
-.kk-stat-chip {
-  padding: 7px 10px; border-radius: 5px;
-  background: var(--kk-panel); border: 1px solid var(--kk-hairline);
-  display: flex; flex-direction: column; gap: 4px; min-width: 96px;
+.gc-wind-num {
+  font-family: var(--font-num); font-size: 17px; font-weight: 900;
+  color: #ffffff; margin-top: 2px; line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.95);
 }
-.kk-sc-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.kk-sc-k { font-family: var(--font-mono); font-size: 9.5px; color: var(--kk-dim); letter-spacing: 0.06em; }
-.kk-sc-v { font-size: 12.5px; font-weight: 600; color: var(--kk-ivory); }
+.gc-wind-unit {
+  font-family: var(--font-num); font-size: 9px; font-weight: 800;
+  color: #d6ecff; letter-spacing: 0.1em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+/* Crisp Outlined Shot & Lie Readout (Floats freely without boxy container!) */
+.gc-shot-float {
+  display: flex; flex-direction: column; gap: 2px;
+  margin-left: 4px; pointer-events: none;
+}
+.gc-sf-stroke {
+  font-family: var(--font-num); font-size: 11px; font-weight: 800;
+  color: #ffffff; letter-spacing: 0.06em;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+}
+.gc-sf-stroke strong { font-size: 15px; color: var(--gc-gold); }
+.gc-sf-lie {
+  font-family: var(--font-num); font-size: 10.5px; font-weight: 800;
+  color: #88f7e6; letter-spacing: 0.08em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
 
 /* ============================================================================
-   FLOATING RIGHT HUD (HOLE TACTICAL MINI-MAP + VERTICAL CLUB BAG)
+   TOP-RIGHT: COMPACT ROUND GAME BUTTONS + TRANSLUCENT HOLE MINI-MAP
    ============================================================================ */
-.kk-hud-right {
-  position: fixed; top: calc(var(--nav-h) + 12px); right: 12px; z-index: 22;
+.gc-top-right {
+  position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 22;
   display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
 }
 
-.kk-minimap-btn {
-  padding: 4px; border-radius: 5px;
-  background: var(--kk-panel); border: 1px solid var(--kk-hairline);
+.gc-icon-row { display: flex; align-items: center; gap: 6px; }
+.gc-round-btn {
+  height: 36px; min-width: 36px; padding: 0 9px; border-radius: 10px;
+  background: rgba(12, 29, 46, 0.80);
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  color: var(--gc-white); font-family: var(--font-num); font-size: 11.5px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: transform 0.12s ease;
+}
+.gc-round-btn:active { transform: scale(0.94); }
+.gc-round-btn svg {
+  width: 16px; height: 16px; stroke: currentColor; fill: none;
+  stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+}
+.gc-round-gold {
+  background: var(--gc-emerald); border-color: #6ee8a2;
+  border-bottom: 3px solid var(--gc-emerald-dark);
+}
+
+.gc-minimap-frame {
+  position: relative; padding: 3px; border-radius: 10px;
+  background: rgba(10, 28, 22, 0.62);
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  cursor: pointer; overflow: hidden;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.gc-minimap-frame:hover { border-color: var(--gc-cyan); }
+.gc-minimap-frame:active { transform: scale(0.96); }
+.gc-minimap-frame canvas { width: 66px; height: 96px; display: block; border-radius: 7px; }
+.gc-mm-badge {
+  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
+  padding: 1px 6px; border-radius: 4px;
+  background: rgba(8, 21, 36, 0.86); color: var(--gc-cyan);
+  font-family: var(--font-num); font-size: 8.5px; font-weight: 800; letter-spacing: 0.08em;
+}
+
+/* CHALLENGE BANNER */
+.gc-challenge-banner {
+  position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 28;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; border-radius: 10px;
+  background: rgba(12, 29, 46, 0.90); border: 2px solid var(--gc-gold);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  max-width: calc(100vw - 24px);
+}
+.gc-cb-text { font-size: 12px; font-weight: 600; color: #fff; }
+.gc-cb-btn {
+  height: 26px; padding: 0 10px; border-radius: 6px; border: none;
+  background: var(--gc-gold); color: #161f12;
+  font-family: var(--font-num); font-size: 11px; font-weight: 900; cursor: pointer;
+}
+
+/* ============================================================================
+   SPORTS BROADCAST CALLOUT BANNER (PERFECT SHOT! / BIRDIE! / HOLE IN ONE!)
+   ============================================================================ */
+.gc-broadcast-banner {
+  position: fixed; top: 18%; left: 50%; transform: translateX(-50%) skewX(-6deg);
+  z-index: 26; pointer-events: none; text-align: center;
+  padding: 8px 22px; border-radius: 8px;
+  background: rgba(10, 26, 42, 0.88);
+  border: 2.5px solid var(--gc-gold);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  animation: gcPop 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+@keyframes gcPop {
+  from { opacity: 0; transform: translateX(-50%) skewX(-6deg) scale(0.75); }
+  to   { opacity: 1; transform: translateX(-50%) skewX(-6deg) scale(1); }
+}
+.gc-bb-main {
+  font-family: var(--font-num); font-size: 24px; font-weight: 900;
+  color: var(--gc-gold); letter-spacing: 0.04em; line-height: 1.05;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+.gc-bb-sub {
+  font-family: var(--font-num); font-size: 12px; font-weight: 700;
+  color: #ffffff; margin-top: 2px; letter-spacing: 0.06em;
+}
+
+/* ============================================================================
+   BOTTOM-LEFT FLOATING GAME ORBS (SPIN BALL + AIM CAM + RETRY)
+   ============================================================================ */
+.gc-bottom-left {
+  position: fixed; left: 12px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 24;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+
+.gc-action-orb {
+  width: 52px; height: 52px; border-radius: 14px;
+  background: rgba(12, 29, 46, 0.84);
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  border-bottom: 4px solid rgba(6, 15, 26, 0.95);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  color: #ffffff; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.gc-action-orb:active { transform: scale(0.92); }
+.gc-action-orb:hover, .gc-action-orb.active { border-color: var(--gc-cyan); }
+.gc-action-orb svg {
+  width: 20px; height: 20px; stroke: currentColor; fill: none;
+  stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+}
+.gc-orb-sm { width: 42px; height: 42px; border-radius: 11px; }
+.gc-orb-lbl { font-family: var(--font-num); font-size: 9px; font-weight: 800; letter-spacing: 0.06em; color: var(--gc-ink-soft); }
+
+/* Spin Ball Icon inside Orb */
+.gc-spin-dot-icon {
+  width: 22px; height: 22px; border-radius: 50%; position: relative;
+  background: radial-gradient(circle at 32% 30%, #ffffff, #c8cfd6);
+  border: 1.5px solid #0e2236;
+}
+.gc-spin-dot-icon::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #e53e30; transform: translate(-50%, -50%);
+}
+
+/* Tactile Topspin / Backspin Ball Popover */
+.gc-spin-wrap { position: relative; }
+.gc-spin-popover {
+  position: absolute; left: 60px; bottom: -10px;
+  width: 96px; padding: 10px 8px; border-radius: 12px;
+  background: rgba(12, 29, 46, 0.94);
+  border: 2px solid var(--gc-cyan);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.gc-sp-lbl { font-family: var(--font-num); font-size: 9px; font-weight: 800; color: var(--gc-cyan); letter-spacing: 0.08em; }
+.gc-sp-ball {
+  width: 64px; height: 64px; border-radius: 50%; position: relative;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #e4e8ec 65%, #a8b2bc 100%);
+  border: 2px solid #0e2236; cursor: ns-resize; touch-action: none;
+}
+.gc-sp-cross {
+  position: absolute; left: 50%; top: 50%;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #e6392d; border: 2px solid #ffffff;
+  transform: translate(-50%, -50%); pointer-events: none;
+}
+.gc-sp-val { font-family: var(--font-num); font-size: 11px; font-weight: 800; color: var(--gc-gold); }
+
+/* ============================================================================
+   BOTTOM-RIGHT TACTILE GOLF CLASH CLUB CARD (CLUB HEAD SILHOUETTE + BAG)
+   ============================================================================ */
+.gc-bottom-right {
+  position: fixed; right: 12px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 24;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+}
+
+.gc-club-card {
+  width: 72px; padding: 8px 6px 7px; border-radius: 12px;
+  background: rgba(12, 29, 46, 0.88);
+  border: 2px solid var(--gc-gold);
+  border-bottom: 4px solid var(--gc-gold-dark);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.45);
+  color: #ffffff; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
-  cursor: pointer; transition: border-color 0.15s ease;
+  transition: transform 0.12s ease;
 }
-.kk-minimap-btn:hover { border-color: var(--kk-brass); }
-.kk-minimap-btn canvas { width: 76px; height: 108px; display: block; border-radius: 3px; }
-.kk-mm-cap { font-size: 9px; font-weight: 600; color: var(--kk-brass); letter-spacing: 0.06em; }
+.gc-club-card:active { transform: scale(0.94); }
+.gc-cc-icon { width: 32px; height: 32px; display: grid; place-items: center; }
+.gc-cc-icon svg { width: 30px; height: 30px; }
+.gc-cc-name { font-family: var(--font-num); font-size: 11px; font-weight: 900; letter-spacing: 0.04em; line-height: 1; }
+.gc-cc-yds { font-family: var(--font-num); font-size: 11px; font-weight: 800; color: var(--gc-gold); font-variant-numeric: tabular-nums; }
 
-.kk-bag-wrap { position: relative; display: flex; flex-direction: column; align-items: flex-end; }
-.kk-club-pill {
-  min-width: 72px; padding: 7px 10px; border-radius: 5px;
-  background: var(--kk-panel); border: 1px solid var(--kk-brass);
-  color: var(--kk-ivory); cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-}
-.kk-cp-short { font-size: 15px; font-weight: 600; color: var(--kk-ivory); line-height: 1; }
-.kk-cp-yds { font-size: 10.5px; color: var(--kk-brass); }
-
-.kk-club-drawer {
-  margin-top: 6px; padding: 4px; border-radius: 5px;
-  background: var(--kk-panel); border: 1px solid var(--kk-hairline-strong);
-  display: flex; flex-direction: column; gap: 3px;
+.gc-club-drawer {
+  padding: 5px; border-radius: 12px;
+  background: rgba(10, 24, 38, 0.94);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  display: flex; flex-direction: column; gap: 4px;
   max-height: 270px; overflow-y: auto;
 }
-.kk-cd-btn {
+.gc-cd-btn {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  height: 28px; padding: 0 9px; border-radius: 4px;
-  background: var(--kk-surface); border: 1px solid transparent;
-  color: var(--kk-mist); font-family: var(--font-mono); font-size: 11px;
+  height: 30px; padding: 0 10px; border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08); border: 1.5px solid transparent;
+  color: #e6f0f8; font-family: var(--font-num); font-size: 11.5px; font-weight: 800;
   cursor: pointer; white-space: nowrap;
 }
-.kk-cd-btn:hover { color: var(--kk-ivory); border-color: var(--kk-hairline); }
-.kk-cd-btn.active { background: var(--kk-ivory); color: var(--kk-pine); font-weight: 600; }
+.gc-cd-btn:hover { border-color: var(--gc-gold); }
+.gc-cd-btn.active { background: var(--gc-gold); color: #161f12; }
 
 /* ============================================================================
-   SHOT CALLOUT TOAST (PERFECT SHOT! / BIRDIE! / DISTANCE)
+   BOTTOM-CENTER TRANSPARENT GOLF CLASH PULL-BACK SLING & EMERALD TAKE SHOT CTA
    ============================================================================ */
-.kk-callout {
-  position: fixed; top: calc(var(--nav-h) + 18px); left: 50%; transform: translateX(-50%);
-  z-index: 26; padding: 8px 16px; border-radius: 5px; text-align: center;
-  background: var(--kk-panel); border: 1px solid var(--kk-brass);
-  pointer-events: none; max-width: calc(100vw - 200px);
-}
-.kk-co-title { font-family: var(--font-mono); font-size: 16px; font-weight: 600; color: var(--kk-brass); letter-spacing: 0.05em; }
-.kk-co-sub { font-size: 12px; color: var(--kk-ivory); margin-top: 2px; }
-
-/* ============================================================================
-   BOTTOM-CENTER TRANSPARENT GOLF CLASH PULL-BACK SLING STAGE
-   (ZERO OPAQUE BOX BEHIND THE BALL — 92%+ FULL 3D PORTRAIT VIEW!)
-   ============================================================================ */
-.kk-sling-stage {
-  position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom));
-  transform: translateX(-50%); z-index: 24;
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
+.gc-sling-anchor {
+  position: fixed; left: 50%; bottom: max(6px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); z-index: 23;
+  display: flex; flex-direction: column; align-items: center;
   pointer-events: none;
-  width: 100%; max-width: 390px; padding: 0 12px;
 }
-
-.kk-tip-float {
-  padding: 4px 10px; border-radius: 4px;
-  background: rgba(13, 25, 20, 0.72);
-  border: 1px solid var(--kk-hairline-sub);
-  font-size: 10.5px; color: var(--kk-ivory); text-align: center;
-  line-height: 1.3; max-width: 330px;
-  transition: opacity 0.16s ease;
-}
-.kk-tip-float.is-pulling { opacity: 0; }
-
 #sling-canvas {
-  display: block;
-  pointer-events: auto;
-  touch-action: none;
-  cursor: grab;
+  display: block; pointer-events: auto; touch-action: none; cursor: grab;
 }
 #sling-canvas:active { cursor: grabbing; }
 
-.kk-stage-actions {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
+.gc-take-shot-btn {
   pointer-events: auto;
-  width: 100%;
+  margin-bottom: 16px;
+  height: 50px; padding: 0 34px; border-radius: 14px;
+  background: var(--gc-emerald);
+  border: 2.5px solid #82f5b4;
+  border-bottom: 5px solid var(--gc-emerald-dark);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  color: #ffffff; font-family: var(--font-num); font-size: 16px; font-weight: 900;
+  letter-spacing: 0.06em; cursor: pointer;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s ease;
 }
+.gc-take-shot-btn:active { transform: translateY(2px); }
 
-.kk-act-primary, .kk-act-secondary {
-  height: 36px; padding: 0 14px; border-radius: 5px;
-  font-family: var(--font-ui); font-size: 12.5px; font-weight: 600;
-  cursor: pointer; white-space: nowrap;
-  display: inline-flex; align-items: center; justify-content: center;
+/* HOLE COMPLETE CELEBRATION BAR */
+.gc-holed-banner {
+  position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); z-index: 28;
+  width: 340px; max-width: calc(100vw - 24px);
+  padding: 16px; border-radius: 14px; text-align: center;
+  background: rgba(10, 26, 42, 0.94);
+  border: 2.5px solid var(--gc-gold);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  display: flex; flex-direction: column; gap: 8px;
 }
-.kk-act-primary {
-  background: var(--kk-ivory); color: var(--kk-pine);
-  border: 1px solid var(--kk-ivory);
+.gc-hb-badge { font-family: var(--font-num); font-size: 26px; font-weight: 900; color: var(--gc-gold); }
+.gc-hb-meta { font-family: var(--font-num); font-size: 12.5px; font-weight: 700; color: var(--gc-ink-soft); }
+.gc-hb-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.gc-hb-pri, .gc-hb-sec {
+  height: 42px; border-radius: 10px;
+  font-family: var(--font-num); font-size: 13px; font-weight: 800; cursor: pointer;
 }
-.kk-act-primary:hover { background: #ffffff; }
-.kk-act-secondary {
-  background: var(--kk-panel); color: var(--kk-ivory);
-  border: 1px solid var(--kk-hairline-strong);
+.gc-hb-pri {
+  background: var(--gc-emerald); color: #ffffff;
+  border: 2px solid #7cf2b0; border-bottom: 4px solid var(--gc-emerald-dark);
 }
-.kk-act-secondary:hover { border-color: var(--kk-brass); }
-
-/* HOLE COMPLETE BAR */
-.kk-holed-bar {
-  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
-  transform: translateX(-50%); z-index: 27;
-  width: 380px; max-width: calc(100vw - 24px);
-  padding: 14px; border-radius: 6px;
-  background: var(--kk-panel); border: 1px solid var(--kk-brass);
-  display: flex; flex-direction: column; gap: 10px;
+.gc-hb-sec {
+  background: rgba(255, 255, 255, 0.12); color: #ffffff;
+  border: 2px solid rgba(255, 255, 255, 0.28);
 }
-.kk-hb-info { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.kk-hb-badge { font-family: var(--font-mono); font-size: 18px; font-weight: 600; color: var(--kk-brass); }
-.kk-hb-meta { font-size: 12px; color: var(--kk-mist); }
-.kk-hb-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* ============================================================================
-   MODALS (27-HOLE REAL ESTATE PLAN, VIRAL SCORECARD, BOOKING)
+   SPORTS GAME MODALS (27-HOLE TOUR MAP / SCORECARD / BOOKING)
    ============================================================================ */
-.kk-modal-backdrop {
+.gc-modal-backdrop {
   position: fixed; inset: 0; z-index: 60;
-  background: rgba(8, 15, 12, 0.86);
+  background: rgba(6, 16, 26, 0.80);
   display: flex; align-items: center; justify-content: center;
   padding: 14px;
 }
-.kk-modal {
+.gc-modal {
   width: 480px; max-width: 100%; max-height: calc(100vh - 28px);
-  background: var(--kk-pine); border: 1px solid var(--kk-hairline-strong);
-  border-radius: 6px; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--gc-navy);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  border-radius: 14px; display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
 }
-.kk-modal-wide { width: 860px; }
+.gc-modal-wide { width: 840px; }
 
-.kk-modal-head {
-  padding: 14px 18px; border-bottom: 1px solid var(--kk-hairline);
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+.gc-modal-head {
+  padding: 14px 18px;
+  background: var(--gc-navy-deep);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.14);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
-.kk-modal-eyebrow { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: var(--kk-brass); }
-.kk-modal-title { font-size: 17px; font-weight: 600; color: var(--kk-ivory); margin-top: 2px; }
-.kk-modal-close {
-  width: 28px; height: 28px; border-radius: 4px; flex-shrink: 0;
-  border: 1px solid var(--kk-hairline); background: transparent; color: var(--kk-mist);
-  font-size: 18px; cursor: pointer; display: grid; place-items: center;
+.gc-modal-kicker { font-family: var(--font-num); font-size: 10px; font-weight: 800; color: var(--gc-gold); letter-spacing: 0.09em; }
+.gc-modal-title { font-size: 17px; font-weight: 800; color: #ffffff; margin-top: 2px; }
+.gc-modal-close {
+  width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.12); border: 1.5px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff; font-size: 20px; cursor: pointer; display: grid; place-items: center;
 }
-.kk-modal-close:hover { color: var(--kk-ivory); border-color: var(--kk-hairline-strong); }
 
-.kk-modal-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
-.kk-modal-body > * { flex-shrink: 0; }
-.kk-modal-sub { font-size: 12.5px; line-height: 1.5; color: var(--kk-mist); }
-.kk-tech-note { font-size: 11px; line-height: 1.45; color: var(--kk-dim); border-top: 1px solid var(--kk-hairline-sub); padding-top: 10px; }
+.gc-modal-body {
+  padding: 14px 16px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.gc-modal-body > * { flex-shrink: 0; }
+.gc-modal-sub { font-size: 12.5px; color: var(--gc-ink-soft); line-height: 1.45; }
+.gc-tech-note { font-size: 11px; color: #8da5ba; line-height: 1.45; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px; }
 
-/* 27-HOLE ESTATE MAP CANVAS */
-.kk-estate-map-wrap {
-  border: 1px solid var(--kk-hairline); border-radius: 5px; overflow: hidden;
-  background: #0a1410;
-  min-height: 170px;
+.gc-estate-wrap {
+  border-radius: 10px; overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  background: #0b1b14; min-height: 164px;
 }
 #estate-map-canvas { width: 100%; height: auto; aspect-ratio: 900 / 440; display: block; cursor: pointer; }
 
-.kk-course-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.kk-ctab {
-  height: 34px; padding: 0 8px; border-radius: 4px;
-  background: var(--kk-surface); border: 1px solid var(--kk-hairline);
-  color: var(--kk-mist); font-family: var(--font-ui); font-size: 12px; font-weight: 500;
+.gc-course-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.gc-ctab {
+  height: 36px; padding: 0 8px; border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(255, 255, 255, 0.16);
+  color: var(--gc-ink-soft); font-family: var(--font-game); font-size: 12px; font-weight: 700;
   cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.kk-ctab.active { background: var(--kk-ivory); color: var(--kk-pine); border-color: var(--kk-ivory); font-weight: 600; }
-
-.kk-hole-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.kk-hcard {
-  padding: 10px 11px; border-radius: 5px; text-align: left;
-  background: var(--kk-surface); border: 1px solid var(--kk-hairline);
-  color: var(--kk-ivory); font-family: var(--font-ui); cursor: pointer;
-  display: flex; flex-direction: column; gap: 4px;
-  transition: border-color 0.14s ease, background 0.14s ease;
+.gc-ctab.active {
+  background: var(--gc-gold); color: #161f12; border-color: var(--gc-gold);
 }
-.kk-hcard:hover { border-color: var(--kk-brass); background: var(--kk-surface-hi); }
-.kk-hcard.active { border-color: var(--kk-ivory); background: var(--kk-surface-hi); }
-.kk-hc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.kk-hc-id { font-size: 13px; font-weight: 600; color: var(--kk-brass); }
-.kk-hc-par { font-size: 11px; color: var(--kk-mist); }
-.kk-hc-yds { font-size: 12px; font-weight: 600; color: var(--kk-ivory); }
-.kk-hc-shape { font-size: 11px; color: var(--kk-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kk-hc-score { font-size: 11px; font-weight: 600; color: var(--kk-brass); }
 
-/* SHARE & BOOKING CONTROLS */
-.kk-share-grid { display: grid; grid-template-columns: 260px 1fr; gap: 18px; align-items: start; }
-.kk-card-preview canvas { width: 100%; height: auto; display: block; border: 1px solid var(--kk-hairline); border-radius: 4px; }
-.kk-card-controls { display: flex; flex-direction: column; gap: 12px; }
-.kk-field { display: flex; flex-direction: column; gap: 5px; }
-.kk-field label { font-size: 12px; color: var(--kk-mist); }
-.kk-input {
-  width: 100%; height: 36px; padding: 0 11px; border-radius: 4px;
-  background: var(--kk-surface); color: var(--kk-ivory);
-  border: 1px solid var(--kk-hairline); font-family: var(--font-ui); font-size: 13.5px;
+.gc-hole-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gc-hcard {
+  padding: 10px; border-radius: 10px; text-align: left;
+  background: rgba(255, 255, 255, 0.06); border: 1.5px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff; font-family: var(--font-game); cursor: pointer;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.gc-hcard:hover { border-color: var(--gc-cyan); }
+.gc-hcard.active { border-color: var(--gc-gold); background: rgba(245, 200, 66, 0.14); }
+.gc-hc-top { display: flex; justify-content: space-between; align-items: center; }
+.gc-hc-id { font-family: var(--font-num); font-size: 13.5px; font-weight: 900; color: var(--gc-gold); }
+.gc-hc-par { font-family: var(--font-num); font-size: 11px; font-weight: 700; color: var(--gc-ink-soft); }
+.gc-hc-yds { font-family: var(--font-num); font-size: 11.5px; font-weight: 700; }
+.gc-hc-shape { font-size: 11px; color: #9db6ca; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-hc-score { font-family: var(--font-num); font-size: 11px; font-weight: 800; color: var(--gc-cyan); }
+
+/* SCORECARD & BOOKING */
+.gc-share-grid { display: grid; grid-template-columns: 250px 1fr; gap: 16px; align-items: start; }
+.gc-card-preview canvas { width: 100%; height: auto; display: block; border-radius: 8px; border: 1.5px solid rgba(255,255,255,0.2); }
+.gc-card-controls { display: flex; flex-direction: column; gap: 10px; }
+.gc-field { display: flex; flex-direction: column; gap: 4px; }
+.gc-field label { font-family: var(--font-num); font-size: 10px; font-weight: 800; color: var(--gc-gold); letter-spacing: 0.08em; }
+.gc-input {
+  width: 100%; height: 38px; padding: 0 12px; border-radius: 8px;
+  background: rgba(255, 255, 255, 0.10); border: 1.5px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff; font-family: var(--font-game); font-size: 14px; font-weight: 600;
   outline: none; user-select: text;
 }
-.kk-input:focus { border-color: var(--kk-brass); }
-.kk-emoji-preview {
-  padding: 10px 12px; border-radius: 4px;
-  background: #0a1410; border: 1px solid var(--kk-hairline-sub);
-  font-family: var(--font-mono); font-size: 11.5px; line-height: 1.5;
-  color: var(--kk-ivory); white-space: pre-wrap; word-break: break-all;
-  user-select: text;
+.gc-input:focus { border-color: var(--gc-cyan); }
+.gc-emoji-box {
+  padding: 10px 12px; border-radius: 8px;
+  background: var(--gc-navy-deep); border: 1px solid rgba(255,255,255,0.14);
+  font-family: ui-monospace, monospace; font-size: 11.5px; line-height: 1.5;
+  color: #e6f2fa; white-space: pre-wrap; word-break: break-all; user-select: text;
 }
-.kk-voucher-box {
-  padding: 10px 12px; border-radius: 5px;
-  background: var(--kk-surface); border: 1px solid rgba(198, 164, 99, 0.42);
-  display: flex; flex-direction: column; gap: 4px;
+.gc-voucher-box {
+  padding: 10px 12px; border-radius: 8px;
+  background: rgba(245, 200, 66, 0.10); border: 1.5px solid rgba(245, 200, 66, 0.45);
+  display: flex; flex-direction: column; gap: 3px;
 }
-.kk-voucher-tag { font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; color: var(--kk-brass); }
-.kk-voucher-code { font-size: 18px; font-weight: 600; color: var(--kk-ivory); }
-.kk-voucher-note { font-size: 11px; color: var(--kk-dim); line-height: 1.4; }
+.gc-voucher-tag { font-family: var(--font-num); font-size: 9.5px; font-weight: 800; color: var(--gc-gold); }
+.gc-voucher-code { font-family: var(--font-num); font-size: 18px; font-weight: 900; color: #ffffff; }
+.gc-voucher-note { font-size: 11px; color: var(--gc-ink-soft); }
 
-.kk-modal-actions { display: flex; flex-direction: column; gap: 8px; }
-.kk-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.kk-btn-primary, .kk-btn-secondary {
-  width: 100%; height: 38px; padding: 0 12px; border-radius: 5px;
+.gc-modal-actions { display: flex; flex-direction: column; gap: 8px; }
+.gc-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gc-btn-green, .gc-btn-slate {
+  width: 100%; height: 42px; border-radius: 10px;
   display: inline-flex; align-items: center; justify-content: center;
-  font-family: var(--font-ui); font-size: 13px; font-weight: 600;
+  font-family: var(--font-game); font-size: 13.5px; font-weight: 800;
   text-decoration: none; cursor: pointer;
 }
-.kk-btn-primary { background: var(--kk-ivory); color: var(--kk-pine); border: 1px solid var(--kk-ivory); }
-.kk-btn-secondary { background: var(--kk-surface); color: var(--kk-ivory); border: 1px solid var(--kk-hairline); }
-.kk-btn-secondary:hover { border-color: var(--kk-brass); }
+.gc-btn-green {
+  background: var(--gc-emerald); color: #ffffff;
+  border: 2px solid #7bf2af; border-bottom: 4px solid var(--gc-emerald-dark);
+}
+.gc-btn-slate {
+  background: rgba(255, 255, 255, 0.12); color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+}
 
-.kk-kv-list { background: var(--kk-surface); border: 1px solid var(--kk-hairline); border-radius: 5px; padding: 2px 12px; }
-.kk-kv-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--kk-hairline-sub); font-size: 12.5px; }
-.kk-kv-row:last-child { border-bottom: none; }
-.kk-kv-k { color: var(--kk-mist); }
-.kk-kv-v { color: var(--kk-ivory); font-weight: 600; text-align: right; }
-.kk-rate-callout { padding: 11px 13px; border-left: 2px solid var(--kk-brass); background: var(--kk-surface); }
-.kk-rate-headline { font-size: 12.5px; font-weight: 600; color: var(--kk-ivory); line-height: 1.45; }
-.kk-rate-note { font-size: 11px; color: var(--kk-dim); margin-top: 4px; }
+.gc-kv-list { background: rgba(255,255,255,0.06); border-radius: 10px; padding: 2px 12px; }
+.gc-kv-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 13px; }
+.gc-kv-row:last-child { border-bottom: none; }
+.gc-kv-row span { color: var(--gc-ink-soft); }
+.gc-rate-box { padding: 11px 13px; border-radius: 8px; background: rgba(245,200,66,0.10); border-left: 3px solid var(--gc-gold); }
+.gc-rate-head { font-size: 13px; font-weight: 700; color: #fff; }
+.gc-rate-note { font-size: 11px; color: var(--gc-ink-soft); margin-top: 4px; }
 
-/* MOBILE PORTRAIT REFINEMENT (<= 768px) */
 @media (max-width: 768px) {
-  .kk-topbar { padding: 0 8px; gap: 4px; }
-  .kk-tb-left, .kk-tb-right { gap: 4px; }
-  .kk-hole-picker-btn { padding: 0 7px; gap: 5px; }
-  .kk-hp-meta { font-size: 10.5px; }
-  .kk-tb-btn { padding: 0 6px; font-size: 11px; }
-  .kk-tb-cta { padding: 0 8px; font-size: 11px; }
-  #btn-audio { display: none; }
-
-  .kk-minimap-btn canvas { width: 64px; height: 92px; }
-  .kk-callout { top: calc(var(--nav-h) + 10px); max-width: calc(100vw - 170px); padding: 6px 12px; }
-  .kk-co-title { font-size: 14px; }
-
-  .kk-course-tabs { grid-template-columns: 1fr; }
-  .kk-hole-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kk-share-grid { grid-template-columns: 1fr; }
-  .kk-card-preview canvas { max-width: 220px; margin: 0 auto; }
+  .gc-course-tabs { grid-template-columns: 1fr; }
+  .gc-hole-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gc-share-grid { grid-template-columns: 1fr; }
+  .gc-card-preview canvas { max-width: 220px; margin: 0 auto; }
 }

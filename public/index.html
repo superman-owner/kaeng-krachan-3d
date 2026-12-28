@@ -3,11 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>แก่งกระจาน คันทรี่ คลับ — 27-Hole 3D Golf (Pull-Back Sling)</title>
-  <meta name="description" content="เกมกอล์ฟมือถือแนวตั้ง 3D จากแปลนสนามจริงทั้ง 27 หลุม แก่งกระจาน คันทรี่ คลับ (Mountain Jack Nicklaus, Lake, Valley) ระบบลากลูกถอยหลังดัดโค้งแบบ Golf Clash" />
+  <title>Kaeng Krachan Golf Clash — 27-Hole 3D Mobile Golf</title>
+  <meta name="description" content="เกมกอล์ฟมือถือแนวตั้ง 3D จากแปลนสนามจริงทั้ง 27 หลุม แก่งกระจาน คันทรี่ คลับ ระบบลากลูกถอยหลังดัดโค้งแบบ Golf Clash" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2" crossorigin />
   <link rel="stylesheet" href="/styles.css" />
   <script type="importmap">
     {
@@ -18,159 +17,166 @@
     }
   </script>
 </head>
-<body class="cam-sling">
-  <div id="canvas-wrap" aria-label="3D 27-Hole Golf Course Canvas"></div>
+<body>
+  <!-- FULL-BLEED EDGE-TO-EDGE 3D GAME CANVAS (ZERO WEBSITE NAVBAR!) -->
+  <div id="canvas-wrap" aria-label="3D 27-Hole Golf Course"></div>
 
-  <!-- LOADING OVERLAY -->
+  <!-- IN-WORLD FLOATING 3D PIN DISTANCE TAG (PROJECTED LIVE OVER FLAGSTICK!) -->
+  <div class="gc-pin-flag-tag" id="pin-flag-tag">
+    <span class="gc-pft-val" id="pin-flag-yds">492y</span>
+  </div>
+
+  <!-- LOADING SPLASH -->
   <div id="loading-screen">
     <div class="loader-ring"></div>
-    <div class="loader-title">KAENG KRACHAN 27-HOLE 3D</div>
-    <div class="loader-sub">กำลังสร้างภูมิประเทศสนามจริง 27 หลุม...</div>
+    <div class="loader-title">KAENG KRACHAN GOLF</div>
+    <div class="loader-sub">27 HOLES · JACK NICKLAUS MOUNTAIN</div>
   </div>
 
   <!-- ======================================================================
-       SLIM FLOATING TOP BAR (ZERO CLUTTER — PORTRAIT-FIRST)
+       GOLF CLASH FULL-BLEED FLOATING GAME HUD (FLOATS DIRECTLY ON BLUE SKY!)
        ====================================================================== -->
-  <header class="kk-topbar">
-    <div class="kk-tb-left">
-      <div class="kk-monogram">KK</div>
-      <button class="kk-hole-picker-btn" id="btn-open-map" type="button" aria-label="เลือกหลุมจากแปลน 27 หลุม">
-        <span class="kk-hp-code num-tnum" id="hud-hole-code">C3</span>
-        <span class="kk-hp-meta num-tnum" id="hud-hole-meta">PAR 5 · 492y</span>
-        <span class="kk-hp-caret">▾</span>
-      </button>
-    </div>
 
-    <div class="kk-tb-right">
-      <button class="kk-tb-btn" id="btn-open-share" type="button" title="Scorecard">
-        <span id="hud-total-score" class="num-tnum">0/27</span>
-      </button>
-      <button class="kk-tb-btn" id="btn-audio" type="button" aria-label="Sound">
-        <svg viewBox="0 0 24 24" id="icon-sound-on"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-        <svg viewBox="0 0 24 24" id="icon-sound-off" class="is-hidden"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
-      </button>
-      <button class="kk-tb-btn num-tnum" id="btn-lang" type="button">EN</button>
-      <button class="kk-tb-cta" id="btn-open-book" type="button">จองสนาม</button>
-    </div>
-  </header>
-
-  <!-- FRIEND CHALLENGE BANNER (SHOWN ONLY ON ?challenger=... DEEP LINKS) -->
-  <div class="kk-challenge-banner is-hidden" id="challenge-banner">
-    <span class="kk-cb-tag">VS</span>
-    <span class="kk-cb-text" id="challenge-banner-text"></span>
-    <button class="kk-cb-btn" id="btn-accept-challenge" type="button">เล่นเลย →</button>
-  </div>
-
-  <!-- ======================================================================
-       GOLF CLASH FLOATING LEFT HUD (WIND RING + SHOT TELEMETRY)
-       ====================================================================== -->
-  <aside class="kk-hud-left" aria-label="ข้อมูลลมและระยะ">
-    <div class="kk-wind-widget">
-      <div class="kk-wind-ring">
-        <svg id="wind-arrow" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
-      </div>
-      <div class="kk-wind-text">
-        <span class="kk-wl-lbl">WIND</span>
-        <strong class="kk-wl-val num-tnum" id="hud-wind">8.2</strong>
-      </div>
-    </div>
-
-    <div class="kk-stat-chip">
-      <div class="kk-sc-row">
-        <span class="kk-sc-k" id="lbl-to-pin">PIN</span>
-        <strong class="kk-sc-v num-tnum" id="hud-dist">492y</strong>
-      </div>
-      <div class="kk-sc-row">
-        <span class="kk-sc-k">SHOT</span>
-        <strong class="kk-sc-v num-tnum" id="hud-stroke">1</strong>
-      </div>
-      <div class="kk-sc-row">
-        <span class="kk-sc-k">LIE</span>
-        <strong class="kk-sc-v kk-gold num-tnum" id="hud-lie">TEE</strong>
-      </div>
-    </div>
-  </aside>
-
-  <!-- ======================================================================
-       GOLF CLASH FLOATING RIGHT HUD (TACTICAL HOLE MINI-MAP + VERTICAL BAG)
-       ====================================================================== -->
-  <aside class="kk-hud-right" aria-label="แผนที่หลุมและถุงไม้">
-    <button class="kk-minimap-btn" id="btn-minimap" type="button" aria-label="สลับมุมเล็งเป้าบนสนาม">
-      <canvas id="hole-minimap" width="168" height="240"></canvas>
-      <span class="kk-mm-cap num-tnum" id="mm-caption">AIM VIEW</span>
+  <!-- TOP-LEFT: BROADCAST SCOREBOARD SHIELD + FLOATING WIND COMPASS RING -->
+  <div class="gc-top-left">
+    <button class="gc-hole-shield" id="btn-open-map" type="button" aria-label="เปิดแผนผัง 27 หลุม">
+      <span class="gc-hs-badge" id="hud-hole-code">C3</span>
+      <span class="gc-hs-info">
+        <strong class="gc-hs-par" id="hud-hole-meta">PAR 5 · 492y</strong>
+        <span class="gc-hs-course" id="hud-course-name">MOUNTAIN · NICKLAUS</span>
+      </span>
+      <span class="gc-hs-drop">▾</span>
     </button>
 
-    <div class="kk-bag-wrap">
-      <button class="kk-club-pill" id="btn-club-toggle" type="button" aria-label="เปลี่ยนไม้กอล์ฟ">
-        <span class="kk-cp-short num-tnum" id="hud-club-short">DR</span>
-        <span class="kk-cp-yds num-tnum" id="hud-club-yds">264y</span>
-      </button>
-      <div class="kk-club-drawer is-hidden" id="club-drawer" role="listbox" aria-label="รายการไม้กอล์ฟ"></div>
-    </div>
-  </aside>
-
-  <!-- LIVE SHOT RESULT / PERFECT SHOT CALLOUT -->
-  <div class="kk-callout is-hidden" id="shot-callout" role="status" aria-live="polite">
-    <div class="kk-co-title" id="co-title">PERFECT SHOT!</div>
-    <div class="kk-co-sub num-tnum" id="co-sub">Carry 268 yds · 224y to pin</div>
-  </div>
-
-  <!-- ======================================================================
-       BOTTOM-CENTER GOLF CLASH PULL-BACK THUMB SLING CANVAS (TRANSPARENT!)
-       ====================================================================== -->
-  <div class="kk-sling-stage" id="sling-stage">
-    <div class="kk-tip-float" id="hud-tip">กดค้างลากลูกถอยหลัง = แรงตี · ลากซ้าย/ขวา = ดัดโค้ง · ปล่อยตอนเข็มอยู่จุดทอง!</div>
-    <canvas id="sling-canvas"></canvas>
-    <div class="kk-stage-actions">
-      <button class="kk-act-secondary" id="btn-cam-toggle" type="button">เล็งเป้าบนสนาม</button>
-      <button class="kk-act-primary is-hidden" id="btn-take-shot" type="button">TAKE SHOT · ลากตี</button>
-      <button class="kk-act-secondary" id="btn-retry" type="button">ตีใหม่</button>
-    </div>
-  </div>
-
-  <!-- HOLE COMPLETE FLOATING BAR -->
-  <div class="kk-holed-bar is-hidden" id="holed-bar">
-    <div class="kk-hb-info">
-      <span class="kk-hb-badge" id="hb-badge">BIRDIE!</span>
-      <span class="kk-hb-meta num-tnum" id="hb-meta">C3 · 4 STROKES (PAR 5)</span>
-    </div>
-    <div class="kk-hb-actions">
-      <button class="kk-act-secondary" id="btn-holed-share" type="button">การ์ดสกอร์ &amp; แชร์</button>
-      <button class="kk-act-primary" id="btn-next-hole" type="button">หลุมถัดไป →</button>
-    </div>
-  </div>
-
-  <!-- ======================================================================
-       MODAL 1: REAL 27-HOLE SATELLITE ESTATE PLAN & HOLE SELECTOR
-       ====================================================================== -->
-  <div class="kk-modal-backdrop is-hidden" id="map-modal" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
-    <div class="kk-modal kk-modal-wide">
-      <div class="kk-modal-head">
-        <div>
-          <div class="kk-modal-eyebrow">KAENG KRACHAN COUNTRY CLUB · 12.8823° N, 99.7564° E</div>
-          <h2 class="kk-modal-title" id="map-modal-title">แผนผังสนามจริง 27 หลุม — แก่งกระจาน คันทรี่ คลับ</h2>
-        </div>
-        <button class="kk-modal-close" id="btn-close-map" type="button" aria-label="ปิด">×</button>
+    <!-- FRAMELESS GOLF CLASH WIND COMPASS RING (NO DARK BOX!) -->
+    <div class="gc-wind-hud" aria-label="ความเร็วและทิศลม">
+      <div class="gc-wind-dial">
+        <svg id="wind-arrow" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
       </div>
-      <div class="kk-modal-body">
-        <p class="kk-modal-sub" id="map-modal-sub"></p>
+      <div class="gc-wind-num" id="hud-wind">8.2</div>
+      <div class="gc-wind-unit">MPH</div>
+    </div>
 
-        <!-- Interactive 27-Hole Satellite Compass Plan -->
-        <div class="kk-estate-map-wrap">
+    <!-- CRISP OUTLINED SHOT & LIE TEXT (FLOATING CLEANLY WITHOUT BOXES!) -->
+    <div class="gc-shot-float">
+      <span class="gc-sf-stroke">SHOT <strong id="hud-stroke">1</strong></span>
+      <span class="gc-sf-lie" id="hud-lie">TEE</span>
+    </div>
+  </div>
+
+  <!-- TOP-RIGHT: TRANSLUCENT HOLE MINI-MAP + COMPACT CIRCULAR GAME ICONS -->
+  <div class="gc-top-right">
+    <div class="gc-icon-row">
+      <button class="gc-round-btn" id="btn-open-share" type="button" title="Scorecard" aria-label="การ์ดสกอร์">
+        <span class="gc-rb-score" id="hud-total-score">0/27</span>
+      </button>
+      <button class="gc-round-btn" id="btn-lang" type="button" title="TH/EN">EN</button>
+      <button class="gc-round-btn gc-round-gold" id="btn-open-book" type="button" title="Book Tee Time" aria-label="จองสนาม">
+        <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+      </button>
+    </div>
+
+    <button class="gc-minimap-frame" id="btn-minimap" type="button" aria-label="สลับมุมเล็งเป้าบนสนาม">
+      <canvas id="hole-minimap" width="152" height="220"></canvas>
+      <span class="gc-mm-badge" id="mm-caption">AIM</span>
+    </button>
+  </div>
+
+  <!-- FRIEND CHALLENGE BANNER (ONLY ON ?challenger=...) -->
+  <div class="gc-challenge-banner is-hidden" id="challenge-banner">
+    <span class="gc-cb-text" id="challenge-banner-text"></span>
+    <button class="gc-cb-btn" id="btn-accept-challenge" type="button">PLAY!</button>
+  </div>
+
+  <!-- BOLD SPORTS BROADCAST CALLOUT (PERFECT SHOT! / BIRDIE! / HOLE IN ONE!) -->
+  <div class="gc-broadcast-banner is-hidden" id="shot-callout" role="status" aria-live="polite">
+    <div class="gc-bb-main" id="co-title">PERFECT SHOT!</div>
+    <div class="gc-bb-sub" id="co-sub">DRIVER · 268 YDS</div>
+  </div>
+
+  <!-- ======================================================================
+       BOTTOM-LEFT GAME CONTROLS (AIM CAM TOGGLE + TOPSPIN/BACKSPIN BALL + RETRY)
+       ====================================================================== -->
+  <div class="gc-bottom-left" id="bottom-left-controls">
+    <!-- Golf Clash Spin Adjuster Ball Icon -->
+    <div class="gc-spin-wrap">
+      <div class="gc-spin-popover is-hidden" id="spin-popover" aria-label="ปรับ Topspin / Backspin">
+        <div class="gc-sp-lbl">TOP</div>
+        <div class="gc-sp-ball" id="spin-pad">
+          <div class="gc-sp-cross" id="spin-cross"></div>
+        </div>
+        <div class="gc-sp-lbl">BACK</div>
+        <div class="gc-sp-val" id="spin-val">0</div>
+      </div>
+      <button class="gc-action-orb" id="btn-spin-toggle" type="button" aria-label="ปรับสปินลูก">
+        <span class="gc-spin-dot-icon"></span>
+        <span class="gc-orb-lbl">SPIN</span>
+      </button>
+    </div>
+
+    <button class="gc-action-orb" id="btn-cam-toggle" type="button" aria-label="มุมเล็งเป้า">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+      <span class="gc-orb-lbl" id="lbl-aim-orb">AIM</span>
+    </button>
+
+    <button class="gc-action-orb gc-orb-sm" id="btn-retry" type="button" aria-label="ตีใหม่">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+  </div>
+
+  <!-- ======================================================================
+       BOTTOM-RIGHT TACTILE GOLF CLASH CLUB CARD (SVG CLUB HEAD + BAG DRAWER)
+       ====================================================================== -->
+  <div class="gc-bottom-right" id="bottom-right-controls">
+    <div class="gc-club-drawer is-hidden" id="club-drawer" role="listbox" aria-label="ถุงไม้กอล์ฟ 9 ชิ้น"></div>
+    <button class="gc-club-card" id="btn-club-toggle" type="button" aria-label="เปลี่ยนไม้กอล์ฟ">
+      <span class="gc-cc-icon" id="club-svg-wrap"></span>
+      <span class="gc-cc-name" id="hud-club-short">DRIVER</span>
+      <span class="gc-cc-yds" id="hud-club-yds">264 YD</span>
+    </button>
+  </div>
+
+  <!-- ======================================================================
+       BOTTOM-CENTER GOLF CLASH PULL-BACK THUMB SLING & TAKE SHOT BUTTON
+       ====================================================================== -->
+  <div class="gc-sling-anchor" id="sling-stage">
+    <canvas id="sling-canvas"></canvas>
+    <button class="gc-take-shot-btn is-hidden" id="btn-take-shot" type="button">TAKE SHOT</button>
+  </div>
+
+  <!-- HOLE COMPLETE CELEBRATION BAR -->
+  <div class="gc-holed-banner is-hidden" id="holed-bar">
+    <div class="gc-hb-badge" id="hb-badge">BIRDIE!</div>
+    <div class="gc-hb-meta" id="hb-meta">HOLE C3 · 4 STROKES (PAR 5)</div>
+    <div class="gc-hb-row">
+      <button class="gc-hb-sec" id="btn-holed-share" type="button">SHARE CARD</button>
+      <button class="gc-hb-pri" id="btn-next-hole" type="button">NEXT HOLE →</button>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 1: 27-HOLE REAL COURSE TOUR MAP & HOLE SELECTOR
+       ====================================================================== -->
+  <div class="gc-modal-backdrop is-hidden" id="map-modal" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
+    <div class="gc-modal gc-modal-wide">
+      <div class="gc-modal-head">
+        <div>
+          <div class="gc-modal-kicker">KAENG KRACHAN COUNTRY CLUB · 27 HOLES</div>
+          <h2 class="gc-modal-title" id="map-modal-title">แผนผังสนามจริง 27 หลุม</h2>
+        </div>
+        <button class="gc-modal-close" id="btn-close-map" type="button" aria-label="ปิด">×</button>
+      </div>
+      <div class="gc-modal-body">
+        <div class="gc-estate-wrap">
           <canvas id="estate-map-canvas" width="900" height="440"></canvas>
         </div>
-
-        <!-- 3-Course Filter Tabs -->
-        <div class="kk-course-tabs" id="course-tabs" role="tablist">
-          <button class="kk-ctab active" data-course="C" type="button">Mountain C · Jack Nicklaus (3,114y)</button>
-          <button class="kk-ctab" data-course="A" type="button">Lake A · ทะเลสาบ (3,663y)</button>
-          <button class="kk-ctab" data-course="B" type="button">Valley B · หุบเขา (3,668y)</button>
+        <div class="gc-course-tabs" role="tablist">
+          <button class="gc-ctab active" data-course="C" type="button">Mountain C · Nicklaus (3,114y)</button>
+          <button class="gc-ctab" data-course="A" type="button">Lake A · ทะเลสาบ (3,663y)</button>
+          <button class="gc-ctab" data-course="B" type="button">Valley B · หุบเขา (3,668y)</button>
         </div>
-
-        <!-- 9-Hole Official Scorecard Grid for Selected Course -->
-        <div class="kk-hole-grid" id="hole-grid"></div>
-
-        <p class="kk-tech-note" id="map-tech-note"></p>
+        <div class="gc-hole-grid" id="hole-grid"></div>
+        <p class="gc-tech-note" id="map-tech-note"></p>
       </div>
     </div>
   </div>
@@ -178,36 +184,36 @@
   <!-- ======================================================================
        MODAL 2: VIRAL EMOJI & 1080x1350 PNG SCORECARD SHARE
        ====================================================================== -->
-  <div class="kk-modal-backdrop is-hidden" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
-    <div class="kk-modal kk-modal-wide">
-      <div class="kk-modal-head">
+  <div class="gc-modal-backdrop is-hidden" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="gc-modal gc-modal-wide">
+      <div class="gc-modal-head">
         <div>
-          <div class="kk-modal-eyebrow">VIRAL SCORECARD &amp; FRIEND CHALLENGE</div>
-          <h2 class="kk-modal-title" id="share-modal-title">การ์ดสถิติแก่งกระจาน 27 หลุม</h2>
+          <div class="gc-modal-kicker">CLUBHOUSE SCORECARD</div>
+          <h2 class="gc-modal-title" id="share-modal-title">การ์ดสถิติแก่งกระจาน 27 หลุม</h2>
         </div>
-        <button class="kk-modal-close" id="btn-close-share" type="button" aria-label="ปิด">×</button>
+        <button class="gc-modal-close" id="btn-close-share" type="button" aria-label="ปิด">×</button>
       </div>
-      <div class="kk-modal-body kk-share-grid">
-        <div class="kk-card-preview">
+      <div class="gc-modal-body gc-share-grid">
+        <div class="gc-card-preview">
           <canvas id="share-preview-canvas" width="540" height="675"></canvas>
         </div>
-        <div class="kk-card-controls">
-          <p class="kk-modal-sub" id="share-modal-sub"></p>
-          <div class="kk-field">
-            <label for="input-player-name" id="lbl-player-name">ชื่อบนการ์ดสถิติ</label>
-            <input type="text" id="input-player-name" class="kk-input" maxlength="20" placeholder="เช่น โปรเอก / Aon" />
+        <div class="gc-card-controls">
+          <p class="gc-modal-sub" id="share-modal-sub"></p>
+          <div class="gc-field">
+            <label for="input-player-name">PLAYER NAME</label>
+            <input type="text" id="input-player-name" class="gc-input" maxlength="20" placeholder="Pro Aon" />
           </div>
-          <pre class="kk-emoji-preview" id="emoji-preview"></pre>
-          <div class="kk-voucher-box">
-            <div class="kk-voucher-tag" id="voucher-badge">CAMPAIGN PREVIEW · พร้อมเชื่อมต่อ LINE OA / POS สนาม</div>
-            <div class="kk-voucher-code num-tnum" id="voucher-code">KKCC-BIRDIE-PRO429</div>
-            <div class="kk-voucher-note" id="voucher-note"></div>
+          <pre class="gc-emoji-box" id="emoji-preview"></pre>
+          <div class="gc-voucher-box">
+            <div class="gc-voucher-tag" id="voucher-badge">CAMPAIGN PREVIEW · READY FOR CLUB POS</div>
+            <div class="gc-voucher-code" id="voucher-code">KKCC-BIRDIE-PRO429</div>
+            <div class="gc-voucher-note" id="voucher-note"></div>
           </div>
-          <div class="kk-modal-actions">
-            <button class="kk-btn-primary" id="btn-copy-emoji" type="button">คัดลอกผล Emoji (ส่ง LINE)</button>
-            <div class="kk-row-2">
-              <button class="kk-btn-secondary" id="btn-download-card" type="button">ดาวน์โหลดการ์ด PNG</button>
-              <button class="kk-btn-secondary" id="btn-copy-link" type="button">คัดลอกลิงก์ท้าเพื่อน</button>
+          <div class="gc-modal-actions">
+            <button class="gc-btn-green" id="btn-copy-emoji" type="button">คัดลอกผล Emoji (ส่ง LINE)</button>
+            <div class="gc-row-2">
+              <button class="gc-btn-slate" id="btn-download-card" type="button">ดาวน์โหลด PNG</button>
+              <button class="gc-btn-slate" id="btn-copy-link" type="button">ลิงก์ท้าเพื่อน</button>
             </div>
           </div>
         </div>
@@ -216,31 +222,30 @@
   </div>
 
   <!-- ======================================================================
-       MODAL 3: REAL TEE-TIME & STAY & PLAY BOOKING
+       MODAL 3: TEE-TIME & STAY & PLAY BOOKING
        ====================================================================== -->
-  <div class="kk-modal-backdrop is-hidden" id="book-modal" role="dialog" aria-modal="true" aria-labelledby="book-modal-title">
-    <div class="kk-modal kk-modal-compact">
-      <div class="kk-modal-head">
+  <div class="gc-modal-backdrop is-hidden" id="book-modal" role="dialog" aria-modal="true" aria-labelledby="book-modal-title">
+    <div class="gc-modal">
+      <div class="gc-modal-head">
         <div>
-          <div class="kk-modal-eyebrow">PHETCHABURI · 45–60 MIN FROM HUA HIN</div>
-          <h2 class="kk-modal-title" id="book-modal-title">จองออกรอบ &amp; แพ็กเกจ Stay &amp; Play</h2>
+          <div class="gc-modal-kicker">PHETCHABURI · 45 MIN FROM HUA HIN</div>
+          <h2 class="gc-modal-title" id="book-modal-title">จองออกรอบ &amp; Stay &amp; Play</h2>
         </div>
-        <button class="kk-modal-close" id="btn-close-book" type="button" aria-label="ปิด">×</button>
+        <button class="gc-modal-close" id="btn-close-book" type="button" aria-label="ปิด">×</button>
       </div>
-      <div class="kk-modal-body">
-        <div class="kk-kv-list">
-          <div class="kk-kv-row"><span class="kk-kv-k">สนาม</span><strong class="kk-kv-v">แก่งกระจาน คันทรี่ คลับ (27 หลุม)</strong></div>
-          <div class="kk-kv-row"><span class="kk-kv-k">คอร์สจริง</span><strong class="kk-kv-v">Mountain (Jack Nicklaus) · Lake · Valley</strong></div>
-          <div class="kk-kv-row"><span class="kk-kv-k">ที่ตั้ง</span><strong class="kk-kv-v">45–60 นาทีจากหัวหิน / ~2.5 ชม. จาก กทม.</strong></div>
-          <div class="kk-kv-row"><span class="kk-kv-k">เบอร์สนาม</span><strong class="kk-kv-v num-tnum">081-585-3499</strong></div>
+      <div class="gc-modal-body">
+        <div class="gc-kv-list">
+          <div class="gc-kv-row"><span>สนาม</span><strong>แก่งกระจาน คันทรี่ คลับ (27 หลุม)</strong></div>
+          <div class="gc-kv-row"><span>คอร์สไฮไลต์</span><strong>Mountain (Jack Nicklaus) · Lake · Valley</strong></div>
+          <div class="gc-kv-row"><span>เบอร์ติดต่อ</span><strong>081-585-3499</strong></div>
         </div>
-        <div class="kk-rate-callout">
-          <div class="kk-rate-headline" id="book-rate-ref"></div>
-          <div class="kk-rate-note" id="book-rate-disclaimer"></div>
+        <div class="gc-rate-box">
+          <div class="gc-rate-head" id="book-rate-ref"></div>
+          <div class="gc-rate-note" id="book-rate-disclaimer"></div>
         </div>
-        <div class="kk-modal-actions">
-          <a class="kk-btn-primary" id="btn-call-club" href="tel:0815853499">โทรจองสนาม 081-585-3499</a>
-          <a class="kk-btn-secondary" id="btn-open-maps" href="https://www.google.com/maps/place/Kaeng+Krachan+Country+Club/@12.8822666,99.7564023,17z" target="_blank" rel="noopener">เปิดพิกัด Google Maps</a>
+        <div class="gc-modal-actions">
+          <a class="gc-btn-green" id="btn-call-club" href="tel:0815853499">โทรจองสนาม 081-585-3499</a>
+          <a class="gc-btn-slate" id="btn-open-maps" href="https://www.google.com/maps/place/Kaeng+Krachan+Country+Club/@12.8822666,99.7564023,17z" target="_blank" rel="noopener">เปิดพิกัด Google Maps</a>
         </div>
       </div>
     </div>
