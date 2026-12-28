@@ -3,10 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Kaeng Krachan Golf Clash — 27-Hole 3D Mobile Golf</title>
-  <meta name="description" content="เกมกอล์ฟมือถือแนวตั้ง 3D จากแปลนสนามจริงทั้ง 27 หลุม แก่งกระจาน คันทรี่ คลับ ระบบลากลูกถอยหลังดัดโค้งแบบ Golf Clash" />
+  <title>Kaeng Krachan Golf Clash — 27-Hole 2.5D Mobile Golf</title>
+  <meta name="description" content="เกมกอล์ฟมือถือแนวตั้ง 2.5D/3D จากแปลนสนามจริงทั้ง 27 หลุม แก่งกระจาน คันทรี่ คลับ ระบบลากลูกถอยหลังดัดโค้งแบบ Golf Clash" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
+  <!-- Preload core 2.5D Anime WebP UI icons (< 65 KB combined, zero flicker!) -->
+  <link rel="preload" as="image" type="image/webp" href="/assets/icons/badge_hole.webp" />
+  <link rel="preload" as="image" type="image/webp" href="/assets/icons/wind_dial.webp" />
+  <link rel="preload" as="image" type="image/webp" href="/assets/icons/wind_arrow.webp" />
+  <link rel="preload" as="image" type="image/webp" href="/assets/icons/spin_ball.webp" />
+  <link rel="preload" as="image" type="image/webp" href="/assets/icons/btn_aim.webp" />
+  <link rel="preload" as="image" type="image/webp" href="/assets/icons/icon_trophy27.webp" />
+  <link rel="preload" as="image" type="image/webp" href="/assets/icons/club_driver.webp" />
   <link rel="stylesheet" href="/styles.css" />
   <script type="importmap">
     {
@@ -18,66 +26,73 @@
   </script>
 </head>
 <body>
-  <!-- FULL-BLEED EDGE-TO-EDGE 3D GAME CANVAS (ZERO WEBSITE NAVBAR!) -->
-  <div id="canvas-wrap" aria-label="3D 27-Hole Golf Course"></div>
+  <!-- FULL-BLEED EDGE-TO-EDGE 3D COURSE CANVAS -->
+  <div id="canvas-wrap" aria-label="27-Hole Kaeng Krachan Golf Course"></div>
 
-  <!-- IN-WORLD FLOATING 3D PIN DISTANCE TAG (PROJECTED LIVE OVER FLAGSTICK!) -->
+  <!-- IN-WORLD FLOATING PIN DISTANCE PILL (PROJECTED LIVE OVER RED FLAGSTICK) -->
   <div class="gc-pin-flag-tag" id="pin-flag-tag">
     <span class="gc-pft-val" id="pin-flag-yds">492y</span>
   </div>
 
   <!-- LOADING SPLASH -->
   <div id="loading-screen">
-    <div class="loader-ring"></div>
+    <img class="loader-crest" src="/assets/icons/badge_hole.webp" alt="" width="76" height="76" />
     <div class="loader-title">KAENG KRACHAN GOLF</div>
     <div class="loader-sub">27 HOLES · JACK NICKLAUS MOUNTAIN</div>
   </div>
 
   <!-- ======================================================================
-       GOLF CLASH FULL-BLEED FLOATING GAME HUD (FLOATS DIRECTLY ON BLUE SKY!)
+       FRAMELESS 2.5D ANIME GAME HUD (ZERO DARK RECTANGULAR WEB BOXES!)
        ====================================================================== -->
 
-  <!-- TOP-LEFT: BROADCAST SCOREBOARD SHIELD + FLOATING WIND COMPASS RING -->
+  <!-- TOP-LEFT: ROYAL LAUREL HOLE CREST + 2-LAYER ROTATING WIND COMPASS + SHOT -->
   <div class="gc-top-left">
-    <button class="gc-hole-shield" id="btn-open-map" type="button" aria-label="เปิดแผนผัง 27 หลุม">
-      <span class="gc-hs-badge" id="hud-hole-code">C3</span>
-      <span class="gc-hs-info">
-        <strong class="gc-hs-par" id="hud-hole-meta">PAR 5 · 492y</strong>
-        <span class="gc-hs-course" id="hud-course-name">MOUNTAIN · NICKLAUS</span>
+    <button class="gc-hole-crest-btn" id="btn-open-map" type="button" aria-label="เปิดแผนผัง 27 หลุม">
+      <span class="gc-crest-wrap">
+        <img class="gc-crest-img" src="/assets/icons/badge_hole.webp" alt="" width="56" height="56" decoding="async" />
+        <span class="gc-crest-code" id="hud-hole-code">C3</span>
       </span>
-      <span class="gc-hs-drop">▾</span>
+      <span class="gc-crest-meta">
+        <strong class="gc-cm-par" id="hud-hole-meta">PAR 5 · 492y</strong>
+        <span class="gc-cm-course" id="hud-course-name">MOUNTAIN · NICKLAUS</span>
+      </span>
     </button>
 
-    <!-- FRAMELESS GOLF CLASH WIND COMPASS RING (NO DARK BOX!) -->
+    <!-- 2-LAYER GPU-ROTATING 2.5D ANIME WIND COMPASS -->
     <div class="gc-wind-hud" aria-label="ความเร็วและทิศลม">
-      <div class="gc-wind-dial">
-        <svg id="wind-arrow" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+      <div class="gc-wind-compass">
+        <img class="gc-wc-dial" src="/assets/icons/wind_dial.webp" alt="" width="58" height="58" decoding="async" />
+        <img class="gc-wc-arrow" id="wind-arrow" src="/assets/icons/wind_arrow.webp" alt="" width="58" height="58" decoding="async" />
       </div>
-      <div class="gc-wind-num" id="hud-wind">8.2</div>
-      <div class="gc-wind-unit">MPH</div>
+      <div class="gc-wind-readout">
+        <span class="gc-wind-num" id="hud-wind">8.2</span>
+        <span class="gc-wind-unit">MPH</span>
+      </div>
     </div>
 
-    <!-- CRISP OUTLINED SHOT & LIE TEXT (FLOATING CLEANLY WITHOUT BOXES!) -->
+    <!-- FRAMELESS OUTLINED SHOT & LIE TELEMETRY -->
     <div class="gc-shot-float">
       <span class="gc-sf-stroke">SHOT <strong id="hud-stroke">1</strong></span>
       <span class="gc-sf-lie" id="hud-lie">TEE</span>
     </div>
   </div>
 
-  <!-- TOP-RIGHT: TRANSLUCENT HOLE MINI-MAP + COMPACT CIRCULAR GAME ICONS -->
+  <!-- TOP-RIGHT: TROPHY SCORECARD + CLEAN CAPSULE ACTIONS + FRAMELESS MINI-MAP -->
   <div class="gc-top-right">
     <div class="gc-icon-row">
-      <button class="gc-round-btn" id="btn-open-share" type="button" title="Scorecard" aria-label="การ์ดสกอร์">
-        <span class="gc-rb-score" id="hud-total-score">0/27</span>
+      <button class="gc-trophy-btn" id="btn-open-share" type="button" title="Scorecard" aria-label="การ์ดสกอร์ 27 หลุม">
+        <img src="/assets/icons/icon_trophy27.webp" alt="" width="44" height="44" decoding="async" />
+        <span class="gc-trophy-pill" id="hud-total-score">0/27</span>
       </button>
-      <button class="gc-round-btn" id="btn-lang" type="button" title="TH/EN">EN</button>
-      <button class="gc-round-btn gc-round-gold" id="btn-open-book" type="button" title="Book Tee Time" aria-label="จองสนาม">
+      <button class="gc-pill-btn" id="btn-lang" type="button" title="TH/EN">EN</button>
+      <button class="gc-pill-btn gc-pill-book" id="btn-open-book" type="button" title="Book Tee Time" aria-label="จองออกรอบ">
         <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <span id="lbl-book-short">จอง</span>
       </button>
     </div>
 
     <button class="gc-minimap-frame" id="btn-minimap" type="button" aria-label="สลับมุมเล็งเป้าบนสนาม">
-      <canvas id="hole-minimap" width="152" height="220"></canvas>
+      <canvas id="hole-minimap" width="144" height="208"></canvas>
       <span class="gc-mm-badge" id="mm-caption">AIM</span>
     </button>
   </div>
@@ -88,56 +103,59 @@
     <button class="gc-cb-btn" id="btn-accept-challenge" type="button">PLAY!</button>
   </div>
 
-  <!-- BOLD SPORTS BROADCAST CALLOUT (PERFECT SHOT! / BIRDIE! / HOLE IN ONE!) -->
+  <!-- KINETIC FRAMELESS ANIME BROADCAST CALLOUT (ZERO HEAVY DARK BOX!) -->
   <div class="gc-broadcast-banner is-hidden" id="shot-callout" role="status" aria-live="polite">
     <div class="gc-bb-main" id="co-title">PERFECT SHOT!</div>
     <div class="gc-bb-sub" id="co-sub">DRIVER · 268 YDS</div>
   </div>
 
   <!-- ======================================================================
-       BOTTOM-LEFT GAME CONTROLS (AIM CAM TOGGLE + TOPSPIN/BACKSPIN BALL + RETRY)
+       BOTTOM-LEFT: FRAMELESS 2.5D SPIN BALL + AIM OPTICAL SCOPE + RETRY
        ====================================================================== -->
   <div class="gc-bottom-left" id="bottom-left-controls">
-    <!-- Golf Clash Spin Adjuster Ball Icon -->
     <div class="gc-spin-wrap">
       <div class="gc-spin-popover is-hidden" id="spin-popover" aria-label="ปรับ Topspin / Backspin">
         <div class="gc-sp-lbl">TOP</div>
         <div class="gc-sp-ball" id="spin-pad">
+          <img class="gc-sp-ball-img" src="/assets/icons/spin_ball.webp" alt="" width="76" height="76" draggable="false" />
           <div class="gc-sp-cross" id="spin-cross"></div>
         </div>
         <div class="gc-sp-lbl">BACK</div>
         <div class="gc-sp-val" id="spin-val">0</div>
       </div>
-      <button class="gc-action-orb" id="btn-spin-toggle" type="button" aria-label="ปรับสปินลูก">
-        <span class="gc-spin-dot-icon"></span>
-        <span class="gc-orb-lbl">SPIN</span>
+      <button class="gc-sprite-btn" id="btn-spin-toggle" type="button" aria-label="ปรับสปินลูก">
+        <span class="gc-spin-sprite-wrap">
+          <img class="gc-sprite-img" src="/assets/icons/spin_ball.webp" alt="" width="56" height="56" decoding="async" />
+          <span class="gc-spin-mini-dot" id="spin-mini-dot"></span>
+        </span>
+        <span class="gc-sprite-lbl">SPIN</span>
       </button>
     </div>
 
-    <button class="gc-action-orb" id="btn-cam-toggle" type="button" aria-label="มุมเล็งเป้า">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-      <span class="gc-orb-lbl" id="lbl-aim-orb">AIM</span>
+    <button class="gc-sprite-btn" id="btn-cam-toggle" type="button" aria-label="มุมเล็งเป้า">
+      <img class="gc-sprite-img" src="/assets/icons/btn_aim.webp" alt="" width="56" height="56" decoding="async" />
+      <span class="gc-sprite-lbl" id="lbl-aim-orb">AIM</span>
     </button>
 
-    <button class="gc-action-orb gc-orb-sm" id="btn-retry" type="button" aria-label="ตีใหม่">
+    <button class="gc-retry-chip" id="btn-retry" type="button" aria-label="ตีใหม่">
       <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
     </button>
   </div>
 
   <!-- ======================================================================
-       BOTTOM-RIGHT TACTILE GOLF CLASH CLUB CARD (SVG CLUB HEAD + BAG DRAWER)
+       BOTTOM-RIGHT: FRAMELESS 2.5D ANIME GOLF CLUB HEAD + BAG DRAWER
        ====================================================================== -->
   <div class="gc-bottom-right" id="bottom-right-controls">
     <div class="gc-club-drawer is-hidden" id="club-drawer" role="listbox" aria-label="ถุงไม้กอล์ฟ 9 ชิ้น"></div>
-    <button class="gc-club-card" id="btn-club-toggle" type="button" aria-label="เปลี่ยนไม้กอล์ฟ">
-      <span class="gc-cc-icon" id="club-svg-wrap"></span>
-      <span class="gc-cc-name" id="hud-club-short">DRIVER</span>
-      <span class="gc-cc-yds" id="hud-club-yds">264 YD</span>
+    <button class="gc-club-sprite-btn" id="btn-club-toggle" type="button" aria-label="เปลี่ยนไม้กอล์ฟ">
+      <img class="gc-club-img" id="hud-club-img" src="/assets/icons/club_driver.webp" alt="Driver" width="76" height="76" decoding="async" />
+      <span class="gc-club-name" id="hud-club-short">DRIVER</span>
+      <span class="gc-club-yds" id="hud-club-yds">264 YD</span>
     </button>
   </div>
 
   <!-- ======================================================================
-       BOTTOM-CENTER GOLF CLASH PULL-BACK THUMB SLING & TAKE SHOT BUTTON
+       BOTTOM-CENTER: 2.5D PULL-BACK THUMB SLING & EMERALD TAKE SHOT CTA
        ====================================================================== -->
   <div class="gc-sling-anchor" id="sling-stage">
     <canvas id="sling-canvas"></canvas>

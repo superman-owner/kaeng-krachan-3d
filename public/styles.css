@@ -1,27 +1,43 @@
 /* ============================================================================
-   KAENG KRACHAN GOLF CLASH — AUTHENTIC PORTRAIT MOBILE GOLF GAME UI
-   Design Language: PGA Sports Broadcast x Golf Clash Tactile Game HUD
-     - 100% Edge-to-Edge Full-Bleed 3D Sky & Course (ZERO website top navbar!)
-     - Frameless floating metallic Wind Compass Dial over blue sky
-     - Chunky tactile beveled Club Card, Spin Ball Orb, and emerald TAKE SHOT CTA
-     - Crisp athletic white outlined numerals readable directly over bright sky/grass
+   KAENG KRACHAN 2.5D ANIME GOLF — ZERO-SLOP FRAMELESS MOBILE GAME HUD
+   Art Direction: Hand-Painted 2.5D Anime Sports UI (PangYa x Golf Clash x Nintendo)
+     - ZERO dark rectangular web-boxes in corners! 92%+ unobstructed 3D course!
+     - 12 custom 256x256 WebP Alpha sprites (< 10 KB each, 111 KB total)
+     - Crisp colored anime ink-stroke typography directly over sky & turf
+     - Zero heavy backdrop-filter blur over WebGL (keeps mobile steady 60 FPS!)
    ============================================================================ */
 
 @import url("/vendor/@fontsource-variable/inter/index.css");
 @import url("/vendor/@fontsource-variable/anuphan/index.css");
 
 :root {
-  --gc-navy: #0e2236;
-  --gc-navy-deep: #081524;
-  --gc-emerald: #1aa65a;
-  --gc-emerald-dark: #11753f;
-  --gc-gold: #f5c842;
-  --gc-gold-dark: #b88719;
-  --gc-cyan: #56e5d5;
+  --gc-ink: #16243e;
+  --gc-forest: #0f3828;
+  --gc-forest-deep: #092319;
+  --gc-emerald: #1eb86b;
+  --gc-emerald-dark: #0e7a48;
+  --gc-gold: #ffd44d;
+  --gc-gold-deep: #b86a12;
+  --gc-ivory: #fffcf0;
+  --gc-cyan: #6bf2ff;
+  --gc-crimson: #f24452;
   --gc-white: #ffffff;
-  --gc-ink-soft: #d2e0ec;
+  --gc-ink-soft: #d5eae0;
   --font-game: "Anuphan", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-num: "Inter", "Anuphan", sans-serif;
+  /* Crisp multi-directional anime text-stroke shadow readable on BOTH bright sky & dark trees! */
+  --anime-stroke:
+    -1.5px -1.5px 0 #16243e,
+     1.5px -1.5px 0 #16243e,
+    -1.5px  1.5px 0 #16243e,
+     1.5px  1.5px 0 #16243e,
+     0      3px   6px rgba(10, 20, 38, 0.58);
+  --anime-stroke-lg:
+    -2px -2px 0 #16243e,
+     2px -2px 0 #16243e,
+    -2px  2px 0 #16243e,
+     2px  2px 0 #16243e,
+     0    4px 10px rgba(10, 20, 38, 0.65);
   color-scheme: dark;
 }
 
@@ -29,7 +45,7 @@
 
 html, body {
   width: 100%; height: 100%; overflow: hidden;
-  background: #1a5da8;
+  background: #2272c7;
   color: var(--gc-white);
   font-family: var(--font-game);
   -webkit-font-smoothing: antialiased;
@@ -38,7 +54,7 @@ html, body {
 }
 
 .is-hidden { display: none !important; }
-:focus-visible { outline: 2px solid var(--gc-gold); outline-offset: 2px; }
+:focus-visible { outline: 2.5px solid var(--gc-gold); outline-offset: 3px; border-radius: 10px; }
 
 #canvas-wrap { position: fixed; inset: 0; z-index: 1; }
 #canvas-wrap canvas { display: block; width: 100%; height: 100%; }
@@ -46,322 +62,391 @@ html, body {
 /* LOADING SPLASH */
 #loading-screen {
   position: fixed; inset: 0; z-index: 80;
-  background: radial-gradient(circle at 50% 40%, #174c34 0%, #091d14 100%);
+  background: radial-gradient(circle at 50% 38%, #1d6b47 0%, #0d2b22 100%);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   transition: opacity 0.34s ease;
 }
 #loading-screen.hidden { opacity: 0; pointer-events: none; }
-.loader-ring {
-  width: 38px; height: 38px; border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.2);
-  border-top-color: var(--gc-gold);
-  animation: gcSpin 0.75s linear infinite;
+.loader-crest {
+  width: 76px; height: 76px;
+  animation: gcFloat 1.4s ease-in-out infinite alternate;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
 }
-@keyframes gcSpin { to { transform: rotate(360deg); } }
-.loader-title { font-family: var(--font-num); font-size: 16px; font-weight: 800; letter-spacing: 0.12em; }
-.loader-sub { font-size: 12px; font-weight: 600; color: var(--gc-gold); letter-spacing: 0.08em; }
+@keyframes gcFloat {
+  from { transform: translateY(0) scale(1); }
+  to   { transform: translateY(-6px) scale(1.04); }
+}
+.loader-title {
+  font-family: var(--font-num); font-size: 18px; font-weight: 900; letter-spacing: 0.1em;
+  text-shadow: var(--anime-stroke);
+}
+.loader-sub { font-size: 12px; font-weight: 700; color: var(--gc-gold); letter-spacing: 0.1em; }
 
 /* ============================================================================
-   IN-WORLD PROJECTED PIN YARDAGE TAG (FLOATS ABOVE THE 3D RED FLAGSTICK!)
+   IN-WORLD PROJECTED PIN YARDAGE PILL (CLEAN IVORY-EMERALD BADGE OVER RED FLAG)
    ============================================================================ */
 .gc-pin-flag-tag {
   position: fixed; z-index: 12; pointer-events: none;
-  transform: translate(-50%, -100%);
-  padding: 2px 7px; border-radius: 6px;
-  background: rgba(10, 26, 40, 0.82);
-  border: 1.5px solid var(--gc-gold);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -108%);
+  padding: 2px 9px; border-radius: 12px;
+  background: var(--gc-ivory);
+  border: 2px solid var(--gc-ink);
+  box-shadow: 0 3px 0 rgba(22, 36, 62, 0.45), 0 4px 10px rgba(0, 0, 0, 0.3);
 }
 .gc-pft-val {
-  font-family: var(--font-num); font-size: 11px; font-weight: 800;
-  color: var(--gc-white); letter-spacing: 0.02em;
+  font-family: var(--font-num); font-size: 11px; font-weight: 900;
+  color: var(--gc-forest-deep); letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
 
 /* ============================================================================
-   TOP-LEFT FLOATING GAME HUD (NO WEBSITE NAVBAR — DIRECTLY OVER BLUE SKY!)
+   TOP-LEFT: FRAMELESS ROYAL CREST + 2-LAYER ROTATING WIND COMPASS + SHOT
    ============================================================================ */
 .gc-top-left {
-  position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; z-index: 22;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; z-index: 22;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
 }
 
-/* Broadcast Scoreboard Shield (tap to open 27-Hole Tour Map!) */
-.gc-hole-shield {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 5px 10px 5px 5px; border-radius: 10px;
-  background: rgba(12, 29, 46, 0.82);
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+/* Frameless Hole Crest Shield + Floating Anime Sports Typography (ZERO Dark Box!) */
+.gc-hole-crest-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: transparent; border: none; padding: 0;
   color: var(--gc-white); cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.15s ease;
+  transition: transform 0.14s cubic-bezier(0.22, 1.4, 0.36, 1);
 }
-.gc-hole-shield:active { transform: scale(0.96); }
-.gc-hole-shield:hover { border-color: var(--gc-gold); }
+.gc-hole-crest-btn:active { transform: scale(0.94); }
 
-.gc-hs-badge {
-  min-width: 34px; height: 34px; padding: 0 6px; border-radius: 7px;
-  background: var(--gc-gold); color: #161f12;
-  border-bottom: 3px solid var(--gc-gold-dark);
+.gc-crest-wrap {
+  position: relative; width: 54px; height: 54px; flex-shrink: 0;
   display: grid; place-items: center;
-  font-family: var(--font-num); font-size: 15px; font-weight: 900;
+  filter: drop-shadow(0 4px 8px rgba(10, 22, 42, 0.42));
 }
-.gc-hs-info { display: flex; flex-direction: column; text-align: left; line-height: 1.1; }
-.gc-hs-par {
-  font-family: var(--font-num); font-size: 13px; font-weight: 800;
-  font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+.gc-crest-img { width: 54px; height: 54px; display: block; object-fit: contain; }
+.gc-crest-code {
+  position: absolute; inset: 0;
+  display: grid; place-items: center; padding-top: 4px;
+  font-family: var(--font-num); font-size: 16px; font-weight: 900;
+  color: var(--gc-ivory); letter-spacing: -0.02em;
+  text-shadow: 0 2px 3px rgba(7, 36, 24, 0.9);
 }
-.gc-hs-course {
-  font-size: 9.5px; font-weight: 700; color: var(--gc-gold);
-  letter-spacing: 0.05em; margin-top: 2px;
-}
-.gc-hs-drop { font-size: 11px; color: rgba(255, 255, 255, 0.7); margin-left: 2px; }
 
-/* Frameless Floating Golf Clash Wind Ring (ZERO Rectangular Dark Card!) */
+.gc-crest-meta { display: flex; flex-direction: column; text-align: left; line-height: 1.1; }
+.gc-cm-par {
+  font-family: var(--font-num); font-size: 14px; font-weight: 900; font-style: italic;
+  color: #ffffff; letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
+  text-shadow: var(--anime-stroke);
+}
+.gc-cm-course {
+  font-size: 9.5px; font-weight: 800; color: var(--gc-gold);
+  letter-spacing: 0.07em; margin-top: 2px;
+  text-shadow: var(--anime-stroke);
+}
+
+/* 2-Layer Pre-Rendered 2.5D Anime Wind Compass (Static Dial + Rotating Arrow!) */
 .gc-wind-hud {
-  display: flex; flex-direction: column; align-items: center;
-  margin-left: 4px; pointer-events: none;
+  display: flex; align-items: center; gap: 6px;
+  margin-left: 2px; pointer-events: none;
 }
-.gc-wind-dial {
-  width: 48px; height: 48px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, rgba(58, 168, 224, 0.85), rgba(14, 46, 76, 0.88));
-  border: 3px solid #ffffff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
-  display: grid; place-items: center;
+.gc-wind-compass {
+  position: relative; width: 56px; height: 56px; flex-shrink: 0;
+  filter: drop-shadow(0 4px 8px rgba(10, 22, 42, 0.42));
 }
-.gc-wind-dial svg {
-  width: 26px; height: 26px; stroke: #ffe152; fill: none;
-  stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
-  transition: transform 0.35s ease;
+.gc-wc-dial, .gc-wc-arrow {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
 }
+.gc-wc-arrow {
+  will-change: transform;
+  transition: transform 0.4s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+.gc-wind-readout { display: flex; flex-direction: column; line-height: 1; }
 .gc-wind-num {
-  font-family: var(--font-num); font-size: 17px; font-weight: 900;
-  color: #ffffff; margin-top: 2px; line-height: 1;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.95);
+  font-family: var(--font-num); font-size: 20px; font-weight: 900; font-style: italic;
+  color: #ffffff; font-variant-numeric: tabular-nums;
+  text-shadow: var(--anime-stroke-lg);
 }
 .gc-wind-unit {
   font-family: var(--font-num); font-size: 9px; font-weight: 800;
-  color: #d6ecff; letter-spacing: 0.1em;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  color: #d6f4ff; letter-spacing: 0.12em; margin-top: 2px;
+  text-shadow: var(--anime-stroke);
 }
 
-/* Crisp Outlined Shot & Lie Readout (Floats freely without boxy container!) */
+/* Frameless Outlined Shot & Lie Readout */
 .gc-shot-float {
-  display: flex; flex-direction: column; gap: 2px;
-  margin-left: 4px; pointer-events: none;
+  display: inline-flex; align-items: baseline; gap: 7px;
+  margin-left: 6px; pointer-events: none;
 }
 .gc-sf-stroke {
-  font-family: var(--font-num); font-size: 11px; font-weight: 800;
+  font-family: var(--font-num); font-size: 11px; font-weight: 900;
   color: #ffffff; letter-spacing: 0.06em;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+  text-shadow: var(--anime-stroke);
 }
 .gc-sf-stroke strong { font-size: 15px; color: var(--gc-gold); }
 .gc-sf-lie {
-  font-family: var(--font-num); font-size: 10.5px; font-weight: 800;
-  color: #88f7e6; letter-spacing: 0.08em;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  font-family: var(--font-num); font-size: 10.5px; font-weight: 900;
+  color: #9bfcff; letter-spacing: 0.08em;
+  text-shadow: var(--anime-stroke);
 }
 
 /* ============================================================================
-   TOP-RIGHT: COMPACT ROUND GAME BUTTONS + TRANSLUCENT HOLE MINI-MAP
+   TOP-RIGHT: 2.5D TROPHY SCORECARD + CLEAN CAPSULES + FRAMELESS MINI-MAP
    ============================================================================ */
 .gc-top-right {
-  position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 22;
-  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 22;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
 }
 
 .gc-icon-row { display: flex; align-items: center; gap: 6px; }
-.gc-round-btn {
-  height: 36px; min-width: 36px; padding: 0 9px; border-radius: 10px;
-  background: rgba(12, 29, 46, 0.80);
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
-  color: var(--gc-white); font-family: var(--font-num); font-size: 11.5px; font-weight: 800;
-  display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; transition: transform 0.12s ease;
+
+/* Frameless 2.5D Championship Trophy Scorecard Button */
+.gc-trophy-btn {
+  position: relative; width: 46px; height: 46px;
+  background: transparent; border: none; padding: 0; cursor: pointer;
+  display: grid; place-items: center;
+  filter: drop-shadow(0 4px 8px rgba(10, 22, 42, 0.42));
+  transition: transform 0.14s cubic-bezier(0.22, 1.4, 0.36, 1);
 }
-.gc-round-btn:active { transform: scale(0.94); }
-.gc-round-btn svg {
-  width: 16px; height: 16px; stroke: currentColor; fill: none;
-  stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
-}
-.gc-round-gold {
-  background: var(--gc-emerald); border-color: #6ee8a2;
-  border-bottom: 3px solid var(--gc-emerald-dark);
+.gc-trophy-btn:active { transform: scale(0.92); }
+.gc-trophy-btn img { width: 44px; height: 44px; display: block; }
+.gc-trophy-pill {
+  position: absolute; right: -4px; bottom: -2px;
+  padding: 1px 6px; border-radius: 9px;
+  background: var(--gc-ivory); color: var(--gc-ink);
+  border: 2px solid var(--gc-ink);
+  font-family: var(--font-num); font-size: 9.5px; font-weight: 900;
+  font-variant-numeric: tabular-nums; line-height: 1.25;
 }
 
-.gc-minimap-frame {
-  position: relative; padding: 3px; border-radius: 10px;
-  background: rgba(10, 28, 22, 0.62);
-  border: 2px solid rgba(255, 255, 255, 0.32);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-  cursor: pointer; overflow: hidden;
-  transition: transform 0.12s ease, border-color 0.15s ease;
+/* Clean Warm-Ivory & Emerald Anime Pill Capsules (ZERO heavy black web boxes!) */
+.gc-pill-btn {
+  height: 32px; padding: 0 10px; border-radius: 16px;
+  background: var(--gc-ivory); color: var(--gc-ink);
+  border: 2px solid var(--gc-ink);
+  border-bottom: 4px solid #30476e;
+  box-shadow: 0 4px 10px rgba(10, 22, 42, 0.28);
+  font-family: var(--font-game); font-size: 11.5px; font-weight: 900;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  cursor: pointer; transition: transform 0.12s ease;
 }
-.gc-minimap-frame:hover { border-color: var(--gc-cyan); }
-.gc-minimap-frame:active { transform: scale(0.96); }
-.gc-minimap-frame canvas { width: 66px; height: 96px; display: block; border-radius: 7px; }
+.gc-pill-btn:active { transform: translateY(2px); }
+.gc-pill-btn svg {
+  width: 14px; height: 14px; stroke: currentColor; fill: none;
+  stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.gc-pill-book {
+  background: linear-gradient(180deg, #32d97c 0%, #19a35a 100%);
+  color: #ffffff; border-color: var(--gc-ink); border-bottom-color: #0b5732;
+  text-shadow: 0 1px 2px rgba(9, 44, 24, 0.65);
+}
+
+/* Frameless Floating Course Minimap Silhouette (ZERO dark rectangle box!) */
+.gc-minimap-frame {
+  position: relative; padding: 0; border: none; background: transparent;
+  cursor: pointer;
+  filter: drop-shadow(0 4px 8px rgba(10, 22, 42, 0.48));
+  transition: transform 0.14s ease;
+}
+.gc-minimap-frame:active { transform: scale(0.94); }
+.gc-minimap-frame canvas { width: 64px; height: 94px; display: block; }
 .gc-mm-badge {
-  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
-  padding: 1px 6px; border-radius: 4px;
-  background: rgba(8, 21, 36, 0.86); color: var(--gc-cyan);
-  font-family: var(--font-num); font-size: 8.5px; font-weight: 800; letter-spacing: 0.08em;
+  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+  padding: 1px 7px; border-radius: 8px;
+  background: var(--gc-ivory); color: var(--gc-ink);
+  border: 1.8px solid var(--gc-ink);
+  font-family: var(--font-num); font-size: 8.5px; font-weight: 900; letter-spacing: 0.06em;
 }
 
 /* CHALLENGE BANNER */
 .gc-challenge-banner {
-  position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 28;
+  position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 28;
   display: flex; align-items: center; gap: 8px;
-  padding: 6px 10px; border-radius: 10px;
-  background: rgba(12, 29, 46, 0.90); border: 2px solid var(--gc-gold);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  padding: 6px 12px; border-radius: 18px;
+  background: var(--gc-ivory); color: var(--gc-ink);
+  border: 2.5px solid var(--gc-ink); border-bottom: 4px solid #30476e;
+  box-shadow: 0 6px 16px rgba(10, 22, 42, 0.36);
   max-width: calc(100vw - 24px);
 }
-.gc-cb-text { font-size: 12px; font-weight: 600; color: #fff; }
+.gc-cb-text { font-size: 12px; font-weight: 800; color: var(--gc-ink); }
 .gc-cb-btn {
-  height: 26px; padding: 0 10px; border-radius: 6px; border: none;
-  background: var(--gc-gold); color: #161f12;
+  height: 26px; padding: 0 12px; border-radius: 13px; border: 2px solid var(--gc-ink);
+  background: var(--gc-gold); color: var(--gc-ink);
   font-family: var(--font-num); font-size: 11px; font-weight: 900; cursor: pointer;
 }
 
 /* ============================================================================
-   SPORTS BROADCAST CALLOUT BANNER (PERFECT SHOT! / BIRDIE! / HOLE IN ONE!)
+   KINETIC FRAMELESS ANIME BROADCAST CALLOUT (ZERO HEAVY DARK BOX!)
    ============================================================================ */
 .gc-broadcast-banner {
-  position: fixed; top: 18%; left: 50%; transform: translateX(-50%) skewX(-6deg);
+  position: fixed; top: 19%; left: 50%; transform: translateX(-50%) skewX(-7deg);
   z-index: 26; pointer-events: none; text-align: center;
-  padding: 8px 22px; border-radius: 8px;
-  background: rgba(10, 26, 42, 0.88);
-  border: 2.5px solid var(--gc-gold);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  animation: gcPop 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
+  padding: 4px 12px; background: transparent; border: none;
+  animation: gcPop 0.26s cubic-bezier(0.22, 1.45, 0.36, 1);
 }
 @keyframes gcPop {
-  from { opacity: 0; transform: translateX(-50%) skewX(-6deg) scale(0.75); }
-  to   { opacity: 1; transform: translateX(-50%) skewX(-6deg) scale(1); }
+  from { opacity: 0; transform: translateX(-50%) skewX(-7deg) scale(0.65); }
+  to   { opacity: 1; transform: translateX(-50%) skewX(-7deg) scale(1); }
 }
 .gc-bb-main {
-  font-family: var(--font-num); font-size: 24px; font-weight: 900;
-  color: var(--gc-gold); letter-spacing: 0.04em; line-height: 1.05;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+  font-family: var(--font-num); font-size: 30px; font-weight: 900; font-style: italic;
+  color: #ffe259; letter-spacing: 0.03em; line-height: 1.05;
+  text-shadow:
+    -2.5px -2.5px 0 #16243e,
+     2.5px -2.5px 0 #16243e,
+    -2.5px  2.5px 0 #16243e,
+     2.5px  2.5px 0 #16243e,
+     0      5px   0 #16243e,
+     0      10px 18px rgba(10, 20, 38, 0.55);
 }
 .gc-bb-sub {
-  font-family: var(--font-num); font-size: 12px; font-weight: 700;
-  color: #ffffff; margin-top: 2px; letter-spacing: 0.06em;
+  display: inline-block; margin-top: 5px;
+  padding: 2px 12px; border-radius: 12px;
+  background: var(--gc-ivory); color: var(--gc-ink);
+  border: 2px solid var(--gc-ink);
+  font-family: var(--font-num); font-size: 11px; font-weight: 900; letter-spacing: 0.06em;
+  box-shadow: 0 3px 0 rgba(22, 36, 62, 0.45);
 }
 
 /* ============================================================================
-   BOTTOM-LEFT FLOATING GAME ORBS (SPIN BALL + AIM CAM + RETRY)
+   BOTTOM-LEFT: FRAMELESS 2.5D ANIME SPRITE CONTROLS (SPIN + AIM + RETRY)
    ============================================================================ */
 .gc-bottom-left {
-  position: fixed; left: 12px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 24;
+  position: fixed; left: 10px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 24;
   display: flex; flex-direction: column; align-items: center; gap: 10px;
 }
 
-.gc-action-orb {
-  width: 52px; height: 52px; border-radius: 14px;
-  background: rgba(12, 29, 46, 0.84);
-  border: 2px solid rgba(255, 255, 255, 0.32);
-  border-bottom: 4px solid rgba(6, 15, 26, 0.95);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  color: #ffffff; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  transition: transform 0.12s ease, border-color 0.15s ease;
+.gc-sprite-btn {
+  background: transparent; border: none; padding: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.22, 1.4, 0.36, 1);
 }
-.gc-action-orb:active { transform: scale(0.92); }
-.gc-action-orb:hover, .gc-action-orb.active { border-color: var(--gc-cyan); }
-.gc-action-orb svg {
-  width: 20px; height: 20px; stroke: currentColor; fill: none;
-  stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+.gc-sprite-btn:active { transform: scale(0.90); }
+.gc-sprite-img {
+  width: 54px; height: 54px; display: block;
+  filter: drop-shadow(0 5px 8px rgba(10, 22, 42, 0.46));
+  transition: filter 0.18s ease, transform 0.18s ease;
 }
-.gc-orb-sm { width: 42px; height: 42px; border-radius: 11px; }
-.gc-orb-lbl { font-family: var(--font-num); font-size: 9px; font-weight: 800; letter-spacing: 0.06em; color: var(--gc-ink-soft); }
-
-/* Spin Ball Icon inside Orb */
-.gc-spin-dot-icon {
-  width: 22px; height: 22px; border-radius: 50%; position: relative;
-  background: radial-gradient(circle at 32% 30%, #ffffff, #c8cfd6);
-  border: 1.5px solid #0e2236;
+.gc-sprite-btn.active .gc-sprite-img {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 10px rgba(255, 220, 88, 0.95)) drop-shadow(0 4px 8px rgba(10, 22, 42, 0.5));
 }
-.gc-spin-dot-icon::after {
-  content: ""; position: absolute; left: 50%; top: 50%;
-  width: 6px; height: 6px; border-radius: 50%;
-  background: #e53e30; transform: translate(-50%, -50%);
+.gc-sprite-lbl {
+  font-family: var(--font-num); font-size: 9.5px; font-weight: 900;
+  color: #ffffff; letter-spacing: 0.08em; margin-top: -2px;
+  text-shadow: var(--anime-stroke);
 }
 
-/* Tactile Topspin / Backspin Ball Popover */
+/* Live Red Spin Dot Overlaid Directly on 2.5D Spin Ball Sprite */
+.gc-spin-sprite-wrap { position: relative; width: 54px; height: 54px; display: block; }
+.gc-spin-mini-dot {
+  position: absolute; left: 50%; top: 50%;
+  width: 11px; height: 11px; border-radius: 50%;
+  background: var(--gc-crimson); border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(22, 36, 62, 0.65);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: top 0.1s ease;
+}
+
+/* Whisper-Minimal Pearl Retry Button */
+.gc-retry-chip {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: rgba(255, 252, 240, 0.92); color: var(--gc-ink);
+  border: 2px solid var(--gc-ink); border-bottom: 3.5px solid #30476e;
+  box-shadow: 0 4px 10px rgba(10, 22, 42, 0.34);
+  display: grid; place-items: center; cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.gc-retry-chip:active { transform: scale(0.90); }
+.gc-retry-chip svg {
+  width: 17px; height: 17px; stroke: currentColor; fill: none;
+  stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* Tactile Topspin / Backspin Ball Popover (Uses Real spin_ball.webp!) */
 .gc-spin-wrap { position: relative; }
 .gc-spin-popover {
-  position: absolute; left: 60px; bottom: -10px;
-  width: 96px; padding: 10px 8px; border-radius: 12px;
-  background: rgba(12, 29, 46, 0.94);
-  border: 2px solid var(--gc-cyan);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  position: absolute; left: 64px; bottom: -8px;
+  width: 108px; padding: 10px 8px; border-radius: 18px;
+  background: var(--gc-ivory); color: var(--gc-ink);
+  border: 2.5px solid var(--gc-ink); border-bottom: 5px solid #30476e;
+  box-shadow: 0 10px 24px rgba(10, 22, 42, 0.45);
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
 }
-.gc-sp-lbl { font-family: var(--font-num); font-size: 9px; font-weight: 800; color: var(--gc-cyan); letter-spacing: 0.08em; }
+.gc-sp-lbl { font-family: var(--font-num); font-size: 9.5px; font-weight: 900; color: #197a54; letter-spacing: 0.08em; }
 .gc-sp-ball {
-  width: 64px; height: 64px; border-radius: 50%; position: relative;
-  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #e4e8ec 65%, #a8b2bc 100%);
-  border: 2px solid #0e2236; cursor: ns-resize; touch-action: none;
+  width: 76px; height: 76px; position: relative;
+  cursor: ns-resize; touch-action: none;
+  display: grid; place-items: center;
 }
+.gc-sp-ball-img { width: 76px; height: 76px; display: block; pointer-events: none; }
 .gc-sp-cross {
   position: absolute; left: 50%; top: 50%;
-  width: 14px; height: 14px; border-radius: 50%;
-  background: #e6392d; border: 2px solid #ffffff;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--gc-crimson); border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 5px rgba(22, 36, 62, 0.65);
   transform: translate(-50%, -50%); pointer-events: none;
 }
-.gc-sp-val { font-family: var(--font-num); font-size: 11px; font-weight: 800; color: var(--gc-gold); }
+.gc-sp-val { font-family: var(--font-num); font-size: 11.5px; font-weight: 900; color: var(--gc-gold-deep); }
 
 /* ============================================================================
-   BOTTOM-RIGHT TACTILE GOLF CLASH CLUB CARD (CLUB HEAD SILHOUETTE + BAG)
+   BOTTOM-RIGHT: FRAMELESS 2.5D GOLF CLUB HEAD + ANIME BAG DRAWER
    ============================================================================ */
 .gc-bottom-right {
-  position: fixed; right: 12px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 24;
+  position: fixed; right: 10px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 24;
   display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
 }
 
-.gc-club-card {
-  width: 72px; padding: 8px 6px 7px; border-radius: 12px;
-  background: rgba(12, 29, 46, 0.88);
-  border: 2px solid var(--gc-gold);
-  border-bottom: 4px solid var(--gc-gold-dark);
-  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.45);
-  color: #ffffff; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  transition: transform 0.12s ease;
+.gc-club-sprite-btn {
+  background: transparent; border: none; padding: 0;
+  display: flex; flex-direction: column; align-items: center;
+  cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.22, 1.4, 0.36, 1);
 }
-.gc-club-card:active { transform: scale(0.94); }
-.gc-cc-icon { width: 32px; height: 32px; display: grid; place-items: center; }
-.gc-cc-icon svg { width: 30px; height: 30px; }
-.gc-cc-name { font-family: var(--font-num); font-size: 11px; font-weight: 900; letter-spacing: 0.04em; line-height: 1; }
-.gc-cc-yds { font-family: var(--font-num); font-size: 11px; font-weight: 800; color: var(--gc-gold); font-variant-numeric: tabular-nums; }
+.gc-club-sprite-btn:active { transform: scale(0.92); }
+.gc-club-img {
+  width: 76px; height: 76px; display: block; object-fit: contain;
+  filter: drop-shadow(0 6px 10px rgba(10, 22, 42, 0.48));
+}
+.gc-club-name {
+  font-family: var(--font-num); font-size: 11px; font-weight: 900; font-style: italic;
+  color: #ffffff; letter-spacing: 0.04em; line-height: 1; margin-top: -4px;
+  text-shadow: var(--anime-stroke);
+}
+.gc-club-yds {
+  font-family: var(--font-num); font-size: 12.5px; font-weight: 900; font-style: italic;
+  color: var(--gc-gold); font-variant-numeric: tabular-nums; margin-top: 1px;
+  text-shadow: var(--anime-stroke);
+}
 
+/* Tactile Warm-Ivory Anime Golf Bag Drawer (Shows Real 2.5D Club Icons!) */
 .gc-club-drawer {
-  padding: 5px; border-radius: 12px;
-  background: rgba(10, 24, 38, 0.94);
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  padding: 6px; border-radius: 16px;
+  background: var(--gc-ivory);
+  border: 2.5px solid var(--gc-ink); border-bottom: 5px solid #30476e;
+  box-shadow: 0 10px 26px rgba(10, 22, 42, 0.45);
   display: flex; flex-direction: column; gap: 4px;
-  max-height: 270px; overflow-y: auto;
+  max-height: 290px; overflow-y: auto;
 }
 .gc-cd-btn {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  height: 30px; padding: 0 10px; border-radius: 7px;
-  background: rgba(255, 255, 255, 0.08); border: 1.5px solid transparent;
-  color: #e6f0f8; font-family: var(--font-num); font-size: 11.5px; font-weight: 800;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  height: 36px; padding: 0 10px 0 6px; border-radius: 10px;
+  background: rgba(22, 36, 62, 0.06); border: 1.5px solid transparent;
+  color: var(--gc-ink); font-family: var(--font-num); font-size: 11.5px; font-weight: 900;
   cursor: pointer; white-space: nowrap;
 }
-.gc-cd-btn:hover { border-color: var(--gc-gold); }
-.gc-cd-btn.active { background: var(--gc-gold); color: #161f12; }
+.gc-cd-btn:hover { border-color: var(--gc-emerald); }
+.gc-cd-btn.active {
+  background: linear-gradient(180deg, #ffe270 0%, #f5b932 100%);
+  color: var(--gc-ink); border-color: var(--gc-ink);
+}
+.gc-cd-left { display: inline-flex; align-items: center; gap: 6px; }
+.gc-cd-thumb { width: 28px; height: 28px; display: block; object-fit: contain; }
 
 /* ============================================================================
-   BOTTOM-CENTER TRANSPARENT GOLF CLASH PULL-BACK SLING & EMERALD TAKE SHOT CTA
+   BOTTOM-CENTER: 2.5D PULL-BACK THUMB SLING & EMERALD TAKE SHOT CTA
    ============================================================================ */
 .gc-sling-anchor {
-  position: fixed; left: 50%; bottom: max(6px, env(safe-area-inset-bottom));
+  position: fixed; left: 50%; bottom: max(4px, env(safe-area-inset-bottom));
   transform: translateX(-50%); z-index: 23;
   display: flex; flex-direction: column; align-items: center;
   pointer-events: none;
@@ -374,14 +459,14 @@ html, body {
 .gc-take-shot-btn {
   pointer-events: auto;
   margin-bottom: 16px;
-  height: 50px; padding: 0 34px; border-radius: 14px;
-  background: var(--gc-emerald);
-  border: 2.5px solid #82f5b4;
-  border-bottom: 5px solid var(--gc-emerald-dark);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  height: 50px; padding: 0 34px; border-radius: 25px;
+  background: linear-gradient(180deg, #35de80 0%, #17a359 100%);
+  border: 2.5px solid var(--gc-ink);
+  border-bottom: 6px solid #0b5732;
+  box-shadow: 0 8px 20px rgba(10, 22, 42, 0.42);
   color: #ffffff; font-family: var(--font-num); font-size: 16px; font-weight: 900;
   letter-spacing: 0.06em; cursor: pointer;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  text-shadow: var(--anime-stroke);
   transition: transform 0.12s ease;
 }
 .gc-take-shot-btn:active { transform: translateY(2px); }
@@ -390,27 +475,31 @@ html, body {
 .gc-holed-banner {
   position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom));
   transform: translateX(-50%); z-index: 28;
-  width: 340px; max-width: calc(100vw - 24px);
-  padding: 16px; border-radius: 14px; text-align: center;
-  background: rgba(10, 26, 42, 0.94);
-  border: 2.5px solid var(--gc-gold);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  width: 344px; max-width: calc(100vw - 24px);
+  padding: 16px; border-radius: 20px; text-align: center;
+  background: var(--gc-ivory); color: var(--gc-ink);
+  border: 3px solid var(--gc-ink); border-bottom: 6px solid #30476e;
+  box-shadow: 0 12px 30px rgba(10, 22, 42, 0.5);
   display: flex; flex-direction: column; gap: 8px;
 }
-.gc-hb-badge { font-family: var(--font-num); font-size: 26px; font-weight: 900; color: var(--gc-gold); }
-.gc-hb-meta { font-family: var(--font-num); font-size: 12.5px; font-weight: 700; color: var(--gc-ink-soft); }
+.gc-hb-badge {
+  font-family: var(--font-num); font-size: 28px; font-weight: 900; font-style: italic;
+  color: #f5a61c; text-shadow: var(--anime-stroke);
+}
+.gc-hb-meta { font-family: var(--font-num); font-size: 12.5px; font-weight: 800; color: #365278; }
 .gc-hb-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
 .gc-hb-pri, .gc-hb-sec {
-  height: 42px; border-radius: 10px;
-  font-family: var(--font-num); font-size: 13px; font-weight: 800; cursor: pointer;
+  height: 44px; border-radius: 14px;
+  font-family: var(--font-num); font-size: 13px; font-weight: 900; cursor: pointer;
 }
 .gc-hb-pri {
-  background: var(--gc-emerald); color: #ffffff;
-  border: 2px solid #7cf2b0; border-bottom: 4px solid var(--gc-emerald-dark);
+  background: linear-gradient(180deg, #35de80 0%, #17a359 100%); color: #ffffff;
+  border: 2px solid var(--gc-ink); border-bottom: 4px solid #0b5732;
+  text-shadow: 0 1px 2px rgba(9, 44, 24, 0.7);
 }
 .gc-hb-sec {
-  background: rgba(255, 255, 255, 0.12); color: #ffffff;
-  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: #e9f2f7; color: var(--gc-ink);
+  border: 2px solid var(--gc-ink); border-bottom: 4px solid #7d96b8;
 }
 
 /* ============================================================================
@@ -418,30 +507,30 @@ html, body {
    ============================================================================ */
 .gc-modal-backdrop {
   position: fixed; inset: 0; z-index: 60;
-  background: rgba(6, 16, 26, 0.80);
+  background: rgba(12, 24, 42, 0.76);
   display: flex; align-items: center; justify-content: center;
   padding: 14px;
 }
 .gc-modal {
   width: 480px; max-width: 100%; max-height: calc(100vh - 28px);
-  background: var(--gc-navy);
-  border: 2px solid rgba(255, 255, 255, 0.24);
-  border-radius: 14px; display: flex; flex-direction: column; overflow: hidden;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+  background: var(--gc-forest);
+  border: 2.5px solid rgba(255, 232, 160, 0.55);
+  border-radius: 18px; display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6);
 }
 .gc-modal-wide { width: 840px; }
 
 .gc-modal-head {
   padding: 14px 18px;
-  background: var(--gc-navy-deep);
+  background: var(--gc-forest-deep);
   border-bottom: 1.5px solid rgba(255, 255, 255, 0.14);
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
 .gc-modal-kicker { font-family: var(--font-num); font-size: 10px; font-weight: 800; color: var(--gc-gold); letter-spacing: 0.09em; }
 .gc-modal-title { font-size: 17px; font-weight: 800; color: #ffffff; margin-top: 2px; }
 .gc-modal-close {
-  width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.12); border: 1.5px solid rgba(255, 255, 255, 0.22);
+  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.14); border: 1.5px solid rgba(255, 255, 255, 0.25);
   color: #ffffff; font-size: 20px; cursor: pointer; display: grid; place-items: center;
 }
 
@@ -451,64 +540,64 @@ html, body {
 }
 .gc-modal-body > * { flex-shrink: 0; }
 .gc-modal-sub { font-size: 12.5px; color: var(--gc-ink-soft); line-height: 1.45; }
-.gc-tech-note { font-size: 11px; color: #8da5ba; line-height: 1.45; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px; }
+.gc-tech-note { font-size: 11px; color: #96b8a8; line-height: 1.45; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 8px; }
 
 .gc-estate-wrap {
-  border-radius: 10px; overflow: hidden;
-  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px; overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.18);
   background: #0b1b14; min-height: 164px;
 }
 #estate-map-canvas { width: 100%; height: auto; aspect-ratio: 900 / 440; display: block; cursor: pointer; }
 
 .gc-course-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .gc-ctab {
-  height: 36px; padding: 0 8px; border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(255, 255, 255, 0.16);
+  height: 36px; padding: 0 8px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.09); border: 1.5px solid rgba(255, 255, 255, 0.18);
   color: var(--gc-ink-soft); font-family: var(--font-game); font-size: 12px; font-weight: 700;
   cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .gc-ctab.active {
-  background: var(--gc-gold); color: #161f12; border-color: var(--gc-gold);
+  background: var(--gc-gold); color: var(--gc-ink); border-color: var(--gc-gold);
 }
 
 .gc-hole-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .gc-hcard {
-  padding: 10px; border-radius: 10px; text-align: left;
-  background: rgba(255, 255, 255, 0.06); border: 1.5px solid rgba(255, 255, 255, 0.14);
+  padding: 10px; border-radius: 12px; text-align: left;
+  background: rgba(255, 255, 255, 0.07); border: 1.5px solid rgba(255, 255, 255, 0.16);
   color: #ffffff; font-family: var(--font-game); cursor: pointer;
   display: flex; flex-direction: column; gap: 3px;
 }
 .gc-hcard:hover { border-color: var(--gc-cyan); }
-.gc-hcard.active { border-color: var(--gc-gold); background: rgba(245, 200, 66, 0.14); }
+.gc-hcard.active { border-color: var(--gc-gold); background: rgba(255, 212, 77, 0.16); }
 .gc-hc-top { display: flex; justify-content: space-between; align-items: center; }
 .gc-hc-id { font-family: var(--font-num); font-size: 13.5px; font-weight: 900; color: var(--gc-gold); }
 .gc-hc-par { font-family: var(--font-num); font-size: 11px; font-weight: 700; color: var(--gc-ink-soft); }
 .gc-hc-yds { font-family: var(--font-num); font-size: 11.5px; font-weight: 700; }
-.gc-hc-shape { font-size: 11px; color: #9db6ca; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-hc-shape { font-size: 11px; color: #a6c8b6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gc-hc-score { font-family: var(--font-num); font-size: 11px; font-weight: 800; color: var(--gc-cyan); }
 
 /* SCORECARD & BOOKING */
 .gc-share-grid { display: grid; grid-template-columns: 250px 1fr; gap: 16px; align-items: start; }
-.gc-card-preview canvas { width: 100%; height: auto; display: block; border-radius: 8px; border: 1.5px solid rgba(255,255,255,0.2); }
+.gc-card-preview canvas { width: 100%; height: auto; display: block; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.22); }
 .gc-card-controls { display: flex; flex-direction: column; gap: 10px; }
 .gc-field { display: flex; flex-direction: column; gap: 4px; }
 .gc-field label { font-family: var(--font-num); font-size: 10px; font-weight: 800; color: var(--gc-gold); letter-spacing: 0.08em; }
 .gc-input {
-  width: 100%; height: 38px; padding: 0 12px; border-radius: 8px;
-  background: rgba(255, 255, 255, 0.10); border: 1.5px solid rgba(255, 255, 255, 0.22);
+  width: 100%; height: 38px; padding: 0 12px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12); border: 1.5px solid rgba(255, 255, 255, 0.24);
   color: #ffffff; font-family: var(--font-game); font-size: 14px; font-weight: 600;
   outline: none; user-select: text;
 }
 .gc-input:focus { border-color: var(--gc-cyan); }
 .gc-emoji-box {
-  padding: 10px 12px; border-radius: 8px;
-  background: var(--gc-navy-deep); border: 1px solid rgba(255,255,255,0.14);
+  padding: 10px 12px; border-radius: 10px;
+  background: var(--gc-forest-deep); border: 1px solid rgba(255,255,255,0.14);
   font-family: ui-monospace, monospace; font-size: 11.5px; line-height: 1.5;
-  color: #e6f2fa; white-space: pre-wrap; word-break: break-all; user-select: text;
+  color: #e6f6ee; white-space: pre-wrap; word-break: break-all; user-select: text;
 }
 .gc-voucher-box {
-  padding: 10px 12px; border-radius: 8px;
-  background: rgba(245, 200, 66, 0.10); border: 1.5px solid rgba(245, 200, 66, 0.45);
+  padding: 10px 12px; border-radius: 10px;
+  background: rgba(255, 212, 77, 0.12); border: 1.5px solid rgba(255, 212, 77, 0.5);
   display: flex; flex-direction: column; gap: 3px;
 }
 .gc-voucher-tag { font-family: var(--font-num); font-size: 9.5px; font-weight: 800; color: var(--gc-gold); }
@@ -518,25 +607,25 @@ html, body {
 .gc-modal-actions { display: flex; flex-direction: column; gap: 8px; }
 .gc-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .gc-btn-green, .gc-btn-slate {
-  width: 100%; height: 42px; border-radius: 10px;
+  width: 100%; height: 42px; border-radius: 12px;
   display: inline-flex; align-items: center; justify-content: center;
   font-family: var(--font-game); font-size: 13.5px; font-weight: 800;
   text-decoration: none; cursor: pointer;
 }
 .gc-btn-green {
-  background: var(--gc-emerald); color: #ffffff;
-  border: 2px solid #7bf2af; border-bottom: 4px solid var(--gc-emerald-dark);
+  background: linear-gradient(180deg, #35de80 0%, #17a359 100%); color: #ffffff;
+  border: 2px solid var(--gc-ink); border-bottom: 4px solid #0b5732;
 }
 .gc-btn-slate {
-  background: rgba(255, 255, 255, 0.12); color: #ffffff;
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.14); color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.26);
 }
 
-.gc-kv-list { background: rgba(255,255,255,0.06); border-radius: 10px; padding: 2px 12px; }
-.gc-kv-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 13px; }
+.gc-kv-list { background: rgba(255,255,255,0.08); border-radius: 12px; padding: 2px 12px; }
+.gc-kv-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.12); font-size: 13px; }
 .gc-kv-row:last-child { border-bottom: none; }
 .gc-kv-row span { color: var(--gc-ink-soft); }
-.gc-rate-box { padding: 11px 13px; border-radius: 8px; background: rgba(245,200,66,0.10); border-left: 3px solid var(--gc-gold); }
+.gc-rate-box { padding: 11px 13px; border-radius: 10px; background: rgba(255,212,77,0.12); border-left: 3px solid var(--gc-gold); }
 .gc-rate-head { font-size: 13px; font-weight: 700; color: #fff; }
 .gc-rate-note { font-size: 11px; color: var(--gc-ink-soft); margin-top: 4px; }
 

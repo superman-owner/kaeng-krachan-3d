@@ -37,6 +37,12 @@ export class GolfClashSling {
     this.clock = 0;
     this.burstFlash = 0; // 0..1 celebratory flash ring on release
 
+    // Preload our hand-painted 2.5D Anime dimpled golf ball sprite for the thumb handle!
+    this.ballImg = new Image();
+    this.ballImgReady = false;
+    this.ballImg.onload = () => { this.ballImgReady = true; };
+    this.ballImg.src = "/assets/icons/spin_ball.webp";
+
     this.resize();
     this.bindEvents();
   }
@@ -226,42 +232,56 @@ export class GolfClashSling {
       ctx.arc(fx, fy, rInner, a1, a0, true);
       ctx.closePath();
 
-      // Vibrant Golf Clash Fan Gradient (Red -> Orange -> Yellow -> Lime-Gold -> Yellow -> Orange -> Red)
-      const g = ctx.createLinearGradient(fx - 102, fy - rOuter, fx + 102, fy - rOuter);
-      g.addColorStop(0.00, "#e23a2c");
-      g.addColorStop(0.24, "#f48824");
-      g.addColorStop(0.42, "#f8db3c");
-      g.addColorStop(0.50, "#9be84d");
-      g.addColorStop(0.58, "#f8db3c");
-      g.addColorStop(0.76, "#f48824");
-      g.addColorStop(1.00, "#e23a2c");
+      // Vibrant 2.5D Anime Accuracy Fan Gradient
+      const g = ctx.createLinearGradient(fx - 106, fy - rOuter, fx + 106, fy - rOuter);
+      g.addColorStop(0.00, "#ef414e");
+      g.addColorStop(0.22, "#ff8e2b");
+      g.addColorStop(0.42, "#ffe14d");
+      g.addColorStop(0.50, "#62eb72");
+      g.addColorStop(0.58, "#ffe14d");
+      g.addColorStop(0.78, "#ff8e2b");
+      g.addColorStop(1.00, "#ef414e");
       ctx.fillStyle = g;
       ctx.fill();
 
-      // Crisp glossy white inner rim + dark sports outline
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = "rgba(11, 24, 18, 0.82)";
+      // Glossy Anime Upper Specular Sweep inside Fan Crown
+      ctx.save();
+      ctx.clip();
+      ctx.beginPath();
+      ctx.arc(fx, fy, rOuter - 2, a0, a1);
+      ctx.arc(fx, fy, (rOuter + rInner) * 0.5 + 4, a1, a0, true);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
+      ctx.fill();
+      ctx.restore();
+
+      // Crisp Deep Anime Indigo Ink Outline
+      ctx.lineWidth = 3.8;
+      ctx.strokeStyle = "#16243e";
       ctx.stroke();
 
-      // Center Bullseye Target Ring right inside the fan crown!
+      // Gleaming Bullseye Medallion right inside the fan crown!
       const bullY = fy - (rOuter + rInner) * 0.5;
       ctx.beginPath();
-      ctx.arc(fx, bullY, 15, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffffff";
+      ctx.arc(fx, bullY, 15.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#fffcf0";
+      ctx.fill();
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = "#16243e";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(fx, bullY, 11, 0, Math.PI * 2);
+      ctx.fillStyle = "#2296f3";
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(fx, bullY, 11.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#1c89e8";
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(fx, bullY, 6.2, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffd53d";
+      ctx.arc(fx, bullY, 6, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffe04d";
       ctx.fill();
 
-      // Bold Tapered White Golf Clash Arrow Pointer Needle
+      // Bold Tapered White Anime Pointer Needle
       const nAng = mid + this.needlePos * span;
-      const tipX = fx + Math.cos(nAng) * (rOuter + 8);
-      const tipY = fy + Math.sin(nAng) * (rOuter + 8);
+      const tipX = fx + Math.cos(nAng) * (rOuter + 9);
+      const tipY = fy + Math.sin(nAng) * (rOuter + 9);
       const baseX = fx + Math.cos(nAng) * (rInner - 14);
       const baseY = fy + Math.sin(nAng) * (rInner - 14);
       const perpX = -Math.sin(nAng);
@@ -269,24 +289,24 @@ export class GolfClashSling {
 
       ctx.beginPath();
       ctx.moveTo(tipX, tipY);
-      ctx.lineTo(baseX + perpX * 6.5, baseY + perpY * 6.5);
-      ctx.lineTo(baseX - perpX * 6.5, baseY - perpY * 6.5);
+      ctx.lineTo(baseX + perpX * 6.8, baseY + perpY * 6.8);
+      ctx.lineTo(baseX - perpX * 6.8, baseY - perpY * 6.8);
       ctx.closePath();
       ctx.fillStyle = Math.abs(this.needlePos) <= 0.125 ? "#fff6a8" : "#ffffff";
       ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#0b1a14";
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = "#16243e";
       ctx.stroke();
 
       // Bold Outlined Sports Power Label
-      ctx.font = "800 13px 'Inter', 'Anuphan', sans-serif";
+      ctx.font = "900 13.5px 'Inter', 'Anuphan', sans-serif";
       ctx.textAlign = "center";
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "rgba(8, 18, 14, 0.9)";
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = "#16243e";
       const pct = Math.round(this.powerRatio * 100);
       const txt = isOver ? `OVERPOWER ${pct}%` : `${pct}%`;
       ctx.strokeText(txt, fx, fy - rInner + 20);
-      ctx.fillStyle = isOver ? "#ff6854" : "#ffffff";
+      ctx.fillStyle = isOver ? "#ff7666" : "#fffcf0";
       ctx.fillText(txt, fx, fy - rInner + 20);
       ctx.restore();
     }
@@ -393,44 +413,40 @@ export class GolfClashSling {
     }
 
     // ------------------------------------------------------------------------
-    // 4. TACTILE 3D-SHADED DIMPLED GOLF BALL HANDLE
+    // 4. 2.5D ANIME HAND-PAINTED DIMPLED GOLF BALL HANDLE (spin_ball.webp!)
     // ------------------------------------------------------------------------
     const bx = this.ballX + shakeX;
     const by = this.ballY + shakeY;
-    const bRad = this.dragging ? 28 : 26;
+    const bRad = this.dragging ? 29 : 27;
 
-    // Grounded drop shadow
-    ctx.beginPath();
-    ctx.arc(bx, by + 4, bRad, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
-    ctx.fill();
-
-    // 3D glossy golf ball gradient
-    const bg = ctx.createRadialGradient(bx - 8, by - 9, 3, bx, by, bRad);
-    bg.addColorStop(0.0, "#ffffff");
-    bg.addColorStop(0.62, "#f2f2ee");
-    bg.addColorStop(1.0, "#b8bec4");
-    ctx.beginPath();
-    ctx.arc(bx, by, bRad, 0, Math.PI * 2);
-    ctx.fillStyle = bg;
-    ctx.fill();
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = isOver ? "#ff6854" : this.dragging ? "#56e5d5" : "rgba(12, 30, 24, 0.55)";
-    ctx.stroke();
-
-    // Dimples + athletic gold-emerald KKCC emblem stamp
-    ctx.fillStyle = "rgba(22, 42, 36, 0.13)";
-    const dimples = [[-10, -7], [0, -12], [10, -7], [-12, 3], [12, 3], [-7, 11], [7, 11]];
-    for (const [dx, dy] of dimples) {
+    if (this.dragging) {
       ctx.beginPath();
-      ctx.arc(bx + dx, by + dy, 2.3, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(bx, by, bRad + 4.5, 0, Math.PI * 2);
+      ctx.strokeStyle = isOver ? "rgba(255, 92, 74, 0.85)" : "rgba(107, 242, 255, 0.85)";
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
     }
-    ctx.font = "800 9.5px 'Inter', sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#0e3b2b";
-    ctx.fillText("KKCC", bx, by + 1);
+
+    if (this.ballImgReady) {
+      const sz = bRad * 2.42;
+      ctx.drawImage(this.ballImg, bx - sz * 0.5, by - sz * 0.5, sz, sz);
+    } else {
+      ctx.beginPath();
+      ctx.arc(bx, by + 4, bRad, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
+      ctx.fill();
+      const bg = ctx.createRadialGradient(bx - 8, by - 9, 3, bx, by, bRad);
+      bg.addColorStop(0.0, "#ffffff");
+      bg.addColorStop(0.62, "#f4f8ff");
+      bg.addColorStop(1.0, "#a8bede");
+      ctx.beginPath();
+      ctx.arc(bx, by, bRad, 0, Math.PI * 2);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = "#16243e";
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }

@@ -22,19 +22,27 @@ const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
 const STORAGE_KEY = "kkcc_27h_scores_v2";
 
-// Crisp SVG Club Head Icons for Tactile Golf Clash Club Card
-const CLUB_SVGS = {
-  wood: `<svg viewBox="0 0 36 36" fill="none"><path d="M26 4L16 25" stroke="#d9e4ee" stroke-width="2.6" stroke-linecap="round"/><path d="M10 24c0-3 3.5-5 8-5s8.5 2 8.5 5.5S22 30 16.5 30 10 27.5 10 24z" fill="#f5c842" stroke="#0e2236" stroke-width="1.8"/></svg>`,
-  iron: `<svg viewBox="0 0 36 36" fill="none"><path d="M25 4L17 24" stroke="#d9e4ee" stroke-width="2.6" stroke-linecap="round"/><path d="M9 27l6-4h8l-1.5 6.5L11 30c-1.5 0-2.5-1.4-2-3z" fill="#dbe6f0" stroke="#0e2236" stroke-width="1.8"/></svg>`,
-  wedge: `<svg viewBox="0 0 36 36" fill="none"><path d="M25 4L18 23" stroke="#d9e4ee" stroke-width="2.6" stroke-linecap="round"/><path d="M8 25l8-3h7l-1 8H11c-2 0-3.5-2.5-3-5z" fill="#56e5d5" stroke="#0e2236" stroke-width="1.8"/></svg>`,
-  putter: `<svg viewBox="0 0 36 36" fill="none"><path d="M22 4v22" stroke="#d9e4ee" stroke-width="2.6" stroke-linecap="round"/><rect x="9" y="24" width="16" height="6" rx="2" fill="#ff7d54" stroke="#0e2236" stroke-width="1.8"/></svg>`,
+// Pre-Rendered 2.5D Anime WebP Club Head Icons (< 10 KB each, preloaded for 0ms swap!)
+const CLUB_ICON_MAP = {
+  dr: "/assets/icons/club_driver.webp",
+  "3w": "/assets/icons/club_3wood.webp",
+  "5i": "/assets/icons/club_5iron.webp",
+  "7i": "/assets/icons/club_5iron.webp",
+  "8i": "/assets/icons/club_5iron.webp",
+  "9i": "/assets/icons/club_5iron.webp",
+  pw: "/assets/icons/club_pw.webp",
+  sw: "/assets/icons/club_sw.webp",
+  pt: "/assets/icons/club_putter.webp",
 };
 
-function getClubSvg(club) {
-  if (club.isPutter) return CLUB_SVGS.putter;
-  if (club.id === "dr" || club.id === "3w") return CLUB_SVGS.wood;
-  if (club.id === "pw" || club.id === "sw") return CLUB_SVGS.wedge;
-  return CLUB_SVGS.iron;
+function getClubIconUrl(club) {
+  return CLUB_ICON_MAP[club.id] || CLUB_ICON_MAP["5i"];
+}
+
+// Warm browser image cache for every unique club icon so bag drawer & swaps never blink
+for (const url of new Set(Object.values(CLUB_ICON_MAP))) {
+  const pre = new Image();
+  pre.src = url;
 }
 
 // ============================================================================
@@ -89,7 +97,7 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchMobile ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.14;
+renderer.toneMappingExposure = 1.18;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = isTouchMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
@@ -103,7 +111,7 @@ const camera = new THREE.PerspectiveCamera(
   1200
 );
 
-const hemiLight = new THREE.HemisphereLight(0xd8f1ff, 0x3f6b43, 1.24);
+const hemiLight = new THREE.HemisphereLight(0xdcf4ff, 0x457848, 1.32);
 scene.add(hemiLight);
 
 const sunLight = new THREE.DirectionalLight(0xfff4d2, 2.4);
@@ -258,6 +266,7 @@ const sling = new GolfClashSling(document.getElementById("sling-canvas"), {
 // ============================================================================
 const spinPad = document.getElementById("spin-pad");
 const spinCross = document.getElementById("spin-cross");
+const spinMiniDot = document.getElementById("spin-mini-dot");
 const spinValEl = document.getElementById("spin-val");
 let draggingSpin = false;
 
@@ -266,7 +275,9 @@ function updateSpinFromClientY(clientY) {
   const norm = ((clientY - rect.top) / rect.height) * 2 - 1; // -1 (top) .. +1 (bottom)
   const clamped = Math.max(-1, Math.min(1, norm));
   spinAdjust = -clamped; // Up = +1 Topspin, Down = -1 Backspin
-  spinCross.style.top = `${50 + clamped * 34}%`;
+  const pctY = `${50 + clamped * 32}%`;
+  spinCross.style.top = pctY;
+  if (spinMiniDot) spinMiniDot.style.top = pctY;
   const bars = Math.round(spinAdjust * 5);
   spinValEl.textContent = bars > 0 ? `+${bars} TOP` : bars < 0 ? `${bars} BACK` : "0";
   updateBallGuide();
@@ -337,6 +348,7 @@ function loadHole(idx) {
   strokesOnHole = 0;
   spinAdjust = 0;
   spinCross.style.top = "50%";
+  if (spinMiniDot) spinMiniDot.style.top = "50%";
   spinValEl.textContent = "0";
   isHoledOut = false;
   camMode = "sling";
@@ -716,30 +728,37 @@ function drawHoleMiniMap() {
   const W = canvas.width, H = canvas.height;
   const hole = getHole();
 
+  // Frameless organic anime paper-cutout minimap (ZERO dark box!)
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = "rgba(11, 34, 24, 0.72)";
-  ctx.fillRect(0, 0, W, H);
 
   const xs = hole.waypoints.map((w) => w.x);
   const zs = hole.waypoints.map((w) => w.z);
   const minX = Math.min(...xs) - 55, maxX = Math.max(...xs) + 55;
   const minZ = Math.min(...zs) - 34, maxZ = Math.max(...zs) + 34;
-  const scale = Math.min((W - 18) / (maxX - minX), (H - 22) / (maxZ - minZ));
+  const scale = Math.min((W - 22) / (maxX - minX), (H - 30) / (maxZ - minZ));
   const midX = (minX + maxX) * 0.5, midZ = (minZ + maxZ) * 0.5;
-  const toPt = (x, z) => [W * 0.5 + (x - midX) * scale, H * 0.48 + (z - midZ) * scale];
+  const toPt = (x, z) => [W * 0.5 + (x - midX) * scale, H * 0.44 + (z - midZ) * scale];
 
+  const fwW = Math.max(12, (hole.fwWidth || 28) * scale);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // Crisp ivory + anime ink sticker silhouette halo around lakes & fairway!
   for (const lk of hole.lakes) {
     const [lx, ly] = toPt(lk.x, lk.z);
-    ctx.fillStyle = "rgba(38, 166, 212, 0.85)";
+    ctx.fillStyle = "#fffcf0";
+    ctx.beginPath();
+    ctx.ellipse(lx, ly, lk.rx * scale + 3.5, lk.rz * scale + 3.5, lk.rot || 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#2ca4e8";
     ctx.beginPath();
     ctx.ellipse(lx, ly, lk.rx * scale, lk.rz * scale, lk.rot || 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = "#3eb557";
-  ctx.lineWidth = Math.max(10, (hole.fwWidth || 28) * scale);
+  // Fairway ivory sticker outline
+  ctx.strokeStyle = "#fffcf0";
+  ctx.lineWidth = fwW + 7;
   ctx.beginPath();
   hole.waypoints.forEach((wp, i) => {
     const [px, py] = toPt(wp.x, wp.z);
@@ -748,47 +767,59 @@ function drawHoleMiniMap() {
   });
   ctx.stroke();
 
-  ctx.fillStyle = "#f5ebcc";
+  // Vibrant emerald fairway core
+  ctx.strokeStyle = "#2db866";
+  ctx.lineWidth = fwW;
+  ctx.stroke();
+
+  ctx.fillStyle = "#f7ecc8";
   for (const b of hole.bunkers) {
     const [bx, by] = toPt(b.x, b.z);
     ctx.beginPath();
-    ctx.ellipse(bx, by, Math.max(2.5, b.rx * scale), Math.max(2, b.rz * scale), b.rot || 0, 0, Math.PI * 2);
+    ctx.ellipse(bx, by, Math.max(3, b.rx * scale), Math.max(2.4, b.rz * scale), b.rot || 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
   const [gx, gy] = toPt(hole.greenCenter.x, hole.greenCenter.z);
-  ctx.fillStyle = "#76e87c";
+  ctx.fillStyle = "#fffcf0";
   ctx.beginPath();
-  ctx.ellipse(gx, gy, Math.max(5, hole.greenRadiusX * scale), Math.max(4.5, hole.greenRadiusZ * scale), 0, 0, Math.PI * 2);
+  ctx.ellipse(gx, gy, Math.max(6, hole.greenRadiusX * scale) + 2.5, Math.max(5.5, hole.greenRadiusZ * scale) + 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#7cf294";
+  ctx.beginPath();
+  ctx.ellipse(gx, gy, Math.max(6, hole.greenRadiusX * scale), Math.max(5.5, hole.greenRadiusZ * scale), 0, 0, Math.PI * 2);
   ctx.fill();
 
   const [bx, by] = toPt(physics.pos.x, physics.pos.z);
   const [tx, ty] = toPt(targetPos.x, targetPos.z);
-  ctx.strokeStyle = "#6ff8ff";
-  ctx.lineWidth = 2;
-  ctx.setLineDash([3, 3]);
+  ctx.strokeStyle = "#fff6a8";
+  ctx.lineWidth = 2.4;
+  ctx.setLineDash([4, 3]);
   ctx.beginPath();
   ctx.moveTo(bx, by);
   ctx.lineTo(tx, ty);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  ctx.strokeStyle = "#f5c842";
-  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = "#ffd44d";
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.arc(tx, ty, 5, 0, Math.PI * 2);
+  ctx.arc(tx, ty, 5.5, 0, Math.PI * 2);
   ctx.stroke();
 
   const [px, py] = toPt(hole.pin.x, hole.pin.z);
-  ctx.fillStyle = "#ff4e3d";
+  ctx.fillStyle = "#f24452";
   ctx.beginPath();
-  ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+  ctx.arc(px, py, 4.2, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#16243e";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(bx, by, 4, 0, Math.PI * 2);
+  ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
   ctx.fill();
+  ctx.stroke();
 }
 
 function drawEstatePlanMap() {
@@ -909,13 +940,20 @@ function renderHUD() {
 
   document.getElementById("hud-total-score").textContent = `${playedCount}/27`;
   document.getElementById("btn-lang").textContent = lang === "th" ? "EN" : "TH";
+  const bookLbl = document.getElementById("lbl-book-short");
+  if (bookLbl) bookLbl.textContent = lang === "th" ? "จอง" : "BOOK";
 
   document.getElementById("hud-wind").textContent = windMph.toFixed(1);
   document.getElementById("wind-arrow").style.transform = `rotate(${windAngleDeg}deg)`;
   document.getElementById("hud-stroke").textContent = String(strokesOnHole + (isHoledOut ? 0 : 1));
   document.getElementById("hud-lie").textContent = surf === "semilow" ? "ROUGH" : surf.toUpperCase();
 
-  document.getElementById("club-svg-wrap").innerHTML = getClubSvg(club);
+  const clubImgEl = document.getElementById("hud-club-img");
+  if (clubImgEl) {
+    const nextUrl = getClubIconUrl(club);
+    if (clubImgEl.getAttribute("src") !== nextUrl) clubImgEl.setAttribute("src", nextUrl);
+    clubImgEl.alt = club.name;
+  }
   document.getElementById("hud-club-short").textContent = club.name;
   document.getElementById("hud-club-yds").textContent = `${club.carryYds} YD`;
 
@@ -926,7 +964,11 @@ function renderHUD() {
   const drawer = document.getElementById("club-drawer");
   drawer.innerHTML = CLUBS.map((c) => `
     <button class="gc-cd-btn ${c.id === selectedClubId ? "active" : ""}" data-cid="${c.id}" type="button">
-      <span>${c.name}</span><span>${c.carryYds}y</span>
+      <span class="gc-cd-left">
+        <img class="gc-cd-thumb" src="${getClubIconUrl(c)}" alt="" width="28" height="28" />
+        <span>${c.name}</span>
+      </span>
+      <span>${c.carryYds}y</span>
     </button>
   `).join("");
   drawer.querySelectorAll(".gc-cd-btn").forEach((b) => {
