@@ -173,19 +173,23 @@ const sling = new GolfClashSling(document.getElementById("sling-canvas"), {
     livePullPower = active ? Math.max(0.18, power) : 1.0;
     liveCurlRatio = active ? curl : 0;
     updateBallGuide();
+    document.getElementById("hud-tip").classList.toggle("is-pulling", active && !overpower);
     if (overpower) {
+      document.getElementById("hud-tip").classList.remove("is-pulling");
       document.getElementById("hud-tip").textContent = I18N[lang].overpowerWarn;
     }
   },
   onCancel() {
     livePullPower = 1.0;
     liveCurlRatio = 0;
+    document.getElementById("hud-tip").classList.remove("is-pulling");
     updateBallGuide();
     updateHudTip();
   },
   onRelease({ power, curl, needleErr, tag, isPerfect }) {
     livePullPower = 1.0;
     liveCurlRatio = 0;
+    document.getElementById("hud-tip").classList.remove("is-pulling");
     fireGolfShot(power, curl, needleErr, tag, isPerfect);
   },
 });
