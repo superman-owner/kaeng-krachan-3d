@@ -4,6 +4,7 @@ import { sampleTerrain, sampleNormal } from "./terrain.js";
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
 const GRAVITY = 9.81;
+export const BALL_RADIUS = 0.115;
 
 /**
  * Procedural Web Audio Golf Foley Synthesizer (titanium Driver crack, iron strike, putter tap,
@@ -230,8 +231,8 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
       if (s % 2 === 0) points.push(p.clone());
 
       const samp = sampleTerrain(hole, p.x, p.z);
-      if (p.y <= samp.y + 0.05) {
-        p.y = samp.y + 0.05;
+      if (p.y <= samp.y + BALL_RADIUS) {
+        p.y = samp.y + BALL_RADIUS;
         if (!hasLanded) {
           hasLanded = true;
           landingPos.copy(p);
@@ -301,7 +302,7 @@ export class GolfPhysicsEngine {
 
   placeBall(hole, x, z) {
     const t = sampleTerrain(hole, x, z);
-    this.pos.set(x, t.y + 0.05, z);
+    this.pos.set(x, t.y + BALL_RADIUS, z);
     this.startPos.copy(this.pos);
     this.lastSafePos.copy(this.pos);
     this.vel.set(0, 0, 0);
@@ -372,11 +373,11 @@ export class GolfPhysicsEngine {
         }
 
         const samp = sampleTerrain(hole, this.pos.x, this.pos.z);
-        if (this.pos.y <= samp.y + 0.05) {
+        if (this.pos.y <= samp.y + BALL_RADIUS) {
           if (!this.hasLanded) {
             this.hasLanded = true;
             this.carryM = Math.hypot(this.pos.x - this.startPos.x, this.pos.z - this.startPos.z);
-            this.trailPoints.push(new THREE.Vector3(this.pos.x, samp.y + 0.07, this.pos.z));
+            this.trailPoints.push(new THREE.Vector3(this.pos.x, samp.y + BALL_RADIUS, this.pos.z));
           }
 
           if (samp.surface === "water") {
@@ -388,7 +389,7 @@ export class GolfPhysicsEngine {
             return "water";
           }
 
-          this.pos.y = samp.y + 0.05;
+          this.pos.y = samp.y + BALL_RADIUS;
           const n = sampleNormal(hole, this.pos.x, this.pos.z);
           this.audio?.playBounce(samp.surface, this.vel.length());
           if (samp.surface === "bunker") onBurst?.("bunker", this.pos.clone());
@@ -456,12 +457,12 @@ export class GolfPhysicsEngine {
         this.pos.x += this.vel.x * dt;
         this.pos.z += this.vel.z * dt;
         const nextS = sampleTerrain(hole, this.pos.x, this.pos.z);
-        this.pos.y = nextS.y + 0.05;
+        this.pos.y = nextS.y + BALL_RADIUS;
 
         // Championship cup capture
         const pinDist = Math.hypot(this.pos.x - hole.pin.x, this.pos.z - hole.pin.z);
         if (pinDist <= 0.21 && spd <= 3.2) {
-          this.pos.set(hole.pin.x, nextS.y - 0.06, hole.pin.z);
+          this.pos.set(hole.pin.x, nextS.y - BALL_RADIUS * 0.65, hole.pin.z);
           this.vel.set(0, 0, 0);
           this.state = "holed";
           return "holed";

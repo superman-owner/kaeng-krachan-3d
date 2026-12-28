@@ -6,8 +6,8 @@ import {
   I18N,
   getCourseHoles,
 } from "./data/holes27.js";
-import { buildCourseWorld, sampleTerrain } from "./engine/terrain.js";
-import { GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js";
 import { GolfClashSling } from "./engine/sling.js";
 import {
   buildChallengeUrl,
@@ -118,19 +118,71 @@ sunLight.shadow.camera.far = 650;
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
-// 3D Golf Ball + Wooden Tee Peg
+// 3D Golf Ball + Contact Ground Shadow + Wooden Tee Peg
 const ballMesh = new THREE.Mesh(
-  new THREE.SphereGeometry(0.125, 18, 14),
+  new THREE.SphereGeometry(BALL_RADIUS, 20, 16),
   new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0.04 })
 );
 ballMesh.castShadow = true;
 scene.add(ballMesh);
 
+// Grounded contact shadow disc right beneath the ball (scales subtly when airborne)
+const ballShadowGeo = new THREE.CircleGeometry(BALL_RADIUS * 1.15, 20);
+ballShadowGeo.rotateX(-Math.PI * 0.5);
+const ballShadowMat = new THREE.MeshBasicMaterial({
+  color: 0x05120b,
+  transparent: true,
+  opacity: 0.42,
+  depthWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+});
+const ballShadow = new THREE.Mesh(ballShadowGeo, ballShadowMat);
+scene.add(ballShadow);
+
 const teePeg = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.032, 0.014, 0.16, 8),
+  new THREE.CylinderGeometry(0.032, 0.014, 0.14, 8),
   new THREE.MeshStandardMaterial({ color: 0xe8c47a, roughness: 0.65 })
 );
 scene.add(teePeg);
+
+const upAxis = new THREE.Vector3(0, 1, 0);
+function syncBallVisual() {
+  if (!activeWorld) return;
+  const hole = getHole();
+  const px = physics.pos.x;
+  const pz = physics.pos.z;
+  const groundY = activeWorld.getExactMeshY(px, pz);
+
+  if (physics.state === "holed") {
+    // Ball drops cleanly INSIDE the cup below the white rim (never half-buried in grass!)
+    ballMesh.visible = false;
+    ballShadow.visible = false;
+    return;
+  }
+  if (physics.state === "water") {
+    ballMesh.visible = false;
+    ballShadow.visible = false;
+    return;
+  }
+
+  ballMesh.visible = true;
+  const teeLift = teePeg.visible ? 0.045 : 0.0;
+  const minVisualY = groundY + BALL_RADIUS + teeLift;
+  const visY = Math.max(physics.pos.y + teeLift, minVisualY);
+  ballMesh.position.set(px, visY, pz);
+
+  // Align contact shadow cleanly to exact terrain triangle + surface normal
+  const alt = Math.max(0, visY - (groundY + BALL_RADIUS));
+  ballShadow.visible = alt < 24;
+  if (ballShadow.visible) {
+    ballShadow.position.set(px, groundY + 0.014, pz);
+    ballShadow.quaternion.setFromUnitVectors(upAxis, sampleNormal(hole, px, pz));
+    const s = Math.max(0.45, 1.0 - alt * 0.04);
+    ballShadow.scale.setScalar(s);
+    ballShadowMat.opacity = Math.max(0.08, 0.42 - alt * 0.025);
+  }
+}
 
 // Glowing Cyan Golf Clash Ball Guide Arc
 const guideGeo = new THREE.BufferGeometry();
@@ -287,9 +339,10 @@ function loadHole(idx) {
   livePullPower = 1.0;
 
   physics.placeBall(hole, hole.tee.x, hole.tee.z);
-  ballMesh.position.copy(physics.pos);
-  teePeg.position.set(hole.tee.x, physics.pos.y - 0.11, hole.tee.z);
+  const exactTeeY = activeWorld.getExactMeshY(hole.tee.x, hole.tee.z);
+  teePeg.position.set(hole.tee.x, exactTeeY + 0.025, hole.tee.z);
   teePeg.visible = true;
+  syncBallVisual();
   tracerGeo.setFromPoints([]);
   placeSmartTarget(hole);
 
@@ -400,7 +453,7 @@ function onBallEvent(ev) {
     showCallout(t.waterHazard, `SHOT ${strokesOnHole}`, 1800);
     setTimeout(() => {
       physics.placeBall(hole, physics.lastSafePos.x, physics.lastSafePos.z);
-      ballMesh.position.copy(physics.pos);
+      syncBallVisual();
       placeSmartTarget(hole);
       camMode = "sling";
       syncSlingConfig();
@@ -1090,9 +1143,11 @@ function animate() {
 
   if (camMode === "flight") {
     const ev = physics.step(hole, dt, getWindVecMps(), (kind, pos) => spawnBurst(kind, pos));
-    ballMesh.position.copy(physics.pos);
+    syncBallVisual();
     if (physics.trailPoints.length >= 2) tracerGeo.setFromPoints(physics.trailPoints);
     if (ev) onBallEvent(ev);
+  } else {
+    syncBallVisual();
   }
 
   computeCameraTargets();

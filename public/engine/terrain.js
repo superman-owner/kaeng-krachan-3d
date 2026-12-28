@@ -359,6 +359,35 @@ export function buildCourseWorld(scene, hole, isMobile) {
   terrMesh.receiveShadow = true;
   group.add(terrMesh);
 
+  // Exact O(1) GPU-Triangle Barycentric Height Lookup matching THREE.PlaneGeometry triangulation!
+  // Guarantees ball, cup rim, tee markers, and slope grid sit 100.0% flush on rendered grass (zero sinking!).
+  const minXGrid = centerX - sizeX * 0.5;
+  const minZGrid = centerZ - sizeZ * 0.5;
+  const cols = segX + 1;
+  function getExactMeshY(x, z) {
+    const gx = clamp(((x - minXGrid) / sizeX) * segX, 0, segX - 0.0001);
+    const gz = clamp(((z - minZGrid) / sizeZ) * segZ, 0, segZ - 0.0001);
+    const ix = Math.floor(gx);
+    const iz = Math.floor(gz);
+    const fx = gx - ix;
+    const fz = gz - iz;
+
+    const iA = iz * cols + ix;
+    const iB = (iz + 1) * cols + ix;
+    const iC = (iz + 1) * cols + (ix + 1);
+    const iD = iz * cols + (ix + 1);
+
+    const yA = posAttr.getY(iA);
+    const yB = posAttr.getY(iB);
+    const yC = posAttr.getY(iC);
+    const yD = posAttr.getY(iD);
+
+    if (fx + fz <= 1.0) {
+      return yA + (yD - yA) * fx + (yB - yA) * fz;
+    }
+    return yC + (yB - yC) * (1.0 - fx) + (yD - yC) * (1.0 - fz);
+  }
+
   // 3. Reflective Animated Reservoir / Lake Water Surface
   let waterUniforms = null;
   if (hole.lakes.length > 0) {
@@ -498,28 +527,33 @@ export function buildCourseWorld(scene, hole, isMobile) {
     group.add(trunks, crownsLo, crownsHi);
   }
 
-  // 5. Blue Championship Tee Markers & Course Stone Pedestal
-  const teeY = sampleTerrain(hole, hole.tee.x, hole.tee.z).y;
+  // 5. Blue Championship Tee Markers
+  const teeY = getExactMeshY(hole.tee.x, hole.tee.z);
   const teeMarkGeo = track(new THREE.SphereGeometry(0.16, 12, 10));
   const teeMarkMat = track(new THREE.MeshStandardMaterial({ color: 0x2a76d2, metalness: 0.35, roughness: 0.28 }));
   const mL = new THREE.Mesh(teeMarkGeo, teeMarkMat);
-  mL.position.set(hole.tee.x - 2.6, teeY + 0.14, hole.tee.z);
+  mL.position.set(hole.tee.x - 2.6, getExactMeshY(hole.tee.x - 2.6, hole.tee.z) + 0.14, hole.tee.z);
   const mR = new THREE.Mesh(teeMarkGeo, teeMarkMat);
-  mR.position.set(hole.tee.x + 2.6, teeY + 0.14, hole.tee.z);
+  mR.position.set(hole.tee.x + 2.6, getExactMeshY(hole.tee.x + 2.6, hole.tee.z) + 0.14, hole.tee.z);
   group.add(mL, mR);
 
-  // 6. Cup Liner + Fluttering Yellow-Gold Championship Flagstick
-  const pinY = sampleTerrain(hole, hole.pin.x, hole.pin.z).y;
-  const cupOuterGeo = track(new THREE.RingGeometry(0.11, 0.18, 24));
-  cupOuterGeo.rotateX(-Math.PI * 0.5);
-  const cupOuter = new THREE.Mesh(cupOuterGeo, track(new THREE.MeshBasicMaterial({ color: 0xf7f4eb })));
-  cupOuter.position.set(hole.pin.x, pinY + 0.025, hole.pin.z);
+  // 6. Cup Liner + Fluttering Yellow-Gold Championship Flagstick (flush on exact triangle surface + slope!)
+  const pinY = getExactMeshY(hole.pin.x, hole.pin.z);
+  const pinN = sampleNormal(hole, hole.pin.x, hole.pin.z);
+  const cupGroup = new THREE.Group();
+  cupGroup.position.set(hole.pin.x, pinY + 0.018, hole.pin.z);
+  cupGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pinN);
 
-  const cupInGeo = track(new THREE.CircleGeometry(0.115, 24));
+  const cupOuterGeo = track(new THREE.RingGeometry(0.125, 0.195, 28));
+  cupOuterGeo.rotateX(-Math.PI * 0.5);
+  const cupOuter = new THREE.Mesh(cupOuterGeo, track(new THREE.MeshBasicMaterial({ color: 0xf7f4eb, polygonOffset: true, polygonOffsetFactor: -2 })));
+
+  const cupInGeo = track(new THREE.CircleGeometry(0.128, 28));
   cupInGeo.rotateX(-Math.PI * 0.5);
-  const cupIn = new THREE.Mesh(cupInGeo, track(new THREE.MeshBasicMaterial({ color: 0x0a110e })));
-  cupIn.position.set(hole.pin.x, pinY + 0.03, hole.pin.z);
-  group.add(cupOuter, cupIn);
+  const cupIn = new THREE.Mesh(cupInGeo, track(new THREE.MeshBasicMaterial({ color: 0x0a110e, polygonOffset: true, polygonOffsetFactor: -3 })));
+  cupIn.position.y = 0.004;
+  cupGroup.add(cupOuter, cupIn);
+  group.add(cupGroup);
 
   const poleGeo = track(new THREE.CylinderGeometry(0.035, 0.04, 3.8, 8));
   poleGeo.translate(0, 1.9, 0);
@@ -572,10 +606,11 @@ export function buildCourseWorld(scene, hole, isMobile) {
       const wz = hole.greenCenter.z + gz;
       const s0 = sampleTerrain(hole, wx, wz);
       if (s0.surface !== "green") continue;
+      const y0 = getExactMeshY(wx, wz) + 0.03;
       const sX = sampleTerrain(hole, wx + step, wz);
-      if (sX.surface === "green") gVerts.push(wx, s0.y + 0.045, wz, wx + step, sX.y + 0.045, wz);
+      if (sX.surface === "green") gVerts.push(wx, y0, wz, wx + step, getExactMeshY(wx + step, wz) + 0.03, wz);
       const sZ = sampleTerrain(hole, wx, wz + step);
-      if (sZ.surface === "green") gVerts.push(wx, s0.y + 0.045, wz, wx, sZ.y + 0.045, wz + step);
+      if (sZ.surface === "green") gVerts.push(wx, y0, wz, wx, getExactMeshY(wx, wz + step) + 0.03, wz + step);
     }
   }
   const gridGeo = track(new THREE.BufferGeometry());
@@ -607,5 +642,5 @@ export function buildCourseWorld(scene, hole, isMobile) {
     }
   }
 
-  return { group, bullseye, slopeGrid, update, dispose };
+  return { group, bullseye, slopeGrid, getExactMeshY, update, dispose };
 }
