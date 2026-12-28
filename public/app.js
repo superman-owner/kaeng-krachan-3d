@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228i";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228i";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228i";
-import { GolfClashSling } from "./engine/sling.js?v=20261228i";
+} from "./data/holes27.js?v=20261228j";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228j";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228j";
+import { GolfClashSling } from "./engine/sling.js?v=20261228j";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,7 +16,7 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228i";
+} from "./engine/sharecard.js?v=20261228j";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -970,133 +970,274 @@ function renderHUD() {
   }
 }
 
-const SAGA_NODES_XY = [
-  // Generous 162px vertical spacing along a winding Candy-Crush S-curve so bouncing pins & tags NEVER collide!
-  { x: 50, y: 1466 }, // Hole 1
-  { x: 26, y: 1304 }, // Hole 2
-  { x: 64, y: 1142 }, // Hole 3
-  { x: 75, y: 980  }, // Hole 4
-  { x: 32, y: 818  }, // Hole 5
-  { x: 25, y: 656  }, // Hole 6
-  { x: 66, y: 494  }, // Hole 7
-  { x: 72, y: 332  }, // Hole 8
-  { x: 46, y: 170  }, // Hole 9
+const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228j";
+const OW_SIZE = 1000;
+const OW_CLUBHOUSE = { ox: 0.5901, oy: 0.3677 };
+const OW_DRIVING_RANGE = { ox: 0.605, oy: 0.1701 };
+const OW_ZONES = [
+  { code: "C", ox: 0.285, oy: 0.515, th: "ภูเขา C · Nicklaus", en: "Mountain C · Nicklaus", sub: "3,406y · 71–98m" },
+  { code: "A", ox: 0.855, oy: 0.345, th: "ทะเลสาบ A · Lake",  en: "Lake A · Reservoir",   sub: "3,663y · 60–69m" },
+  { code: "B", ox: 0.445, oy: 0.720, th: "หุบเขา B · Valley",  en: "Valley B · Bowl",      sub: "3,668y · 67–83m" },
 ];
-
-const SAGA_MAP_IMG = {
-  C: "/assets/maps/saga_map_c.webp?v=20261228i",
-  A: "/assets/maps/saga_map_a.webp?v=20261228i",
-  B: "/assets/maps/saga_map_b.webp?v=20261228i",
+const OW_CAMERA_FOCUS = {
+  ALL: { cx: 500, cy: 500, spanX: 980, spanY: 980 },
+  C:   { cx: 280, cy: 390, spanX: 430, spanY: 490 },
+  A:   { cx: 820, cy: 585, spanX: 380, spanY: 575 },
+  B:   { cx: 595, cy: 610, spanX: 420, spanY: 600 },
 };
-const _preloadedSagaMaps = [];
+
+let owFocusMode = "ALL";
+let owSelectedHoleId = null;
+let owScale = 0.36;
+let owTx = 0;
+let owTy = 0;
+let owBoundEvents = false;
+let _preloadedOverworld = null;
+
 function preloadSagaWorldMaps() {
-  if (_preloadedSagaMaps.length) return;
-  for (const src of Object.values(SAGA_MAP_IMG)) {
-    const im = new Image();
-    im.decoding = "sync";
-    im.src = src;
-    im.decode?.().catch(() => {});
-    _preloadedSagaMaps.push(im);
-  }
+  if (_preloadedOverworld) return;
+  const im = new Image();
+  im.decoding = "sync";
+  im.src = OVERWORLD_IMG;
+  im.decode?.().catch(() => {});
+  _preloadedOverworld = im;
 }
 
-function getCourseBannerIconSvg(code) {
-  if (code === "C") {
-    return `<svg class="gc-banner-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19L9 6l4.5 7 3-4.5L22 19H2z" fill="#1ea362" stroke="#16243e" stroke-width="2" stroke-linejoin="round"/><path d="M9 6l2.4 3.8-2.2 1.2-2.2-1.2L9 6z" fill="#ffffff"/></svg>`;
-  }
-  if (code === "A") {
-    return `<svg class="gc-banner-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C8.5 8.2 6 11.4 6 14.8a6 6 0 0 0 12 0C18 11.4 15.5 8.2 12 3z" fill="#2ca8eb" stroke="#16243e" stroke-width="2" stroke-linejoin="round"/><path d="M9.6 14.6a2.4 2.4 0 0 0 2.4 2.4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>`;
-  }
-  return `<svg class="gc-banner-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C5 11 11 5 20 4c-1 9-7 15-16 16z" fill="#2bc468" stroke="#16243e" stroke-width="2" stroke-linejoin="round"/><path d="M5 19l10-10" stroke="#16243e" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+function clampOverworldPan(scale, tx, ty) {
+  const vp = document.getElementById("ow-viewport");
+  if (!vp) return { scale, tx, ty };
+  const vw = vp.clientWidth || 350;
+  const vh = vp.clientHeight || 420;
+  const fitScale = Math.min((vw - 8) / OW_SIZE, (vh - 8) / OW_SIZE);
+  const s = Math.max(fitScale * 0.96, Math.min(1.85, scale));
+  const mapW = OW_SIZE * s;
+  const mapH = OW_SIZE * s;
+  let nx = tx;
+  let ny = ty;
+  if (mapW <= vw) nx = (vw - mapW) * 0.5;
+  else nx = Math.max(vw - mapW - 18, Math.min(18, tx));
+  if (mapH <= vh) ny = (vh - mapH) * 0.5;
+  else ny = Math.max(vh - mapH - 18, Math.min(18, ty));
+  return { scale: s, tx: nx, ty: ny };
 }
 
-function render27HoleModal() {
+function applyOverworldTransform(scale, tx, ty) {
+  const clamped = clampOverworldPan(scale, tx, ty);
+  owScale = clamped.scale;
+  owTx = clamped.tx;
+  owTy = clamped.ty;
+  const stage = document.getElementById("ow-stage");
+  if (stage) stage.style.transform = `translate3d(${owTx.toFixed(1)}px, ${owTy.toFixed(1)}px, 0) scale(${owScale.toFixed(4)})`;
+}
+
+function focusOverworldMode(mode) {
+  owFocusMode = mode;
+  const vp = document.getElementById("ow-viewport");
+  if (!vp) return;
+  const vw = vp.clientWidth || 350;
+  const vh = vp.clientHeight || 420;
+  const f = OW_CAMERA_FOCUS[mode] || OW_CAMERA_FOCUS.ALL;
+  const scale = mode === "ALL"
+    ? Math.min((vw - 8) / OW_SIZE, (vh - 8) / OW_SIZE)
+    : Math.min((vw - 16) / f.spanX, (vh - 16) / f.spanY);
+  const tx = vw * 0.5 - f.cx * scale;
+  const ty = vh * 0.5 - f.cy * scale;
+  applyOverworldTransform(scale, tx, ty);
+
+  document.querySelectorAll(".gc-ctab").forEach((tab) => {
+    tab.classList.toggle("active", tab.dataset.course === mode);
+  });
+  document.querySelectorAll(".gc-ow-node").forEach((el) => {
+    el.classList.toggle("is-dim", mode !== "ALL" && el.dataset.course !== mode);
+  });
+  document.querySelectorAll(".gc-ow-zone").forEach((el) => {
+    el.classList.toggle("is-dim", mode !== "ALL" && el.dataset.course !== mode);
+  });
+}
+
+function updateOverworldDock(holeId) {
+  const hole = HOLES_27.find((h) => h.id === holeId) || getHole();
+  owSelectedHoleId = hole.id;
+  document.getElementById("ow-dock-code").textContent = hole.id;
+  document.getElementById("ow-dock-meta").textContent = `PAR ${hole.par} · ${hole.blue}y (W ${hole.white}y)`;
+  const dElev = (hole.demGreenM ?? 75) - (hole.demTeeM ?? 75);
+  const sign = dElev > 0 ? `+${dElev}m` : `${dElev}m`;
+  document.getElementById("ow-dock-elev").textContent = `${hole.demTeeM ?? 75}→${hole.demGreenM ?? 75}m (${sign})`;
+  document.getElementById("ow-dock-note").textContent = lang === "th" ? hole.noteTh : hole.noteEn;
+  document.getElementById("btn-ow-play").textContent = lang === "th" ? `ออกรอบ ${hole.id} →` : `PLAY ${hole.id} →`;
+
+  document.querySelectorAll(".gc-ow-node").forEach((el) => {
+    const isSel = el.dataset.hid === hole.id;
+    el.classList.toggle("is-selected", isSel);
+    const pin = el.querySelector(".gc-ow-pin");
+    if (pin) pin.classList.toggle("is-hidden", !isSel);
+  });
+}
+
+function bindOverworldInteractions() {
+  if (owBoundEvents) return;
+  owBoundEvents = true;
+  const vp = document.getElementById("ow-viewport");
+  let dragId = null, sx = 0, sy = 0, startTx = 0, startTy = 0, moved = false;
+
+  vp.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".gc-ow-zoom-bar")) return;
+    dragId = e.pointerId;
+    sx = e.clientX;
+    sy = e.clientY;
+    startTx = owTx;
+    startTy = owTy;
+    moved = false;
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (dragId === null || e.pointerId !== dragId) return;
+    const dx = e.clientX - sx;
+    const dy = e.clientY - sy;
+    if (!moved && Math.hypot(dx, dy) > 6) {
+      moved = true;
+      vp.classList.add("is-panning");
+    }
+    if (moved) {
+      applyOverworldTransform(owScale, startTx + dx, startTy + dy);
+    }
+  });
+  const endDrag = (e) => {
+    if (dragId === null || (e && e.pointerId !== dragId)) return;
+    dragId = null;
+    vp.classList.remove("is-panning");
+    if (moved) vp.dataset.justDragged = String(Date.now());
+  };
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+
+  vp.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const rect = vp.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.18 : 0.85;
+    const nextScale = Math.max(0.32, Math.min(1.85, owScale * factor));
+    const ratio = nextScale / owScale;
+    applyOverworldTransform(nextScale, mx - (mx - owTx) * ratio, my - (my - owTy) * ratio);
+  }, { passive: false });
+
+  const zoomCenter = (mult) => {
+    const vw = vp.clientWidth || 350;
+    const vh = vp.clientHeight || 420;
+    const nextScale = owScale * mult;
+    const ratio = nextScale / owScale;
+    applyOverworldTransform(nextScale, vw * 0.5 - (vw * 0.5 - owTx) * ratio, vh * 0.5 - (vh * 0.5 - owTy) * ratio);
+  };
+  document.getElementById("btn-ow-zin").addEventListener("click", () => zoomCenter(1.28));
+  document.getElementById("btn-ow-zout").addEventListener("click", () => zoomCenter(0.78));
+  document.getElementById("btn-ow-zfit").addEventListener("click", () => focusOverworldMode("ALL"));
+  document.getElementById("btn-ow-play").addEventListener("click", () => {
+    const idx = HOLES_27.findIndex((h) => h.id === owSelectedHoleId);
+    document.getElementById("map-modal").classList.add("is-hidden");
+    if (idx >= 0) loadHole(idx);
+  });
+}
+
+function render27HoleModal(resetFocus = false) {
+  bindOverworldInteractions();
   document.getElementById("map-modal-title").textContent =
-    lang === "th" ? "เส้นทางด่าน 27 หลุม" : "27-Hole Saga Tour";
+    lang === "th" ? "แผนที่สนามจริง 27 หลุม" : "Kaeng Krachan 27-Hole Real Map";
 
   const tabLabels = {
-    C: lang === "th" ? "ภูเขา C" : "Mountain C",
-    A: lang === "th" ? "ทะเลสาบ A" : "Lake A",
-    B: lang === "th" ? "หุบเขา B" : "Valley B",
+    ALL: lang === "th" ? "27 หลุม" : "All 27H",
+    C:   lang === "th" ? "ภูเขา C" : "Mtn C",
+    A:   lang === "th" ? "ทะเลสาบ A" : "Lake A",
+    B:   lang === "th" ? "หุบเขา B" : "Valley B",
   };
   document.querySelectorAll(".gc-ctab").forEach((tab) => {
     const code = tab.dataset.course;
-    tab.classList.toggle("active", code === activeCourseTab);
-    const done = getCourseHoles(code).filter((h) => scoreMap[h.id]).length;
-    tab.innerHTML = `<span>${tabLabels[code]} ${done}/9</span><img class="gc-tab-star" src="/assets/icons/saga_star_on.webp" alt="" width="15" height="15" />`;
+    const dot = code === "ALL" ? "" : `<span class="gc-tab-dot ${code.toLowerCase()}"></span>`;
+    tab.innerHTML = `${dot}<span>${tabLabels[code]}</span>`;
   });
 
-  const curId = getHole().id;
-  const holes = getCourseHoles(activeCourseTab);
-  const world = document.getElementById("saga-world");
+  const curId = owSelectedHoleId || getHole().id;
+  const world = document.getElementById("ow-world");
 
-  const courseBannerTxt =
-    activeCourseTab === "C"
-      ? (lang === "th" ? "คอร์สภูเขา · Jack Nicklaus" : "Mountain C · Jack Nicklaus")
-      : activeCourseTab === "A"
-        ? (lang === "th" ? "คอร์สทะเลสาบ · East Reservoir" : "Lake A · East Reservoir")
-        : (lang === "th" ? "คอร์สหุบเขา · Rainforest Bowl" : "Valley B · Rainforest Bowl");
+  const zonesHtml = OW_ZONES.map((z) => `
+    <button class="gc-ow-zone" data-course="${z.code}" type="button" style="left:${z.ox * 100}%;top:${z.oy * 100}%">
+      <strong><span class="gc-tab-dot ${z.code.toLowerCase()}"></span>${lang === "th" ? z.th : z.en}</strong>
+      <span>${z.sub}</span>
+    </button>
+  `).join("");
 
-  const nodesHtml = holes.map((h, i) => {
-    const pos = SAGA_NODES_XY[i] || { x: 50, y: 1466 - i * 162 };
+  const nodesHtml = HOLES_27.map((h) => {
+    const [ox, oy] = h.mapPos || [0.5, 0.5];
     const sc = scoreMap[h.id];
     const diff = sc ? sc.strokes - h.par : null;
-    const isCur = h.id === curId;
+    const isSel = h.id === curId;
     const stars = !sc ? 0 : diff <= -1 ? 3 : diff === 0 ? 2 : 1;
     const cls = [
-      "gc-stage-node",
-      isCur ? "is-active" : "",
-      sc && diff <= 0 ? "is-done" : "",
-      sc && diff > 0 ? "is-over" : "",
+      "gc-ow-node",
+      `course-${h.course}`,
+      isSel ? "is-selected" : "",
+      sc ? "is-done" : "",
     ].filter(Boolean).join(" ");
 
-    const starsHtml = [1, 2, 3].map((n) => {
-      const m = n === 2 ? " mid" : "";
-      const src = n <= stars ? "/assets/icons/saga_star_on.webp" : "/assets/icons/saga_star_off.webp";
-      return `<img class="gc-sn-star-img${m}" src="${src}" alt="" width="24" height="24" decoding="async" />`;
-    }).join("");
-
-    const miniScore = sc ? `<span class="gc-sn-score-mini">${formatToPar(diff)}</span>` : "";
-    const playPin = isCur ? `<span class="gc-sn-play-pin">${lang === "th" ? "ด่านนี้!" : "PLAY!"}</span>` : "";
+    const starsHtml = sc
+      ? `<div class="gc-ow-stars">${[1, 2, 3].map((n) => {
+          const m = n === 2 ? " mid" : "";
+          const src = n <= stars ? "/assets/icons/saga_star_on.webp" : "/assets/icons/saga_star_off.webp";
+          return `<img class="gc-ow-star-img${m}" src="${src}" alt="" width="16" height="16" decoding="sync" />`;
+        }).join("")}</div>`
+      : "";
+    const miniScore = sc ? `<span class="gc-ow-score">${formatToPar(diff)}</span>` : "";
 
     return `
-      <button class="${cls}" data-hid="${h.id}" type="button" style="left:${pos.x}%;top:${pos.y}px">
-        ${playPin}
-        <div class="gc-sn-stars">${starsHtml}</div>
-        <div class="gc-sn-orb">
-          <span class="gc-sn-code">${h.id}</span>
+      <button class="${cls}" data-hid="${h.id}" data-course="${h.course}" type="button" style="left:${ox * 100}%;top:${oy * 100}%">
+        <span class="gc-ow-pin ${isSel ? "" : "is-hidden"}">${lang === "th" ? "ด่านนี้!" : "PLAY!"}</span>
+        ${starsHtml}
+        <div class="gc-ow-orb">
+          <span class="gc-ow-code">${h.id}</span>
           ${miniScore}
         </div>
-        <span class="gc-sn-tag">PAR ${h.par} · ${h.blue}y</span>
       </button>
     `;
   }).join("");
 
-  const mapSrc = SAGA_MAP_IMG[activeCourseTab] || SAGA_MAP_IMG.C;
   world.innerHTML = `
-    <img class="gc-saga-bg" src="${mapSrc}" alt="" decoding="sync" draggable="false" />
-    <div class="gc-saga-banner" style="top:18px">${getCourseBannerIconSvg(activeCourseTab)}<span>${courseBannerTxt}</span></div>
+    <img class="gc-ow-bg" src="${OVERWORLD_IMG}" alt="Kaeng Krachan 27-Hole Real Overworld Map" width="1000" height="1000" decoding="sync" draggable="false" />
+    <div class="gc-ow-dr-pill" style="left:${OW_DRIVING_RANGE.ox * 100}%;top:${OW_DRIVING_RANGE.oy * 100}%">DRIVING RANGE</div>
+    <div class="gc-ow-clubhouse" style="left:${OW_CLUBHOUSE.ox * 100}%;top:${OW_CLUBHOUSE.oy * 100}%">
+      <img src="/assets/icons/saga_clubhouse.webp" alt="Clubhouse 95m" width="112" height="77" decoding="sync" />
+      <span class="gc-ow-hub-pill">CLUBHOUSE · 95m</span>
+    </div>
+    ${zonesHtml}
     ${nodesHtml}
-    <img class="gc-saga-clubhouse" src="/assets/icons/saga_clubhouse.webp" alt="Kaeng Krachan Clubhouse" width="168" height="116" decoding="sync" />
   `;
 
-  world.querySelectorAll(".gc-stage-node").forEach((btn) => {
+  const vp = document.getElementById("ow-viewport");
+  world.querySelectorAll(".gc-ow-zone").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const idx = HOLES_27.findIndex((h) => h.id === btn.dataset.hid);
-      document.getElementById("map-modal").classList.add("is-hidden");
-      if (idx >= 0) loadHole(idx);
+      if (Date.now() - Number(vp.dataset.justDragged || 0) < 180) return;
+      focusOverworldMode(btn.dataset.course);
     });
   });
 
-  // Smoothly scroll the winding Candy-Crush road right to the active hole (or Hole 1 at bottom!)
-  const vp = document.getElementById("saga-viewport");
-  requestAnimationFrame(() => {
-    const activeEl = world.querySelector(".gc-stage-node.is-active") || world.querySelector(".gc-stage-node");
-    if (activeEl && vp) {
-      const targetTop = Math.max(0, activeEl.offsetTop - vp.clientHeight * 0.55);
-      vp.scrollTo({ top: targetTop, behavior: "instant" });
-    }
+  world.querySelectorAll(".gc-ow-node").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (Date.now() - Number(vp.dataset.justDragged || 0) < 180) return;
+      const hid = btn.dataset.hid;
+      if (hid === owSelectedHoleId && owFocusMode !== "ALL") {
+        // Second tap on already-selected hole launches straight into 3D play!
+        const idx = HOLES_27.findIndex((h) => h.id === hid);
+        document.getElementById("map-modal").classList.add("is-hidden");
+        if (idx >= 0) loadHole(idx);
+        return;
+      }
+      updateOverworldDock(hid);
+      if (owFocusMode === "ALL") {
+        focusOverworldMode(btn.dataset.course);
+      }
+    });
   });
+
+  updateOverworldDock(curId);
+  requestAnimationFrame(() => focusOverworldMode(resetFocus ? "ALL" : owFocusMode));
 }
 
 let lastCardCanvas = null;
@@ -1170,16 +1311,23 @@ async function openShareModal() {
 // UI EVENT LISTENERS
 // ============================================================================
 document.getElementById("btn-open-map").addEventListener("click", () => {
-  render27HoleModal();
+  owSelectedHoleId = getHole().id;
   document.getElementById("map-modal").classList.remove("is-hidden");
+  render27HoleModal(true);
 });
 document.getElementById("btn-close-map").addEventListener("click", () => {
   document.getElementById("map-modal").classList.add("is-hidden");
 });
 document.querySelectorAll(".gc-ctab").forEach((tab) => {
   tab.addEventListener("click", () => {
-    activeCourseTab = tab.dataset.course;
-    render27HoleModal();
+    const code = tab.dataset.course;
+    focusOverworldMode(code);
+    if (code !== "ALL") {
+      const firstH = getCourseHoles(code)[0];
+      if (firstH && HOLES_27.find((h) => h.id === owSelectedHoleId)?.course !== code) {
+        updateOverworldDock(firstH.id);
+      }
+    }
   });
 });
 

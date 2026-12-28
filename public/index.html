@@ -18,7 +18,7 @@
   <link rel="preload" as="image" type="image/webp" href="/assets/icons/saga_star_on.webp" />
   <link rel="preload" as="image" type="image/webp" href="/assets/icons/saga_star_off.webp" />
   <link rel="preload" as="image" type="image/webp" href="/assets/icons/saga_clubhouse.webp" />
-  <link rel="stylesheet" href="/styles.css?v=20261228i" />
+  <link rel="stylesheet" href="/styles.css?v=20261228j" />
   <script type="importmap">
     {
       "imports": {
@@ -176,29 +176,52 @@
   </div>
 
   <!-- ======================================================================
-       MODAL 1: CANDY CRUSH SAGA-STYLE 27-HOLE WINDING STAGE PATH MAP!
+       MODAL 1: REAL 1:1 27-HOLE PROMOTIONAL OVERWORLD MAP (3 REAL LOOPS!)
        ====================================================================== -->
   <div class="gc-modal-backdrop is-hidden" id="map-modal" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
-    <div class="gc-modal gc-modal-saga">
+    <div class="gc-modal gc-modal-overworld">
       <div class="gc-modal-head">
         <div class="gc-mh-left">
           <img class="gc-mh-icon" src="/assets/icons/badge_hole.webp" alt="" width="40" height="40" />
           <div>
-            <div class="gc-modal-kicker">KAENG KRACHAN TOUR · 27 HOLES</div>
-            <h2 class="gc-modal-title" id="map-modal-title">เส้นทางด่าน 27 หลุม</h2>
+            <div class="gc-modal-kicker">KAENG KRACHAN · 2.1×2.1 KM REAL PLAN</div>
+            <h2 class="gc-modal-title" id="map-modal-title">แผนที่สนามจริง 27 หลุม</h2>
           </div>
         </div>
         <button class="gc-modal-close" id="btn-close-map" type="button" aria-label="ปิด">×</button>
       </div>
       <div class="gc-saga-tabs-bar">
-        <div class="gc-course-tabs" role="tablist">
-          <button class="gc-ctab active" data-course="C" type="button">ภูเขา C</button>
+        <div class="gc-course-tabs gc-course-tabs-4" role="tablist">
+          <button class="gc-ctab active" data-course="ALL" type="button">27 หลุม</button>
+          <button class="gc-ctab" data-course="C" type="button">ภูเขา C</button>
           <button class="gc-ctab" data-course="A" type="button">ทะเลสาบ A</button>
           <button class="gc-ctab" data-course="B" type="button">หุบเขา B</button>
         </div>
       </div>
-      <div class="gc-saga-viewport" id="saga-viewport">
-        <div class="gc-saga-world" id="saga-world"></div>
+      <div class="gc-ow-viewport" id="ow-viewport">
+        <div class="gc-ow-hud-tl">
+          <span class="gc-ow-compass">N ↑</span>
+          <span>2.1 × 2.1 KM</span>
+        </div>
+        <div class="gc-ow-zoom-bar">
+          <button class="gc-ow-zbtn" id="btn-ow-zin" type="button" aria-label="ขยายแผนที่">+</button>
+          <button class="gc-ow-zbtn" id="btn-ow-zout" type="button" aria-label="ย่อแผนที่">−</button>
+          <button class="gc-ow-zbtn gc-ow-zfit" id="btn-ow-zfit" type="button" aria-label="ดูทั้งสนาม">1:1</button>
+        </div>
+        <div class="gc-ow-stage" id="ow-stage">
+          <div class="gc-ow-world" id="ow-world"></div>
+        </div>
+      </div>
+      <div class="gc-ow-dock" id="ow-dock">
+        <div class="gc-ow-dock-info">
+          <div class="gc-ow-dock-top">
+            <span class="gc-ow-dock-code" id="ow-dock-code">C3</span>
+            <strong class="gc-ow-dock-meta" id="ow-dock-meta">PAR 5 · 538y</strong>
+            <span class="gc-ow-dock-elev" id="ow-dock-elev">89→96m (+7m)</span>
+          </div>
+          <p class="gc-ow-dock-note" id="ow-dock-note"></p>
+        </div>
+        <button class="gc-ow-play-btn" id="btn-ow-play" type="button">ออกรอบ →</button>
       </div>
     </div>
   </div>
@@ -276,6 +299,6 @@
     </div>
   </div>
 
-  <script type="module" src="/app.js?v=20261228i"></script>
+  <script type="module" src="/app.js?v=20261228j"></script>
 </body>
 </html>

@@ -1,11 +1,10 @@
 // ============================================================================
 // KAENG KRACHAN COUNTRY CLUB & RESORT — REAL 27-HOLE MASTERPLAN DATASET
-// Verified Scorecards (Blue / White / Red / Gold Yardages, Par, Stroke Index)
-// Satellite-Aligned Routing:
-//   - Course A (Lake, East Reservoir Basin):  9H Par 36 | Blue 3,663 / White 3,271 yds
-//   - Course B (Valley, South Wooded Bowl):   9H Par 36 | Blue 3,668 / White 3,156 yds
-//   - Course C (Mountain, West Nicklaus Ridge): 9H Par 36 | Gold 3,264 / Blue 3,114 / White 2,945 yds
-// Real SRTM Elevation Relief: 54m (East Lakes) -> 108m (West Mountain Foothills)
+// Verified Official Scorecards (Yards) + Esri Zoom-17 GPS + Copernicus 30m DEM:
+//   - Course C (Mountain, West Jack Nicklaus Ridge): 9H Par 36 | Gold 3,569 / Blue 3,406 (3,114m) / White 3,220 yds
+//   - Course A (Lake, East Reservoir Basin):         9H Par 36 | Blue 3,663 / White 3,271 yds
+//   - Course B (Valley, Center & SW Wooded Bowl):    9H Par 36 | Blue 3,668 / White 3,156 yds
+// Real Copernicus 30m DEM Relief: 60m (East Lakes) -> 98m (West Nicklaus Ridge Peak) · Clubhouse 95m
 // ============================================================================
 
 export const CLUB_INFO = {
@@ -50,11 +49,11 @@ export const COURSES_META = {
     designerTh: "Jack Nicklaus (2008)",
     designerEn: "Jack Nicklaus Design (2008)",
     parTotal: 36,
-    blueTotal: 3114,
-    whiteTotal: 2945,
-    goldTotal: 3264,
-    zoneLabelTh: "สันเขาป่าตะวันตก · สูง 82–108 ม.",
-    zoneLabelEn: "West Jungle Foothills · 82–108m Elev",
+    blueTotal: 3406,
+    whiteTotal: 3220,
+    goldTotal: 3569,
+    zoneLabelTh: "สันเขาป่าตะวันตก · สูง 71–98 ม.",
+    zoneLabelEn: "West Jungle Ridge · 71–98m Elev",
     palette: {
       skyTop: 0x1e66b8,
       skyMid: 0x6cb8eb,
@@ -233,15 +232,17 @@ function buildHoleSpec(raw) {
 const RAW_HOLES_27 = [
   // --------------------------------------------------------------------------
   // COURSE C: MOUNTAIN COURSE (JACK NICKLAUS DESIGN, 2008) — West Jungle Ridge
-  // Official Scorecard: Par 36 | Gold 3,264 | Blue 3,114 | White 2,945 | Red 2,542
+  // Official Scorecard: Par 36 | Gold 3,569y | Blue 3,406y (3,114m) | White 3,220y
+  // Real Satellite Clockwise Routing (9/9 GPS + Copernicus 30m DEM Verified!)
   // --------------------------------------------------------------------------
   {
-    course: "C", num: 1, par: 4, gold: 389, blue: 374, white: 357, red: 327, hcp: 5,
-    shapeTh: "ด็อกเลกซ้ายลงเนิน", shapeEn: "Downhill Dogleg Left",
-    noteTh: "เปิดคอร์ส Jack Nicklaus ตีลงเนินกว้างสู่แฟร์เวย์สันเขา มีบังเกอร์ดักด้านขวา",
-    noteEn: "Dramatic downhill opener off the Nicklaus ridge with fairway bunker guarding the right.",
-    doglegM: -26, teeElevM: 11.5, midElevM: 3.5, fwWidth: 32,
-    mapPos: [0.39, 0.37],
+    course: "C", num: 1, par: 4, gold: 425, blue: 409, white: 390, red: 358, hcp: 9,
+    shapeTh: "พาร์ 4 ไต่สันเขาตะวันตกเฉียงใต้", shapeEn: "Uphill SW Ridge Opener",
+    noteTh: "เปิดคอร์ส Jack Nicklaus ตีขึ้นสันเขา +12 ม. (71→83ม.) ลัดเลาะแนวป่าด้านตะวันออกของหุบเขา",
+    noteEn: "Nicklaus opener climbing +12m (71→83m) SW along the inner forested hillside ridge.",
+    doglegM: -14, teeElevM: -12.0, midElevM: -5.0, fwWidth: 32,
+    demTeeM: 71, demGreenM: 83,
+    mapPos: [0.424, 0.344],
     bunkers: [
       { t: 0.54, side: 19, rx: 7.5, rz: 5.5, rot: 0.25 },
       { t: 0.96, side: -16, rx: 6.8, rz: 4.5, rot: 0.35 },
@@ -251,12 +252,13 @@ const RAW_HOLES_27 = [
     windRange: [5, 11],
   },
   {
-    course: "C", num: 2, par: 3, gold: 179, blue: 160, white: 140, red: 93, hcp: 9,
-    shapeTh: "พาร์ 3 ข้ามหุบป่า", shapeEn: "Jungle Canyon Par 3",
-    noteTh: "ทีออฟบนหน้าผาป่าดิบ ตีลงเนิน -36 ฟุตสู่กรีน 2 ชั้นล้อมบังเกอร์สไตล์ Nicklaus",
-    noteEn: "Elevated cliff tee playing -36 ft downhill across jungle ravine to a two-tiered Nicklaus green.",
-    doglegM: 0, teeElevM: 11.0, midElevM: -6.0, fwWidth: 16,
-    mapPos: [0.31, 0.34],
+    course: "C", num: 2, par: 3, gold: 196, blue: 175, white: 153, red: 102, hcp: 17,
+    shapeTh: "พาร์ 3 ข้ามหุบป่าสันเขา", shapeEn: "Jungle Ravine Par 3",
+    noteTh: "ทีออฟบนสันเขาสูง 88 ม. ตีข้ามร่องหุบป่าสู่กรีน 2 ชั้นล้อมบังเกอร์สไตล์ Nicklaus",
+    noteEn: "Elevated 88m ridge tee carrying across jungle ravine onto a bunker-framed Nicklaus green.",
+    doglegM: 0, teeElevM: 2.0, midElevM: -6.0, fwWidth: 16,
+    demTeeM: 88, demGreenM: 88,
+    mapPos: [0.364, 0.472],
     bunkers: [
       { t: 0.94, side: -16.5, rx: 7.2, rz: 4.8, rot: 0.3, depth: 1.35 },
       { t: 0.97, side: 16.5, rx: 6.6, rz: 5.0, rot: -0.25, depth: 1.3 },
@@ -267,13 +269,14 @@ const RAW_HOLES_27 = [
     windRange: [6, 13],
   },
   {
-    course: "C", num: 3, par: 5, gold: 507, blue: 492, white: 472, red: 434, hcp: 1,
+    course: "C", num: 3, par: 5, gold: 554, blue: 538, white: 516, red: 475, hcp: 1,
     signature: true,
-    shapeTh: "ซิกเนเจอร์ พาร์ 5 โค้งซ้ายสันเขา", shapeEn: "Signature Sweeping Left Par 5",
-    noteTh: "หลุมซิกเนเจอร์อันดับ 1 (HCP 1) ออกแบบโดย Jack Nicklaus โค้งซ้ายเลาะแนวป่าแก่งกระจานพร้อมบังเกอร์ดักและกรีน 2 ชั้น",
-    noteEn: "Signature Hole #1 (HCP 1) by Jack Nicklaus — sweeps left through dense forest ridges to a defended two-tier green.",
-    doglegM: -46, sCurveM: -12, teeElevM: 13.5, midElevM: 4.0, fwWidth: 31,
-    mapPos: [0.22, 0.32],
+    shapeTh: "ซิกเนเจอร์ พาร์ 5 ยอดสันเขา 98 ม.", shapeEn: "Signature 538y Summit Ridge Par 5",
+    noteTh: "หลุมยากที่สุด (HCP 1) ระยะ 538 หลา โค้งซ้ายไต่ขึ้นยอดสันเขาสูงที่สุดของโครงการ (98 ม.)",
+    noteEn: "Signature HCP 1 Par 5 (538 yds) sweeping left up to the highest 98m crest on the estate.",
+    doglegM: -46, sCurveM: -12, teeElevM: -7.0, midElevM: 2.0, fwWidth: 31,
+    demTeeM: 89, demGreenM: 96,
+    mapPos: [0.283, 0.573],
     bunkers: [
       { t: 0.44, side: -18, rx: 8.2, rz: 5.2, rot: -0.35 },
       { t: 0.72, side: 18, rx: 7.8, rz: 5.0, rot: 0.25 },
@@ -285,12 +288,13 @@ const RAW_HOLES_27 = [
     windRange: [6, 13],
   },
   {
-    course: "C", num: 4, par: 4, gold: 407, blue: 382, white: 361, red: 331, hcp: 4,
-    shapeTh: "พาร์ 4 แนวสันเขาแคบ", shapeEn: "Ridge Corridor Par 4",
-    noteTh: "แฟร์เวย์แคบขนาบป่าสองข้าง ต้องวางทีช็อตแม่นยำก่อนขึ้นกรีนยกสูง",
-    noteEn: "Tight forest-lined corridor requiring an accurate tee shot into an elevated plateau green.",
-    doglegM: 22, teeElevM: 6.0, midElevM: -2.0, fwWidth: 28,
-    mapPos: [0.24, 0.40],
+    course: "C", num: 4, par: 4, gold: 445, blue: 418, white: 395, red: 362, hcp: 7,
+    shapeTh: "พาร์ 4 แนวหน้าผาตะวันตก", shapeEn: "West Cliff Corridor Par 4",
+    noteTh: "ตีตรงขึ้นทิศเหนือลงเนิน -5 ม. (96→91ม.) ขนาบแนวป่าอุทยานแก่งกระจานสองข้างทาง",
+    noteEn: "Straight northbound -5m downhill corridor (96→91m) framed by western national park forest.",
+    doglegM: 6, teeElevM: 5.0, midElevM: 3.0, fwWidth: 28,
+    demTeeM: 96, demGreenM: 91,
+    mapPos: [0.153, 0.533],
     bunkers: [
       { t: 0.58, side: 17, rx: 7.4, rz: 4.6, rot: -0.3 },
       { t: 0.96, side: -15.5, rx: 6.8, rz: 4.6, rot: 0.2 },
@@ -299,12 +303,13 @@ const RAW_HOLES_27 = [
     windRange: [5, 11],
   },
   {
-    course: "C", num: 5, par: 5, gold: 465, blue: 445, white: 430, red: 354, hcp: 2,
-    shapeTh: "พาร์ 5 สันเขาฝั่งตะวันตก", shapeEn: "West Crest Risk-Reward Par 5",
-    noteTh: "พาร์ 5 ระยะลุ้น 2 ออนตามแนวสันเขาตะวันตก แต่บังเกอร์หน้ากรีนและเหวป่าด้านซ้ายพร้อมลงโทษ",
-    noteEn: "Reachable western-ridge Par 5 offering high risk-reward eagle attempts over deep guardian bunkers.",
-    doglegM: -32, sCurveM: 18, teeElevM: 9.5, midElevM: 2.0, fwWidth: 30,
-    mapPos: [0.19, 0.54],
+    course: "C", num: 5, par: 5, gold: 509, blue: 487, white: 470, red: 387, hcp: 3,
+    shapeTh: "พาร์ 5 ดิ่งลงเขา -14 ม. โค้งขวา", shapeEn: "Plunging -14m Dogleg-Right Par 5",
+    noteTh: "พาร์ 5 ทิ้งดิ่งลงเนินถึง -14 ม. (93→79ม.) โค้งขวาเปิดโอกาสลุ้นทำ 2 ออนและอีเกิล",
+    noteEn: "Dramatic -14m downhill dogleg-right Par 5 (93→79m) rewarding bold eagle approaches.",
+    doglegM: 42, sCurveM: 12, teeElevM: 14.0, midElevM: 8.5, fwWidth: 30,
+    demTeeM: 93, demGreenM: 79,
+    mapPos: [0.205, 0.345],
     bunkers: [
       { t: 0.48, side: 18, rx: 8.0, rz: 5.0, rot: 0.2 },
       { t: 0.88, side: -15, rx: 7.6, rz: 5.0, rot: 0.35 },
@@ -314,12 +319,13 @@ const RAW_HOLES_27 = [
     windRange: [6, 12],
   },
   {
-    course: "C", num: 6, par: 4, gold: 355, blue: 351, white: 330, red: 210, hcp: 6,
-    shapeTh: "พาร์ 4 โค้งขวาขึ้นเนิน", shapeEn: "Uphill Dogleg Right Par 4",
-    noteTh: "พาร์ 4 สั้นด็อกเลกขวา สามารถตัดโค้งด้วยไดรเวอร์หรือวางเหล็กปลอดภัยหน้าโค้ง",
-    noteEn: "Strategic short dogleg right — cut the forest corner with Driver or lay up cleanly to the bend.",
-    doglegM: 34, teeElevM: -5.5, midElevM: -2.0, fwWidth: 29,
-    mapPos: [0.27, 0.62],
+    course: "C", num: 6, par: 4, gold: 388, blue: 384, white: 361, red: 230, hcp: 11,
+    shapeTh: "พาร์ 4 ไต่แนวระเบียงทิศเหนือ", shapeEn: "North Terrace Uphill Par 4",
+    noteTh: "พาร์ 4 ระยะ 384 หลา ตีทวนทิศตะวันตกขึ้นเนิน +5 ม. (77→82ม.) ผ่านแนวต้นไม้สันบน",
+    noteEn: "384-yard westbound +5m uphill terrace Par 4 (77→82m) threading mature ridge trees.",
+    doglegM: -14, teeElevM: -5.0, midElevM: -2.0, fwWidth: 29,
+    demTeeM: 77, demGreenM: 82,
+    mapPos: [0.285, 0.256],
     bunkers: [
       { t: 0.52, side: 16, rx: 7.5, rz: 4.8, rot: -0.4 },
       { t: 0.95, side: -15, rx: 6.5, rz: 4.5, rot: 0.2 },
@@ -328,27 +334,28 @@ const RAW_HOLES_27 = [
     windRange: [4, 10],
   },
   {
-    course: "C", num: 7, par: 3, gold: 142, blue: 125, white: 105, red: 92, hcp: 8,
-    shapeTh: "พาร์ 3 กรีนเกาะเนิน", shapeEn: "Short Plateau Par 3",
-    noteTh: "พาร์ 3 สั้น 125 หลาที่ต้องควบคุมเวดจ์และสปินให้หยุดบนกรีนลาดเอียง",
-    noteEn: "Precision 125-yard wedge Par 3 demanding clean backspin on a sloped elevated green.",
-    doglegM: 0, teeElevM: 5.5, midElevM: -3.0, fwWidth: 16,
-    mapPos: [0.36, 0.51],
+    course: "C", num: 7, par: 3, gold: 155, blue: 137, white: 115, red: 101, hcp: 15,
+    shapeTh: "พาร์ 3 สั้นมุมตะวันตกเฉียงเหนือ", shapeEn: "NW Corner Precision Par 3",
+    noteTh: "พาร์ 3 สั้น 137 หลา ขึ้นเนินเล็กน้อย +2 ม. (85→87ม.) ต้องคุมเวดจ์และสปินให้หยุดแม่น",
+    noteEn: "Precision 137-yard wedge Par 3 climbing +2m (85→87m) into a guarded corner green.",
+    doglegM: 0, teeElevM: -2.0, midElevM: -1.5, fwWidth: 16,
+    demTeeM: 85, demGreenM: 87,
+    mapPos: [0.135, 0.238],
     bunkers: [
       { t: 0.95, side: -15, rx: 6.5, rz: 4.6, rot: 0.35 },
       { t: 0.95, side: 15.5, rx: 6.5, rz: 4.6, rot: -0.35 },
     ],
-    lakes: [{ t: 0.58, side: -28, rx: 28, rz: 30 }],
-    waterLevel: -3.5,
+    lakes: [],
     windRange: [5, 11],
   },
   {
-    course: "C", num: 8, par: 4, gold: 385, blue: 367, white: 350, red: 325, hcp: 7,
-    shapeTh: "พาร์ 4 แฟร์เวย์เล่นระดับ", shapeEn: "Terraced Mountain Par 4",
-    noteTh: "แฟร์เวย์เล่นระดับสองชั้นมุ่งหน้ากลับสู่เนินคลับเฮาส์",
-    noteEn: "Undulating two-step fairway winding back across the hillside toward the central ridge.",
-    doglegM: -20, teeElevM: 4.5, midElevM: -1.5, fwWidth: 30,
-    mapPos: [0.39, 0.45],
+    course: "C", num: 8, par: 4, gold: 421, blue: 401, white: 383, red: 355, hcp: 13,
+    shapeTh: "พาร์ 4 สันเหนือลงเนิน", shapeEn: "Northern Brow Downhill Par 4",
+    noteTh: "ตีมุ่งตะวันออกลงเนิน -5 ม. (87→82ม.) เปิดมุมมองผืนป่าอุทยานแห่งชาติแก่งกระจานกว้างสุดตา",
+    noteEn: "401-yard eastbound -5m downhill Par 4 (87→82m) sweeping across the northern ridge brow.",
+    doglegM: 12, teeElevM: 5.0, midElevM: 3.5, fwWidth: 30,
+    demTeeM: 87, demGreenM: 82,
+    mapPos: [0.228, 0.200],
     bunkers: [
       { t: 0.56, side: -17, rx: 7.2, rz: 4.8, rot: 0.2 },
       { t: 0.96, side: 16, rx: 6.8, rz: 4.6, rot: -0.25 },
@@ -357,12 +364,13 @@ const RAW_HOLES_27 = [
     windRange: [4, 10],
   },
   {
-    course: "C", num: 9, par: 4, gold: 435, blue: 418, white: 400, red: 376, hcp: 3,
-    shapeTh: "พาร์ 4 ปิดคอร์สขึ้นเนิน", shapeEn: "Championship Uphill Closer",
-    noteTh: "หลุมปิดคอร์สภูเขา 418 หลา ตีขึ้นเนินสู่กรีนหน้าคลับเฮาส์ที่บังเกอร์ขนาบสองด้าน",
-    noteEn: "Demanding 418-yard uphill finisher climbing back to the clubhouse green flanked by deep bunkers.",
-    doglegM: 18, teeElevM: -7.5, midElevM: -3.5, fwWidth: 31,
-    mapPos: [0.47, 0.38],
+    course: "C", num: 9, par: 4, gold: 476, blue: 457, white: 437, red: 411, hcp: 5,
+    shapeTh: "พาร์ 4 ปิดคอร์ส 457 หลา กลับคลับเฮาส์", shapeEn: "457y Championship Mountain Closer",
+    noteTh: "หลุมปิดคอร์สภูเขา 457 หลา ตีลงเนิน -4 ม. (77→73ม.) มุ่งตะวันออกเฉียงใต้กลับปากทางคลับเฮาส์",
+    noteEn: "457-yard downhill ESE finisher (77→73m) sweeping back to the clubhouse entry ridge.",
+    doglegM: -10, teeElevM: 4.0, midElevM: 2.0, fwWidth: 31,
+    demTeeM: 77, demGreenM: 73,
+    mapPos: [0.389, 0.225],
     bunkers: [
       { t: 0.54, side: 18, rx: 7.5, rz: 5.0, rot: -0.2 },
       { t: 0.94, side: -15.5, rx: 7.0, rz: 4.8, rot: 0.25 },
@@ -382,7 +390,8 @@ const RAW_HOLES_27 = [
     noteTh: "แฟร์เวย์เปิดกว้างจากเนินคลับเฮาส์สู่โซนทะเลสาบด้านตะวันออก",
     noteEn: "Generous parkland opener descending from the clubhouse spine toward the eastern lakes.",
     doglegM: 14, teeElevM: 5.0, midElevM: 1.5, fwWidth: 36,
-    mapPos: [0.58, 0.42],
+    demTeeM: 68, demGreenM: 66,
+    mapPos: [0.718, 0.338],
     bunkers: [
       { t: 0.58, side: -19, rx: 7.4, rz: 4.8, rot: 0.2 },
       { t: 0.96, side: 16, rx: 6.5, rz: 4.5, rot: -0.2 },
@@ -397,7 +406,8 @@ const RAW_HOLES_27 = [
     noteTh: "น้ำขนาบด้านขวาตลอดช่วงแอพโพรช ต้องคุมทิศไม่ให้ลูกเฟดลงน้ำ",
     noteEn: "Water flanks the right side through the approach — guard against fading shots.",
     doglegM: -18, teeElevM: 2.0, midElevM: 0.8, fwWidth: 34,
-    mapPos: [0.64, 0.46],
+    demTeeM: 66, demGreenM: 66,
+    mapPos: [0.742, 0.515],
     bunkers: [
       { t: 0.52, side: -18, rx: 7.5, rz: 4.8, rot: 0.25 },
       { t: 0.96, side: -15.5, rx: 6.8, rz: 4.6, rot: 0.3 },
@@ -412,7 +422,8 @@ const RAW_HOLES_27 = [
     noteTh: "หลุมยาวและยากที่สุดของ Lake Course (579 หลา · HCP 1) เลียบแนวอ่างเก็บน้ำตะวันออก",
     noteEn: "Longest & toughest test on the Lake Course (579 yds, HCP 1) curving beside the eastern reservoir.",
     doglegM: 36, sCurveM: -16, teeElevM: 3.0, midElevM: 1.0, fwWidth: 35,
-    mapPos: [0.67, 0.56],
+    demTeeM: 66, demGreenM: 63,
+    mapPos: [0.865, 0.612],
     bunkers: [
       { t: 0.42, side: -19, rx: 8.2, rz: 5.0, rot: 0.2 },
       { t: 0.74, side: 19, rx: 7.8, rz: 5.0, rot: -0.25 },
@@ -429,7 +440,8 @@ const RAW_HOLES_27 = [
     noteTh: "ตีข้ามผืนน้ำกว้างสู่กรีนริมทะเลสาบ ลมเย็นพัดขวางเปลี่ยนระยะเหล็กทุกช็อต",
     noteEn: "Full carry over shimmering reservoir water to a guarded lakeside peninsula green.",
     doglegM: 0, teeElevM: 2.8, midElevM: -2.8, fwWidth: 16,
-    mapPos: [0.76, 0.57],
+    demTeeM: 63, demGreenM: 68,
+    mapPos: [0.935, 0.649],
     bunkers: [
       { t: 1.02, side: 16.5, rx: 6.4, rz: 4.4, rot: -0.3, depth: 0.75 },
       { t: 1.04, side: -15.5, rx: 6.2, rz: 4.2, rot: 0.25, depth: 0.75 },
@@ -444,7 +456,8 @@ const RAW_HOLES_27 = [
     noteTh: "พาร์ 5 ระยะ 554 หลา โค้งซ้ายตามแนวสระน้ำด้านใต้ ต้องวางเลย์อัปข้ามแนวน้ำเข้าสู่กรีน",
     noteEn: "554-yard sweeping left Par 5 wrapping around the southern water hazard toward a protected green.",
     doglegM: -38, sCurveM: 12, teeElevM: 2.5, midElevM: 0.5, fwWidth: 34,
-    mapPos: [0.78, 0.68],
+    demTeeM: 69, demGreenM: 68,
+    mapPos: [0.878, 0.808],
     bunkers: [
       { t: 0.46, side: 19, rx: 8.0, rz: 5.0, rot: -0.2 },
       { t: 0.94, side: 16, rx: 7.0, rz: 4.8, rot: -0.3 },
@@ -462,7 +475,8 @@ const RAW_HOLES_27 = [
     noteTh: "พาร์ 4 ยาว 459 หลา ตีผ่านช่องลมริมสระน้ำเข้าสู่กรีนที่เปิดรับด้านหน้า",
     noteEn: "Stout 459-yard Par 4 skirting a lateral pond with an inviting front-apron approach.",
     doglegM: 16, teeElevM: 1.5, midElevM: 0.5, fwWidth: 33,
-    mapPos: [0.71, 0.76],
+    demTeeM: 68, demGreenM: 67,
+    mapPos: [0.802, 0.786],
     bunkers: [
       { t: 0.56, side: -18, rx: 7.4, rz: 4.8, rot: 0.25 },
       { t: 0.96, side: 16, rx: 6.8, rz: 4.6, rot: -0.25 },
@@ -477,7 +491,8 @@ const RAW_HOLES_27 = [
     noteTh: "พาร์ 3 ยาวต้องใช้ไฮบริดหรือเหล็กยาวข้ามแนวน้ำหน้ากรีน",
     noteEn: "Testing 211-yard long-iron Par 3 requiring a bold carry over front-right water.",
     doglegM: 0, teeElevM: 2.0, midElevM: -1.8, fwWidth: 18,
-    mapPos: [0.69, 0.67],
+    demTeeM: 67, demGreenM: 66,
+    mapPos: [0.812, 0.664],
     bunkers: [
       { t: 0.96, side: -16, rx: 7.0, rz: 4.6, rot: 0.3, depth: 0.85 },
       { t: 1.03, side: 6, rx: 7.2, rz: 4.2, rot: -0.1, depth: 0.85 },
@@ -492,7 +507,8 @@ const RAW_HOLES_27 = [
     noteTh: "แฟร์เวย์ตรงยาว 441 หลา ขนาบด้วยแนวต้นไม้และบึงน้ำฝั่งขวา",
     noteEn: "Classic 441-yard straightaway Par 4 framed by mature parkland trees and right-side water.",
     doglegM: -14, teeElevM: 0.0, midElevM: 0.5, fwWidth: 33,
-    mapPos: [0.62, 0.63],
+    demTeeM: 65, demGreenM: 65,
+    mapPos: [0.784, 0.585],
     bunkers: [
       { t: 0.54, side: 18, rx: 7.2, rz: 4.8, rot: -0.2 },
       { t: 0.96, side: -16, rx: 6.8, rz: 4.5, rot: 0.25 },
@@ -507,7 +523,8 @@ const RAW_HOLES_27 = [
     noteTh: "หลุมปิดคอร์สทะเลสาบระยะแชมเปียนชิพ 484 หลา ไต่เนินกลับสู่คลับเฮาส์",
     noteEn: "Demanding 484-yard finishing Par 4 climbing gently back to the central clubhouse.",
     doglegM: 12, teeElevM: -4.5, midElevM: -2.0, fwWidth: 34,
-    mapPos: [0.56, 0.53],
+    demTeeM: 60, demGreenM: 67,
+    mapPos: [0.766, 0.428],
     bunkers: [
       { t: 0.52, side: -18, rx: 7.6, rz: 5.0, rot: 0.2 },
       { t: 0.94, side: -15.5, rx: 6.8, rz: 4.6, rot: 0.3 },
@@ -527,7 +544,8 @@ const RAW_HOLES_27 = [
     noteTh: "พาร์ 5 เปิดคอร์สหุบเขายาว 579 หลา ตีลงสู่หุบป่าทิศใต้ที่แฟร์เวย์เป็นลอนคลื่น",
     noteEn: "Sweeping 579-yard Par 5 descending into the wooded southern valley bowl.",
     doglegM: 28, sCurveM: -18, teeElevM: 6.5, midElevM: 1.5, fwWidth: 33,
-    mapPos: [0.54, 0.68],
+    demTeeM: 76, demGreenM: 77,
+    mapPos: [0.616, 0.435],
     bunkers: [
       { t: 0.44, side: 18, rx: 8.0, rz: 5.0, rot: -0.2 },
       { t: 0.76, side: -18, rx: 7.6, rz: 5.0, rot: 0.3 },
@@ -542,7 +560,8 @@ const RAW_HOLES_27 = [
     noteTh: "แฟร์เวย์โค้งขวาล้อมด้วยป่าไผ่และไม้ใหญ่ ระวังบังเกอร์ดักในโค้ง",
     noteEn: "Rolling dogleg right framed by dense native valley trees and inside corner bunkering.",
     doglegM: 28, teeElevM: 2.0, midElevM: -0.5, fwWidth: 31,
-    mapPos: [0.60, 0.77],
+    demTeeM: 77, demGreenM: 76,
+    mapPos: [0.648, 0.632],
     bunkers: [
       { t: 0.56, side: 17, rx: 7.4, rz: 4.8, rot: -0.35 },
       { t: 0.96, side: -15.5, rx: 6.6, rz: 4.6, rot: 0.25 },
@@ -557,7 +576,8 @@ const RAW_HOLES_27 = [
     noteTh: "พาร์ 3 ระยะ 194 หลา ตีขึ้นเนิน +18 ฟุตผ่านหุบเขาเขียวขจีเข้าสู่กรีนล้อมบังเกอร์คู่",
     noteEn: "Scenic 194-yard uphill amphitheater Par 3 (+18 ft) defended by twin front-side bunkers.",
     doglegM: 0, teeElevM: -5.5, midElevM: -2.5, fwWidth: 18,
-    mapPos: [0.68, 0.84],
+    demTeeM: 76, demGreenM: 75,
+    mapPos: [0.638, 0.748],
     bunkers: [
       { t: 0.90, side: -14.5, rx: 7.2, rz: 4.8, rot: 0.25 },
       { t: 0.91, side: 14.5, rx: 7.2, rz: 4.8, rot: -0.25 },
@@ -571,7 +591,8 @@ const RAW_HOLES_27 = [
     noteTh: "พาร์ 4 ระยะกลางพาดแนวตะวันออก-ตกบริเวณขอบล่างสุดของโครงการ",
     noteEn: "Mid-length East-West valley Par 4 running along the scenic southern ridge perimeter.",
     doglegM: -22, teeElevM: 3.5, midElevM: 0.5, fwWidth: 31,
-    mapPos: [0.55, 0.85],
+    demTeeM: 75, demGreenM: 78,
+    mapPos: [0.528, 0.812],
     bunkers: [
       { t: 0.54, side: -17, rx: 7.2, rz: 4.8, rot: 0.2 },
       { t: 0.96, side: 15.5, rx: 6.8, rz: 4.6, rot: -0.25 },
@@ -585,7 +606,8 @@ const RAW_HOLES_27 = [
     noteTh: "พาร์ 4 สั้น 373 หลา เน้นการวางเหล็กหรือไม้ 3 ที่แม่นยำมากกว่าความแรง",
     noteEn: "Precision 373-yard dogleg left rewarding smart placement over brute driver power.",
     doglegM: -30, teeElevM: 1.5, midElevM: -1.0, fwWidth: 29,
-    mapPos: [0.43, 0.84],
+    demTeeM: 83, demGreenM: 76,
+    mapPos: [0.468, 0.862],
     bunkers: [
       { t: 0.54, side: -16, rx: 7.4, rz: 4.8, rot: 0.3 },
       { t: 0.95, side: 15, rx: 6.6, rz: 4.5, rot: -0.25 },
@@ -599,7 +621,8 @@ const RAW_HOLES_27 = [
     noteTh: "พาร์ 5 ยาว 566 หลา โอบล้อมด้วยเนินป่าหุบเขา สปินคอนโทรลช็อตที่ 3 สำคัญมาก",
     noteEn: "566-yard Par 5 carving through the deep rainforest bowl where third-shot wedge spin shines.",
     doglegM: 34, sCurveM: -14, teeElevM: 5.0, midElevM: 1.0, fwWidth: 32,
-    mapPos: [0.48, 0.77],
+    demTeeM: 79, demGreenM: 68,
+    mapPos: [0.668, 0.836],
     bunkers: [
       { t: 0.45, side: -18, rx: 7.8, rz: 5.0, rot: 0.25 },
       { t: 0.76, side: 18, rx: 7.5, rz: 4.8, rot: -0.3 },
@@ -615,7 +638,8 @@ const RAW_HOLES_27 = [
     noteTh: "พาร์ 3 ยาวที่สุดในสนาม 233 หลา (หมุดน้ำเงิน) ต้องใช้ 3 Wood หรือเหล็กยาวตีแม่นกลางกรีน",
     noteEn: "Longest Par 3 on the property (233 yds from Blue) demanding a confident wood or long-iron strike.",
     doglegM: 0, teeElevM: 4.0, midElevM: -1.5, fwWidth: 19,
-    mapPos: [0.56, 0.72],
+    demTeeM: 67, demGreenM: 69,
+    mapPos: [0.715, 0.642],
     bunkers: [
       { t: 0.94, side: -16.5, rx: 7.2, rz: 4.8, rot: 0.3 },
       { t: 0.96, side: 16.5, rx: 7.2, rz: 4.8, rot: -0.3 },
@@ -629,7 +653,8 @@ const RAW_HOLES_27 = [
     noteTh: "พาร์ 4 ยาว 468 หลา (HCP 4) ตีไต่แนวสันกลางขึ้นทิศเหนือมุ่งสู่คลับเฮาส์",
     noteEn: "Testing 468-yard uphill Par 4 (HCP 4) climbing north along the central clubhouse ridge.",
     doglegM: -16, teeElevM: -5.0, midElevM: -2.2, fwWidth: 32,
-    mapPos: [0.53, 0.61],
+    demTeeM: 70, demGreenM: 73,
+    mapPos: [0.678, 0.502],
     bunkers: [
       { t: 0.56, side: 18, rx: 7.4, rz: 4.8, rot: -0.25 },
       { t: 0.95, side: -16, rx: 7.0, rz: 4.6, rot: 0.25 },
@@ -643,7 +668,8 @@ const RAW_HOLES_27 = [
     noteTh: "หลุมปิดคอร์สหุบเขา 461 หลา ลัดเลาะแนวต้นไม้ขึ้นสู่กรีนใหญ่หน้าคลับเฮาส์",
     noteEn: "Grand 461-yard Valley finisher framed by tall trees leading straight to the clubhouse terrace.",
     doglegM: 14, teeElevM: -6.0, midElevM: -2.5, fwWidth: 33,
-    mapPos: [0.51, 0.50],
+    demTeeM: 73, demGreenM: 71,
+    mapPos: [0.664, 0.326],
     bunkers: [
       { t: 0.54, side: -18, rx: 7.6, rz: 5.0, rot: 0.2 },
       { t: 0.94, side: -15.5, rx: 7.0, rz: 4.6, rot: 0.25 },
