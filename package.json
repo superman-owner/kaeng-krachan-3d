@@ -1,0 +1,10 @@
+{
+  "name": "kaeng-krachan-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kaeng Krachan Country Club — Interactive 3D Course Explorer & Signature-Hole Golf Challenge",
+  "scripts": {
+    "build": "node build-dist.mjs"
+  }
+}

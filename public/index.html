@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>แก่งกระจาน คันทรี่ คลับ — 3D Course Explorer &amp; Jack Nicklaus Challenge</title>
+  <meta name="description" content="สำรวจสนามกอล์ฟแก่งกระจาน คันทรี่ คลับ 27 หลุมแบบ 3D และร่วมดวล 3 หลุมซิกเนเจอร์คอร์สภูเขา Jack Nicklaus บนเบราว์เซอร์ได้ทันที" />
+  <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2" crossorigin />
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="mode-explore">
+  <div id="canvas-wrap" aria-label="3D Golf Course Canvas"></div>
+
+  <!-- LOADING OVERLAY -->
+  <div id="loading-screen">
+    <div class="loader-ring"></div>
+    <div class="loader-title">KAENG KRACHAN COUNTRY CLUB</div>
+    <div class="loader-sub" id="loader-sub">กำลังโหลดสนาม 3D ภูมิประเทศแก่งกระจาน...</div>
+  </div>
+
+  <!-- TOP ARCHITECTURAL NAVIGATION BAR -->
+  <header class="kk-navbar">
+    <div class="kk-nav-left">
+      <div class="kk-brand" role="banner">
+        <div class="kk-monogram">KK</div>
+        <div class="kk-brand-copy">
+          <div class="kk-brand-name" id="brand-name">แก่งกระจาน คันทรี่ คลับ</div>
+          <div class="kk-brand-sub" id="brand-sub">27 หลุม แชมเปียนชิพ · เพชรบุรี</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="kk-mode-switch" role="tablist" aria-label="โหมดใช้งาน">
+      <button class="kk-mode-btn active" id="btn-mode-explore" data-mode="explore" role="tab" aria-selected="true" type="button">สำรวจสนาม 3D</button>
+      <button class="kk-mode-btn" id="btn-mode-play" data-mode="play" role="tab" aria-selected="false" type="button">ดวล 3 หลุมซิกเนเจอร์</button>
+    </nav>
+
+    <div class="kk-nav-right">
+      <button class="kk-icon-btn" id="btn-audio" type="button" aria-label="เปิด/ปิดเสียงเอฟเฟกต์" title="Sound">
+        <svg viewBox="0 0 24 24" id="icon-audio-on"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg viewBox="0 0 24 24" id="icon-audio-off" class="is-hidden"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      </button>
+      <button class="kk-lang-btn" id="btn-lang" type="button">EN</button>
+      <button class="kk-cta-btn" id="btn-open-book" type="button">
+        <span id="cta-book-txt">จองออกรอบ</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- FRIEND CHALLENGE BANNER (ONLY SHOWN WHEN OPENED VIA ?challenger=...) -->
+  <div class="kk-challenge-banner is-hidden" id="challenge-banner">
+    <span class="kk-cb-tag">VS CHALLENGE</span>
+    <span class="kk-cb-text" id="challenge-banner-text"></span>
+    <button class="kk-cb-btn" id="btn-accept-challenge" type="button">รับคำท้า →</button>
+  </div>
+
+  <!-- ======================================================================
+       MODE 1: 3D COURSE EXPLORER HUD (27 HOLES · 3 COURSES)
+       ====================================================================== -->
+  <aside class="kk-course-rail only-explore" aria-label="สารบัญ 3 คอร์ส 27 หลุม">
+    <div class="kk-rail-head">
+      <span id="lbl-course-dir">3 คอร์ส · 27 หลุมจริง</span>
+      <span class="num-tnum kk-rail-meta">PAR 72</span>
+    </div>
+    <div class="kk-rail-list" id="course-rail-list"></div>
+  </aside>
+
+  <section class="kk-course-plate only-explore" aria-label="รายละเอียดคอร์สที่เลือก">
+    <div class="kk-plate-top">
+      <div>
+        <div class="kk-plate-tag num-tnum" id="plate-tag">COURSE C · JACK NICKLAUS</div>
+        <h1 class="kk-plate-title" id="plate-title">Mountain Course (คอร์สภูเขา)</h1>
+      </div>
+      <div class="kk-plate-yard num-tnum" id="plate-yard">168 YDS</div>
+    </div>
+    <p class="kk-plate-desc" id="plate-desc"></p>
+    <div class="kk-plate-hook" id="plate-hook"></div>
+    <div class="kk-plate-specs">
+      <div>
+        <div class="kk-spec-lbl" id="lbl-designer">ผู้ออกแบบ</div>
+        <div class="kk-spec-val" id="plate-designer">Jack Nicklaus · 2008</div>
+      </div>
+      <div>
+        <div class="kk-spec-lbl" id="lbl-specs">ข้อมูลคอร์ส</div>
+        <div class="kk-spec-val num-tnum" id="plate-specs">9 หลุม · Par 36</div>
+      </div>
+    </div>
+    <div class="kk-plate-actions">
+      <button class="kk-btn-primary" id="btn-play-selected" type="button">ตีหลุมนี้ทันที →</button>
+      <button class="kk-btn-secondary" id="btn-play-3hole" type="button">เริ่มดวล 3 หลุมชิงการ์ดสถิติ</button>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       MODE 2: PLAYABLE 3D SIGNATURE-HOLE CHALLENGE HUD
+       ====================================================================== -->
+  <section class="kk-telemetry only-play" aria-label="ข้อมูลระยะและลม">
+    <div class="kk-tel-hole">
+      <div class="kk-tel-code num-tnum" id="tel-hole-code">HOLE 1/3 · C3</div>
+      <div class="kk-tel-name" id="tel-hole-name">Mountain Course · Jack Nicklaus</div>
+    </div>
+    <div class="kk-tel-metrics">
+      <div class="kk-tel-item">
+        <span class="kk-tel-lbl" id="lbl-dist">ระยะถึงธง</span>
+        <strong class="kk-tel-val num-tnum" id="tel-dist">168 YDS</strong>
+      </div>
+      <div class="kk-tel-item">
+        <span class="kk-tel-lbl" id="lbl-elev">ระดับความสูง</span>
+        <strong class="kk-tel-val num-tnum" id="tel-elev">-42 FT</strong>
+      </div>
+      <div class="kk-tel-item">
+        <span class="kk-tel-lbl" id="lbl-wind">ลมภูเขา</span>
+        <div class="kk-wind-readout">
+          <span class="kk-wind-compass" aria-hidden="true">
+            <svg id="wind-arrow" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+          </span>
+          <strong class="kk-tel-val num-tnum" id="tel-wind">8 MPH</strong>
+        </div>
+      </div>
+      <div class="kk-tel-item">
+        <span class="kk-tel-lbl" id="lbl-strokes">สโตรก</span>
+        <strong class="kk-tel-val num-tnum" id="tel-strokes">1 / PAR 3</strong>
+      </div>
+    </div>
+    <div class="kk-tel-right">
+      <button class="kk-mini-btn" id="btn-toggle-cam" type="button">มุมโดรน</button>
+      <button class="kk-mini-btn" id="btn-retry-hole" type="button">ตีใหม่</button>
+    </div>
+  </section>
+
+  <!-- LIVE SHOT CALLOUT / RESULT TOAST -->
+  <div class="kk-shot-toast only-play is-hidden" id="shot-toast" role="status" aria-live="polite">
+    <div class="kk-toast-title" id="toast-title">BIRDIE!</div>
+    <div class="kk-toast-sub num-tnum" id="toast-sub">Carry 166 yds · 1.4m to pin</div>
+  </div>
+
+  <!-- BOTTOM PLAYABLE SWING & CLUB CONSOLE (ONE-THUMB MOBILE FRIENDLY) -->
+  <section class="kk-play-dock only-play" aria-label="แผงควบคุมการตีและเลือกไม้">
+    <div class="kk-dock-top">
+      <div class="kk-club-strip" id="club-strip" role="group" aria-label="เลือกไม้กอล์ฟ"></div>
+      <div class="kk-aim-nudge">
+        <button class="kk-nudge-btn" id="btn-aim-left" type="button" aria-label="เล็งซ้าย">◀</button>
+        <span class="kk-lie-badge num-tnum" id="lie-badge">TEE</span>
+        <button class="kk-nudge-btn" id="btn-aim-right" type="button" aria-label="เล็งขวา">▶</button>
+      </div>
+    </div>
+
+    <div class="kk-hint-line" id="play-hint">ลากซ้าย-ขวาบนจอเพื่อเล็ง · กดตี 3 จังหวะ (เริ่ม → แรง → แม่นยำ)</div>
+
+    <!-- 3-STAGE PRECISION SWING METER -->
+    <div class="kk-meter-wrap" id="meter-wrap">
+      <div class="kk-meter-scale num-tnum">
+        <span>0%</span>
+        <span>50%</span>
+        <span class="kk-sweet-label" id="meter-target-lbl">SWEET SPOT</span>
+        <span>100%</span>
+      </div>
+      <div class="kk-meter-track" id="meter-track">
+        <div class="kk-meter-sweet" id="meter-sweet"></div>
+        <div class="kk-meter-fill" id="meter-fill"></div>
+        <div class="kk-meter-power-pin is-hidden" id="meter-power-pin"></div>
+        <div class="kk-meter-needle" id="meter-needle"></div>
+      </div>
+    </div>
+
+    <div class="kk-dock-actions">
+      <button class="kk-swing-btn" id="btn-swing" type="button">เริ่มสวิง (SPACE)</button>
+      <button class="kk-next-btn is-hidden" id="btn-next-hole" type="button">หลุมถัดไป →</button>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       MODAL 1: VIRAL SCORECARD & FRIEND CHALLENGE SHARE (1080x1350 PNG)
+       ====================================================================== -->
+  <div class="kk-modal-backdrop is-hidden" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="kk-modal">
+      <div class="kk-modal-head">
+        <div>
+          <div class="kk-modal-eyebrow">KAENG KRACHAN 3D CHALLENGE</div>
+          <h2 class="kk-modal-title" id="share-modal-title">สรุปผล Kaeng Krachan 3-Hole Challenge</h2>
+        </div>
+        <button class="kk-modal-close" id="btn-close-share" type="button" aria-label="ปิด">×</button>
+      </div>
+
+      <div class="kk-modal-body kk-share-grid">
+        <div class="kk-card-preview-col">
+          <canvas id="share-preview-canvas" width="540" height="675"></canvas>
+        </div>
+        <div class="kk-card-controls-col">
+          <p class="kk-modal-sub" id="share-modal-sub"></p>
+
+          <div class="kk-field">
+            <label for="input-player-name" id="lbl-player-name">ชื่อของคุณบนการ์ดสถิติ</label>
+            <input type="text" id="input-player-name" class="kk-input" maxlength="20" placeholder="เช่น โปรเอก / Aon" />
+          </div>
+
+          <div class="kk-voucher-box">
+            <div class="kk-voucher-tag" id="voucher-badge">CAMPAIGN PREVIEW · พร้อมเชื่อมต่อ LINE OA / POS สนาม</div>
+            <div class="kk-voucher-code num-tnum" id="voucher-code">KKCC-BIRDIE-PRO429</div>
+            <div class="kk-voucher-note" id="voucher-note"></div>
+          </div>
+
+          <div class="kk-modal-actions">
+            <button class="kk-btn-primary" id="btn-download-card" type="button">ดาวน์โหลดการ์ดแชร์ (PNG)</button>
+            <button class="kk-btn-secondary" id="btn-copy-challenge" type="button">คัดลอกลิงก์ท้าเพื่อน</button>
+            <div class="kk-modal-row-2">
+              <a class="kk-btn-secondary" id="btn-modal-call" href="tel:0815853499">โทร 081-585-3499</a>
+              <button class="kk-btn-secondary" id="btn-play-again" type="button">เล่นใหม่อีกรอบ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 2: TEE-TIME & STAY & PLAY BOOKING DRAWER
+       ====================================================================== -->
+  <div class="kk-modal-backdrop is-hidden" id="book-modal" role="dialog" aria-modal="true" aria-labelledby="book-modal-title">
+    <div class="kk-modal kk-modal-compact">
+      <div class="kk-modal-head">
+        <div>
+          <div class="kk-modal-eyebrow">PHETCHABURI · 45–60 MIN FROM HUA HIN</div>
+          <h2 class="kk-modal-title" id="book-modal-title">จองออกรอบ &amp; แพ็กเกจ Stay &amp; Play</h2>
+        </div>
+        <button class="kk-modal-close" id="btn-close-book" type="button" aria-label="ปิด">×</button>
+      </div>
+      <div class="kk-modal-body">
+        <div class="kk-kv-list">
+          <div class="kk-kv-row">
+            <span class="kk-kv-k">สนาม</span>
+            <strong class="kk-kv-v">แก่งกระจาน คันทรี่ คลับ (27 หลุม)</strong>
+          </div>
+          <div class="kk-kv-row">
+            <span class="kk-kv-k">คอร์สไฮไลต์</span>
+            <strong class="kk-kv-v">Mountain 9 (Jack Nicklaus) + Lake / Valley</strong>
+          </div>
+          <div class="kk-kv-row">
+            <span class="kk-kv-k">การเดินทาง</span>
+            <strong class="kk-kv-v" id="book-dist">45–60 นาทีจากหัวหิน / ~2.5 ชม. จาก กทม.</strong>
+          </div>
+          <div class="kk-kv-row">
+            <span class="kk-kv-k">เบอร์ติดต่อสนาม</span>
+            <strong class="kk-kv-v num-tnum">081-585-3499</strong>
+          </div>
+        </div>
+        <div class="kk-rate-callout">
+          <div class="kk-rate-headline" id="book-rate-ref"></div>
+          <div class="kk-rate-note" id="book-rate-disclaimer"></div>
+        </div>
+        <div class="kk-modal-actions">
+          <a class="kk-btn-primary" id="btn-call-club" href="tel:0815853499">โทรจองสนาม 081-585-3499</a>
+          <a class="kk-btn-secondary" id="btn-open-maps" href="https://www.google.com/maps/place/Kaeng+Krachan+Country+Club/@12.8822666,99.7564023,17z" target="_blank" rel="noopener">เปิดพิกัด Google Maps</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
