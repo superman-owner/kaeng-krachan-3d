@@ -587,8 +587,8 @@ html, body {
   filter: drop-shadow(0 3px 5px rgba(10, 24, 18, 0.45));
 }
 .gc-modal-kicker {
-  font-family: var(--font-num); font-size: 10.5px; font-weight: 800;
-  color: #fff3b0; letter-spacing: 0.08em;
+  font-family: var(--font-num); font-size: 9.8px; font-weight: 800;
+  color: #fff3b0; letter-spacing: 0.06em; white-space: nowrap;
   text-shadow: 0 1px 2px rgba(8, 36, 22, 0.7);
 }
 .gc-modal-title {
@@ -651,7 +651,7 @@ html, body {
 .gc-saga-world {
   position: relative;
   width: 100%;
-  height: 1200px;
+  height: 1480px;
   overflow: hidden;
 }
 .gc-saga-bg {
@@ -748,6 +748,9 @@ html, body {
 .gc-stage-node.is-over .gc-sn-orb {
   background: linear-gradient(180deg, #ffbe5c 0%, #e87a24 100%);
 }
+.gc-stage-node.is-active {
+  z-index: 6;
+}
 .gc-stage-node.is-active .gc-sn-orb {
   width: 74px;
   height: 74px;
@@ -806,7 +809,7 @@ html, body {
 /* Bouncing Active Stage Flag Pin Avatar + "PLAY!" Bubble */
 .gc-sn-play-pin {
   position: absolute;
-  top: -42px;
+  top: -36px;
   left: 50%;
   transform: translateX(-50%);
   padding: 3px 10px;

@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js";
-import { GolfClashSling } from "./engine/sling.js";
+} from "./data/holes27.js?v=20261228e";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228e";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228e";
+import { GolfClashSling } from "./engine/sling.js?v=20261228e";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,7 +16,7 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js";
+} from "./engine/sharecard.js?v=20261228e";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -182,6 +182,14 @@ function syncBallVisual() {
   const minVisualY = groundY + BALL_RADIUS + teeLift;
   const visY = Math.max(physics.pos.y + teeLift, minVisualY);
   ballMesh.position.set(px, visY, pz);
+  // Subtle mobile sports camera-distance scaling during flight so the golf ball stays unmistakably visible mid-air!
+  if (camMode === "flight") {
+    const camDist = camera.position.distanceTo(ballMesh.position);
+    const flightScale = THREE.MathUtils.clamp(1.0 + (camDist - 7.0) * 0.085, 1.0, 2.4);
+    ballMesh.scale.setScalar(flightScale);
+  } else {
+    ballMesh.scale.setScalar(1.0);
+  }
 
   // Align contact shadow cleanly to exact terrain triangle + surface normal
   const alt = Math.max(0, visY - (groundY + BALL_RADIUS));
@@ -201,11 +209,50 @@ const guideMat = new THREE.LineBasicMaterial({ color: 0x6ff8ff, transparent: tru
 const guideLine = new THREE.Line(guideGeo, guideMat);
 scene.add(guideLine);
 
-// Golden PGA Shot Tracer Ribbon
+// Golden PGA Shot Tracer Ribbon + Luminous Comet Trail Beads (visible across WebGL/ANGLE mobile & desktop!)
 const tracerGeo = new THREE.BufferGeometry();
 const tracerMat = new THREE.LineBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.96 });
 const tracerLine = new THREE.Line(tracerGeo, tracerMat);
 scene.add(tracerLine);
+
+const TRAIL_DOT_COUNT = 26;
+const trailDotGeo = new THREE.SphereGeometry(0.11, 7, 7);
+const trailDotMats = [];
+const trailDots = [];
+for (let i = 0; i < TRAIL_DOT_COUNT; i++) {
+  const frac = (i + 1) / TRAIL_DOT_COUNT;
+  const mat = new THREE.MeshBasicMaterial({
+    color: frac > 0.7 ? 0xfff8c8 : 0xffcf40,
+    transparent: true,
+    opacity: 0.14 + frac * 0.72,
+    depthWrite: false,
+  });
+  const m = new THREE.Mesh(trailDotGeo, mat);
+  m.visible = false;
+  scene.add(m);
+  trailDotMats.push(mat);
+  trailDots.push(m);
+}
+
+function updateFlightComet(pts) {
+  if (!pts || pts.length < 2) {
+    for (let i = 0; i < TRAIL_DOT_COUNT; i++) trailDots[i].visible = false;
+    return;
+  }
+  const n = pts.length;
+  const start = Math.max(0, n - 42);
+  const span = Math.max(1, n - 1 - start);
+  for (let i = 0; i < TRAIL_DOT_COUNT; i++) {
+    const frac = i / (TRAIL_DOT_COUNT - 1);
+    const idx = Math.min(n - 1, Math.round(start + frac * span));
+    const pt = pts[idx];
+    const dot = trailDots[i];
+    dot.visible = true;
+    dot.position.copy(pt);
+    const s = 0.25 + frac * 0.85;
+    dot.scale.setScalar(s);
+  }
+}
 
 // Splash / Sand Burst Particles
 const particles = [];
@@ -363,6 +410,7 @@ function loadHole(idx) {
   teePeg.visible = true;
   syncBallVisual();
   tracerGeo.setFromPoints([]);
+  updateFlightComet([]);
   placeSmartTarget(hole);
 
   document.getElementById("holed-bar").classList.add("is-hidden");
@@ -459,6 +507,7 @@ function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerf
   guideLine.visible = false;
   if (activeWorld) activeWorld.bullseye.visible = false;
   tracerGeo.setFromPoints([]);
+  updateFlightComet([]);
 
   const t = I18N[lang];
   const tagTxt =
@@ -629,19 +678,19 @@ function computeCameraTargets(dt = 0.016) {
 
     const alt = Math.max(0, ballY - ballGroundY);
     const nearGreen = (distToPin < 30 && physics.hasLanded) || (distToPin < 16);
-    // Dynamically pull back & rise with altitude so high wedge/driver arcs NEVER leave portrait frame!
-    const back = nearGreen ? Math.max(7.2, Math.min(13.5, distToPin * 0.42 + 5.0)) : 11.2 + alt * 0.56;
-    const up = nearGreen ? Math.max(3.6, alt * 0.45 + 4.4) : 3.8 + alt * 0.40;
+    // Keep camera closer and tightly locked behind the flying ball so ball is crisp & prominent in portrait view!
+    const back = nearGreen ? Math.max(6.8, Math.min(12.2, distToPin * 0.38 + 4.6)) : 9.2 + alt * 0.40;
+    const up = nearGreen ? Math.max(3.4, alt * 0.42 + 4.0) : 3.3 + alt * 0.34;
     const cx = physics.pos.x - flightDir.x * back;
     const cz = physics.pos.z - flightDir.z * back;
     const camGround = sampleTerrain(hole, cx, cz).y;
-    desiredCamPos.set(cx, Math.max(ballY + up, camGround + 2.6), cz);
+    desiredCamPos.set(cx, Math.max(ballY + up, camGround + 2.4), cz);
 
     // Lock gaze TIGHTLY onto the golf ball itself (+ tiny forward lead) so ball NEVER escapes focus!
     desiredCamLook.set(
-      physics.pos.x + flightDir.x * (nearGreen ? 0.6 : 1.5),
-      ballY + 0.35,
-      physics.pos.z + flightDir.z * (nearGreen ? 0.6 : 1.5)
+      physics.pos.x + flightDir.x * (nearGreen ? 0.5 : 1.1),
+      ballY + 0.22,
+      physics.pos.z + flightDir.z * (nearGreen ? 0.5 : 1.1)
     );
     return;
   }
@@ -922,20 +971,20 @@ function renderHUD() {
 }
 
 const SAGA_NODES_XY = [
-  // Winding vertical S-curve from bottom Hole 1 (Clubhouse Start) up to top Hole 9 (Summit Finish)!
-  { x: 50, y: 1060 }, // Hole 1
-  { x: 26, y: 950  }, // Hole 2
-  { x: 64, y: 840  }, // Hole 3
-  { x: 76, y: 720  }, // Hole 4
-  { x: 34, y: 615  }, // Hole 5
-  { x: 24, y: 500  }, // Hole 6
-  { x: 66, y: 395  }, // Hole 7
-  { x: 72, y: 275  }, // Hole 8
-  { x: 46, y: 155  }, // Hole 9
+  // Generous 145px vertical spacing along a winding Candy-Crush S-curve so bouncing pins & tags NEVER collide!
+  { x: 50, y: 1332 }, // Hole 1
+  { x: 26, y: 1188 }, // Hole 2
+  { x: 64, y: 1044 }, // Hole 3
+  { x: 75, y: 896  }, // Hole 4
+  { x: 32, y: 752  }, // Hole 5
+  { x: 25, y: 604  }, // Hole 6
+  { x: 66, y: 460  }, // Hole 7
+  { x: 72, y: 316  }, // Hole 8
+  { x: 46, y: 172  }, // Hole 9
 ];
 
 function buildSagaScenerySvg(courseCode) {
-  // Smooth cubic Bezier winding road passing cleanly through all 9 SAGA_NODES_XY points (viewBox 0 0 400 1200)
+  // Smooth cubic Bezier winding road passing cleanly through all 9 SAGA_NODES_XY points (viewBox 0 0 400 1480)
   const pts = SAGA_NODES_XY.map((p) => [p.x * 4, p.y]);
   let pathD = `M ${pts[0][0]} ${pts[0][1]}`;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -953,15 +1002,15 @@ function buildSagaScenerySvg(courseCode) {
       water: "#2ca8eb",
       extraScenery: `
         <!-- Dramatic Jack Nicklaus Mountain Ridges & Terraced Emerald Hills -->
-        <path d="M 0 0 L 400 0 L 400 220 Q 290 155, 195 215 Q 95 275, 0 185 Z" fill="#2c824c" opacity="0.72"/>
-        <ellipse cx="42" cy="340" rx="115" ry="90" fill="#359c56" opacity="0.65"/>
-        <ellipse cx="365" cy="540" rx="120" ry="110" fill="#2e8e4f" opacity="0.62"/>
-        <ellipse cx="36" cy="790" rx="110" ry="95" fill="#329452" opacity="0.62"/>
-        <ellipse cx="355" cy="960" rx="108" ry="86" fill="#2d8c4d" opacity="0.58"/>
+        <path d="M 0 0 L 400 0 L 400 250 Q 290 180, 195 245 Q 95 310, 0 215 Z" fill="#2c824c" opacity="0.72"/>
+        <ellipse cx="42" cy="430" rx="115" ry="96" fill="#359c56" opacity="0.65"/>
+        <ellipse cx="365" cy="680" rx="120" ry="118" fill="#2e8e4f" opacity="0.62"/>
+        <ellipse cx="36" cy="990" rx="112" ry="102" fill="#329452" opacity="0.62"/>
+        <ellipse cx="355" cy="1220" rx="108" ry="92" fill="#2d8c4d" opacity="0.58"/>
         <!-- Sparkling Mountain Tarn Pond near Hole C7 -->
-        <ellipse cx="104" cy="355" rx="64" ry="38" fill="#f7ecc8"/>
-        <ellipse cx="104" cy="355" rx="57" ry="32" fill="#2ca8eb" stroke="#164e82" stroke-width="3"/>
-        <path d="M 76 348 L 116 348 M 96 364 L 130 364" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+        <ellipse cx="104" cy="450" rx="66" ry="40" fill="#f7ecc8"/>
+        <ellipse cx="104" cy="450" rx="59" ry="34" fill="#2ca8eb" stroke="#164e82" stroke-width="3"/>
+        <path d="M 76 442 L 116 442 M 96 458 L 130 458" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
       `,
     },
     A: {
@@ -971,15 +1020,15 @@ function buildSagaScenerySvg(courseCode) {
       water: "#26a8f0",
       extraScenery: `
         <!-- Sparkling Kaeng Krachan East Reservoir Lagoons & Sandy Beaches -->
-        <ellipse cx="330" cy="180" rx="112" ry="74" fill="#f7ecc8"/>
-        <ellipse cx="330" cy="180" rx="103" ry="66" fill="#26a8f0" stroke="#164e82" stroke-width="3.5"/>
-        <path d="M 276 168 L 348 168 M 308 192 L 368 192" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
-        <ellipse cx="70" cy="495" rx="106" ry="72" fill="#f7ecc8"/>
-        <ellipse cx="70" cy="495" rx="97" ry="64" fill="#26a8f0" stroke="#164e82" stroke-width="3.5"/>
-        <path d="M 28 486 L 96 486 M 54 508 L 110 508" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
-        <ellipse cx="335" cy="790" rx="108" ry="68" fill="#f7ecc8"/>
-        <ellipse cx="335" cy="790" rx="99" ry="60" fill="#26a8f0" stroke="#164e82" stroke-width="3.5"/>
-        <path d="M 288 780 L 352 780 M 310 802 L 366 802" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
+        <ellipse cx="330" cy="220" rx="112" ry="76" fill="#f7ecc8"/>
+        <ellipse cx="330" cy="220" rx="103" ry="68" fill="#26a8f0" stroke="#164e82" stroke-width="3.5"/>
+        <path d="M 276 208 L 348 208 M 308 232 L 368 232" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
+        <ellipse cx="70" cy="630" rx="106" ry="76" fill="#f7ecc8"/>
+        <ellipse cx="70" cy="630" rx="97" ry="68" fill="#26a8f0" stroke="#164e82" stroke-width="3.5"/>
+        <path d="M 28 620 L 96 620 M 54 644 L 110 644" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
+        <ellipse cx="335" cy="990" rx="108" ry="72" fill="#f7ecc8"/>
+        <ellipse cx="335" cy="990" rx="99" ry="64" fill="#26a8f0" stroke="#164e82" stroke-width="3.5"/>
+        <path d="M 288 980 L 352 980 M 310 1004 L 366 1004" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
       `,
     },
     B: {
@@ -989,9 +1038,9 @@ function buildSagaScenerySvg(courseCode) {
       water: "#2aa8e8",
       extraScenery: `
         <!-- Lush Valley B Rainforest Bowl & Winding Stream -->
-        <path d="M 380 280 Q 210 380, 120 490 Q 40 600, 340 730 Q 420 790, 360 930" fill="none" stroke="#f7ecc8" stroke-width="40" stroke-linecap="round"/>
-        <path d="M 380 280 Q 210 380, 120 490 Q 40 600, 340 730 Q 420 790, 360 930" fill="none" stroke="#2aa8e8" stroke-width="28" stroke-linecap="round"/>
-        <path d="M 380 280 Q 210 380, 120 490 Q 40 600, 340 730 Q 420 790, 360 930" fill="none" stroke="#a6f0ff" stroke-width="5" stroke-dasharray="14 26" stroke-linecap="round" opacity="0.72"/>
+        <path d="M 380 340 Q 210 470, 120 620 Q 40 770, 340 930 Q 420 1010, 360 1190" fill="none" stroke="#f7ecc8" stroke-width="40" stroke-linecap="round"/>
+        <path d="M 380 340 Q 210 470, 120 620 Q 40 770, 340 930 Q 420 1010, 360 1190" fill="none" stroke="#2aa8e8" stroke-width="28" stroke-linecap="round"/>
+        <path d="M 380 340 Q 210 470, 120 620 Q 40 770, 340 930 Q 420 1010, 360 1190" fill="none" stroke="#a6f0ff" stroke-width="5" stroke-dasharray="14 26" stroke-linecap="round" opacity="0.72"/>
       `,
     },
   };
@@ -999,9 +1048,9 @@ function buildSagaScenerySvg(courseCode) {
 
   // Stylized 2.5D anime tree clusters placed cleanly off the winding path
   const treeCoords = [
-    [42,140,18],[346,120,20],[364,255,17],[46,270,19],[356,395,21],[42,415,17],
-    [352,620,19],[48,665,20],[354,845,18],[48,895,20],[342,1025,21],[58,1055,18],
-    [220,280,15],[188,520,16],[225,745,15],[155,955,16]
+    [42,165,18],[346,145,20],[364,335,17],[46,340,19],[356,505,21],[42,520,17],
+    [352,785,19],[48,840,20],[354,1085,18],[48,1135,20],[342,1300,21],[58,1340,18],
+    [220,360,15],[188,675,16],[225,965,15],[155,1235,16]
   ];
   const treesSvg = treeCoords.map(([tx, ty, r]) => `
     <g>
@@ -1013,7 +1062,7 @@ function buildSagaScenerySvg(courseCode) {
 
   // Cute 2.5D Clubhouse Gate at Bottom Start (below Hole 1!)
   const clubhouseSvg = `
-    <g transform="translate(200, 1146)">
+    <g transform="translate(200, 1426)">
       <ellipse cx="0" cy="18" rx="44" ry="12" fill="#123d24" opacity="0.28"/>
       <rect x="-26" y="-4" width="52" height="24" rx="4" fill="#fffcf0" stroke="#16243e" stroke-width="3.2"/>
       <rect x="-8" y="4" width="16" height="16" rx="3" fill="#8f5424" stroke="#16243e" stroke-width="2.2"/>
@@ -1023,7 +1072,7 @@ function buildSagaScenerySvg(courseCode) {
   `;
 
   return `
-    <svg class="gc-saga-bg" viewBox="0 0 400 1200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <svg class="gc-saga-bg" viewBox="0 0 400 1480" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="sgBg" x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stop-color="${th.bgTop}"/>
@@ -1031,16 +1080,17 @@ function buildSagaScenerySvg(courseCode) {
           <stop offset="100%" stop-color="${th.bgBot}"/>
         </linearGradient>
       </defs>
-      <rect width="400" height="1200" fill="url(#sgBg)"/>
+      <rect width="400" height="1480" fill="url(#sgBg)"/>
       <!-- Soft mowed diagonal golf stripes -->
       <g opacity="0.09" stroke="#ffffff" stroke-width="28">
-        <line x1="-60" y1="120" x2="460" y2="20"/>
-        <line x1="-60" y1="280" x2="460" y2="180"/>
-        <line x1="-60" y1="440" x2="460" y2="340"/>
-        <line x1="-60" y1="600" x2="460" y2="500"/>
-        <line x1="-60" y1="760" x2="460" y2="660"/>
-        <line x1="-60" y1="920" x2="460" y2="820"/>
-        <line x1="-60" y1="1080" x2="460" y2="980"/>
+        <line x1="-60" y1="140" x2="460" y2="40"/>
+        <line x1="-60" y1="320" x2="460" y2="220"/>
+        <line x1="-60" y1="500" x2="460" y2="400"/>
+        <line x1="-60" y1="680" x2="460" y2="580"/>
+        <line x1="-60" y1="860" x2="460" y2="760"/>
+        <line x1="-60" y1="1040" x2="460" y2="940"/>
+        <line x1="-60" y1="1220" x2="460" y2="1120"/>
+        <line x1="-60" y1="1400" x2="460" y2="1300"/>
       </g>
       ${th.extraScenery}
       <!-- Winding Candy-Crush Fairway Cobblestone Trail! -->
@@ -1319,7 +1369,10 @@ function animate() {
   if (camMode === "flight") {
     const ev = physics.step(hole, dt, getWindVecMps(), (kind, pos) => spawnBurst(kind, pos));
     syncBallVisual();
-    if (physics.trailPoints.length >= 2) tracerGeo.setFromPoints(physics.trailPoints);
+    if (physics.trailPoints.length >= 2) {
+      tracerGeo.setFromPoints(physics.trailPoints);
+      updateFlightComet(physics.trailPoints);
+    }
     if (ev) onBallEvent(ev);
   } else {
     syncBallVisual();
