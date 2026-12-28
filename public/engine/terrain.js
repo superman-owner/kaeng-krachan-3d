@@ -579,7 +579,61 @@ export function buildCourseWorld(scene, hole, isMobile) {
     return yC + (yB - yC) * (1.0 - fx) + (yD - yC) * (1.0 - fz);
   }
 
-  // Smooth Continuous Concrete Resort Cart Path Ribbon (razor-sharp curve, zero jagged vertex stairs!)
+  // Exact GPU-Triangle Unit Normal (matches rendered triangle face 100% so contact shadow never tilts into ball!)
+  const cellW = sizeX / segX;
+  const cellD = sizeZ / segZ;
+  const _triN = new THREE.Vector3(0, 1, 0);
+  function getExactMeshNormal(x, z) {
+    const gx = clamp(((x - minXGrid) / sizeX) * segX, 0, segX - 0.0001);
+    const gz = clamp(((z - minZGrid) / sizeZ) * segZ, 0, segZ - 0.0001);
+    const ix = Math.floor(gx);
+    const iz = Math.floor(gz);
+    const fx = gx - ix;
+    const fz = gz - iz;
+
+    const iA = iz * cols + ix;
+    const iB = (iz + 1) * cols + ix;
+    const iC = (iz + 1) * cols + (ix + 1);
+    const iD = iz * cols + (ix + 1);
+
+    const yA = posAttr.getY(iA);
+    const yB = posAttr.getY(iB);
+    const yC = posAttr.getY(iC);
+    const yD = posAttr.getY(iD);
+
+    let dydx, dydz;
+    if (fx + fz <= 1.0) {
+      dydx = (yD - yA) / cellW;
+      dydz = (yB - yA) / cellD;
+    } else {
+      dydx = (yC - yB) / cellW;
+      dydz = (yC - yD) / cellD;
+    }
+    return _triN.set(-dydx, 1.0, -dydz).normalize();
+  }
+
+  // Mathematically non-penetrating sphere center Y over discrete triangles, slopes & seams (ZERO ball clipping!)
+  function getBallSupportY(x, z, radius) {
+    const y0 = getExactMeshY(x, z);
+    const n = getExactMeshNormal(x, z);
+    // Exact sphere-on-sloped-plane center lift: y0 + R / cos(theta)
+    let minCenterY = y0 + radius / Math.max(0.55, n.y);
+    // Also check 8 radial footprint samples across the sphere's base so concave seams/bunker lips NEVER slice the ball
+    const rings = [0.62, 0.90];
+    for (let ri = 0; ri < rings.length; ri++) {
+      const frac = rings[ri];
+      const d = radius * frac;
+      const hOff = Math.sqrt(Math.max(0, radius * radius - d * d));
+      for (let a = 0; a < 8; a++) {
+        const th = (a / 8) * Math.PI * 2;
+        const py = getExactMeshY(x + Math.cos(th) * d, z + Math.sin(th) * d);
+        if (py + hOff > minCenterY) minCenterY = py + hOff;
+      }
+    }
+    return minCenterY + 0.010;
+  }
+
+  // Smooth Continuous Concrete Resort Cart Path Ribbon (flush via polygonOffset so balls never sink into it!)
   if (hole.par >= 4) {
     const cpCurve = new THREE.CatmullRomCurve3(hole.waypoints.map((w) => new THREE.Vector3(w.x, 0, w.z)));
     const cpSteps = 56;
@@ -597,8 +651,8 @@ export function buildCourseWorld(scene, hole, isMobile) {
       const cz = pt.z + rz * off;
       const lx = cx - rx * pathHalfW, lz = cz - rz * pathHalfW;
       const rrx = cx + rx * pathHalfW, rrz = cz + rz * pathHalfW;
-      cpPos.push(lx, getExactMeshY(lx, lz) + 0.07, lz);
-      cpPos.push(rrx, getExactMeshY(rrx, rrz) + 0.07, rrz);
+      cpPos.push(lx, getExactMeshY(lx, lz) + 0.016, lz);
+      cpPos.push(rrx, getExactMeshY(rrx, rrz) + 0.016, rrz);
       if (i < cpSteps) {
         const b = i * 2;
         cpIdx.push(b, b + 1, b + 3, b, b + 3, b + 2);
@@ -613,7 +667,7 @@ export function buildCourseWorld(scene, hole, isMobile) {
       roughness: 0.92,
       metalness: 0.02,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
+      polygonOffsetFactor: -2,
     }));
     const cpMesh = new THREE.Mesh(cpGeo, cpMat);
     cpMesh.receiveShadow = true;
@@ -1053,5 +1107,5 @@ export function buildCourseWorld(scene, hole, isMobile) {
     }
   }
 
-  return { group, bullseye, slopeGrid, arOverlay, tacticalNodes, getExactMeshY, update, dispose };
+  return { group, bullseye, slopeGrid, arOverlay, tacticalNodes, getExactMeshY, getExactMeshNormal, getBallSupportY, update, dispose };
 }

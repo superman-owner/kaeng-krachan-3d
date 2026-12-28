@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228r";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228r";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261228r";
-import { GolfClashSling } from "./engine/sling.js?v=20261228r";
+} from "./data/holes27.js?v=20261228t";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228t";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261228t";
+import { GolfClashSling } from "./engine/sling.js?v=20261228t";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,7 +16,7 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228r";
+} from "./engine/sharecard.js?v=20261228t";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -204,19 +204,21 @@ const ballMesh = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.04 })
 );
 ballMesh.castShadow = true;
+ballMesh.renderOrder = 2;
 scene.add(ballMesh);
 
-const ballShadowGeo = new THREE.CircleGeometry(BALL_RADIUS * 1.18, 20);
+const ballShadowGeo = new THREE.CircleGeometry(BALL_RADIUS * 1.12, 20);
 ballShadowGeo.rotateX(-Math.PI * 0.5);
 const ballShadowMat = new THREE.MeshBasicMaterial({
   color: 0x051008,
   transparent: true,
-  opacity: 0.44,
+  opacity: 0.36,
   depthWrite: false,
   polygonOffset: true,
   polygonOffsetFactor: -1,
 });
 const ballShadow = new THREE.Mesh(ballShadowGeo, ballShadowMat);
+ballShadow.renderOrder = 1;
 scene.add(ballShadow);
 
 const teePeg = new THREE.Mesh(
@@ -228,7 +230,6 @@ scene.add(teePeg);
 const upAxis = new THREE.Vector3(0, 1, 0);
 function syncBallVisual() {
   if (!activeWorld) return;
-  const hole = getHole();
   const px = physics.pos.x;
   const pz = physics.pos.z;
   const groundY = activeWorld.getExactMeshY(px, pz);
@@ -240,25 +241,31 @@ function syncBallVisual() {
   }
 
   ballMesh.visible = true;
+  const rawAlt = Math.max(0, physics.pos.y - (groundY + BALL_RADIUS));
+  // Only scale ball up when genuinely airborne (alt > 0.6m) — keep true 1.0 scale when rolling/resting so it NEVER sinks!
+  let visScale = 1.0;
+  if (camMode === "flight" && rawAlt > 0.6) {
+    const camDist = camera.position.distanceTo(physics.pos);
+    const targetScale = THREE.MathUtils.clamp(1.0 + (camDist - 7.0) * 0.085, 1.0, 2.3);
+    const airBlend = THREE.MathUtils.clamp((rawAlt - 0.6) / 1.8, 0, 1);
+    visScale = 1.0 + (targetScale - 1.0) * airBlend;
+  }
+  ballMesh.scale.setScalar(visScale);
+
+  const visR = BALL_RADIUS * visScale;
   const teeLift = teePeg.visible ? 0.045 : 0.0;
-  const minVisualY = groundY + BALL_RADIUS + teeLift;
-  const visY = Math.max(physics.pos.y + teeLift, minVisualY);
+  const supportY = activeWorld.getBallSupportY(px, pz, visR) + teeLift;
+  const visY = Math.max(physics.pos.y + teeLift + (visR - BALL_RADIUS), supportY);
   ballMesh.position.set(px, visY, pz);
 
-  if (camMode === "flight") {
-    const camDist = camera.position.distanceTo(ballMesh.position);
-    ballMesh.scale.setScalar(THREE.MathUtils.clamp(1.0 + (camDist - 7.0) * 0.085, 1.0, 2.4));
-  } else {
-    ballMesh.scale.setScalar(1.0);
-  }
-
-  const alt = Math.max(0, visY - (groundY + BALL_RADIUS));
+  const alt = Math.max(0, visY - supportY);
   ballShadow.visible = alt < 24 && camMode !== "drone" && camMode !== "green";
   if (ballShadow.visible) {
-    ballShadow.position.set(px, groundY + 0.014, pz);
-    ballShadow.quaternion.setFromUnitVectors(upAxis, sampleNormal(hole, px, pz));
+    const triN = activeWorld.getExactMeshNormal(px, pz);
+    ballShadow.position.set(px, groundY + 0.008, pz);
+    ballShadow.quaternion.setFromUnitVectors(upAxis, triN);
     ballShadow.scale.setScalar(Math.max(0.45, 1.0 - alt * 0.04));
-    ballShadowMat.opacity = Math.max(0.08, 0.44 - alt * 0.025);
+    ballShadowMat.opacity = Math.max(0.06, 0.36 - alt * 0.024);
   }
 }
 
