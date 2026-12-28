@@ -5,10 +5,10 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228o";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228o";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228o";
-import { GolfClashSling } from "./engine/sling.js?v=20261228o";
+} from "./data/holes27.js?v=20261228q";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228q";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide } from "./engine/physics.js?v=20261228q";
+import { GolfClashSling } from "./engine/sling.js?v=20261228q";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
@@ -16,7 +16,7 @@ import {
   generateCampaignCode,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228o";
+} from "./engine/sharecard.js?v=20261228q";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -135,7 +135,8 @@ if (currentHoleIdx < 0) currentHoleIdx = 2;
 //   "flight"= Ball-Locked Live Shot Flight Camera
 let camMode = "drone";
 let droneOrbitOffset = 0; // Interactive drag-orbit angle around hole in Drone view
-let droneZoomScale = 1.0; // Interactive zoom multiplier (0.62 .. 1.45)
+let droneZoomScale = 1.0; // Interactive aerial zoom multiplier (0.45 .. 1.65)
+let playZoomScale = 1.0;  // Interactive Play / Aim / Putting zoom multiplier (0.52 .. 1.85)
 
 let strokesOnHole = 0;
 let selectedClubId = "dr";
@@ -273,21 +274,26 @@ const tracerMat = new THREE.LineBasicMaterial({ color: 0xd2fa28, transparent: tr
 const tracerLine = new THREE.Line(tracerGeo, tracerMat);
 scene.add(tracerLine);
 
-const TRAIL_DOT_COUNT = 26;
-const trailDotGeo = new THREE.SphereGeometry(0.11, 7, 7);
+const TRAIL_DOT_COUNT = 22;
+const trailDotGeo = new THREE.SphereGeometry(0.075, 7, 7);
 const trailDots = [];
 for (let i = 0; i < TRAIL_DOT_COUNT; i++) {
   const frac = (i + 1) / TRAIL_DOT_COUNT;
   const mat = new THREE.MeshBasicMaterial({
     color: frac > 0.72 ? 0xf6ffbe : 0xd2fa28,
     transparent: true,
-    opacity: 0.14 + frac * 0.74,
+    opacity: 0.12 + frac * 0.62,
     depthWrite: false,
   });
   const m = new THREE.Mesh(trailDotGeo, mat);
   m.visible = false;
   scene.add(m);
   trailDots.push(m);
+}
+
+function clearShotVisuals() {
+  tracerGeo.setFromPoints([]);
+  updateFlightComet([]);
 }
 
 function updateFlightComet(pts) {
@@ -434,6 +440,10 @@ function setMode(nextMode) {
     document.getElementById("club-drawer").classList.add("is-hidden");
   }
 
+  if (camMode !== "flight") {
+    clearShotVisuals();
+  }
+
   syncSlingConfig();
   updateBallGuide();
   renderHUD();
@@ -514,6 +524,7 @@ function loadHole(idx, targetMode = "drone") {
   isHoledOut = false;
   droneOrbitOffset = 0;
   droneZoomScale = 1.0;
+  playZoomScale = 1.0;
   liveCurlRatio = 0;
   livePullPower = 1.0;
 
@@ -644,6 +655,7 @@ function onBallEvent(ev) {
 
   if (ev === "water") {
     strokesOnHole += 1;
+    clearShotVisuals();
     recordRealShotDispersion(hole, "water", physics.getCarryYds());
     showCallout(t.waterHazard, `SHOT ${strokesOnHole}`, 1800);
     setTimeout(() => {
@@ -657,6 +669,7 @@ function onBallEvent(ev) {
 
   if (ev === "holed") {
     isHoledOut = true;
+    clearShotVisuals();
     audio.playCupSink(strokesOnHole <= hole.par);
     const badge = getScoreBadge(strokesOnHole, hole.par);
     showCallout(badge, `${hole.id} · ${strokesOnHole} STROKES`, 2800);
@@ -679,6 +692,7 @@ function onBallEvent(ev) {
   }
 
   if (ev === "settled") {
+    clearShotVisuals();
     const distM = physics.getDistanceToPinM(hole);
     const surf = sampleTerrain(hole, physics.pos.x, physics.pos.z).surface;
     recordRealShotDispersion(hole, surf, physics.getCarryYds());
@@ -908,35 +922,35 @@ function computeCameraTargets(dt = 0.016) {
     return;
   }
 
-  // 4. ELEVATED AIM DRAG CAMERA
+  // 4. ELEVATED AIM DRAG CAMERA (WITH LIVE ZOOM IN / OUT!)
   if (camMode === "aim") {
     const isPutt = surf === "green";
-    const back = isPutt ? 12 : 44;
-    const up = isPutt ? 14 : 46;
+    const back = (isPutt ? 12 : 44) * playZoomScale;
+    const up = (isPutt ? 14 : 46) * playZoomScale;
     const cx = targetPos.x - dirX * back;
     const cz = targetPos.z - dirZ * back;
     const ty = sampleTerrain(hole, targetPos.x, targetPos.z).y;
-    desiredCamPos.set(cx, Math.max(ty + up, sampleTerrain(hole, cx, cz).y + 14), cz);
+    desiredCamPos.set(cx, Math.max(ty + up, sampleTerrain(hole, cx, cz).y + 10), cz);
     desiredCamLook.set(targetPos.x, ty, targetPos.z);
     return;
   }
 
-  // 5. BEHIND-THE-BALL PLAY / SLING CAMERA
+  // 5. BEHIND-THE-BALL PLAY / SLING CAMERA (WITH LIVE ZOOM IN / OUT & CLEAN FLAG SIGHTLINE!)
   const isPutting = surf === "green" || distToPin < 22;
-  const back = isPutting ? Math.min(7.8, Math.max(4.8, distToPin * 0.44)) : 10.2;
-  const up = isPutting ? 2.35 : 2.85;
+  const back = (isPutting ? Math.min(8.6, Math.max(5.4, distToPin * 0.48)) : 10.4) * playZoomScale;
+  const up = (isPutting ? 3.25 : 3.05) * Math.pow(playZoomScale, 0.85);
   const cx = physics.pos.x - dirX * back;
   const cz = physics.pos.z - dirZ * back;
   const camGround = sampleTerrain(hole, cx, cz).y;
   desiredCamPos.set(cx, Math.max(ballY + up, camGround + 1.8), cz);
 
-  const lookDist = isPutting ? Math.min(distToPin + 1.5, 16) : 56;
+  const lookDist = isPutting ? Math.min(distToPin + 2.5, 18) : 56;
   const lx = physics.pos.x + dirX * lookDist;
   const lz = physics.pos.z + dirZ * lookDist;
   const rawLookY = isPutting
-    ? sampleTerrain(hole, hole.pin.x, hole.pin.z).y - 0.15
-    : THREE.MathUtils.lerp(ballY, sampleTerrain(hole, targetPos.x, targetPos.z).y, 0.45) - 1.1;
-  const clampedLookY = THREE.MathUtils.clamp(rawLookY, ballY - 6.0, ballY + 0.6) + slingLookBiasY;
+    ? sampleTerrain(hole, hole.pin.x, hole.pin.z).y + 0.15
+    : THREE.MathUtils.lerp(ballY, sampleTerrain(hole, targetPos.x, targetPos.z).y, 0.45) - 0.9;
+  const clampedLookY = THREE.MathUtils.clamp(rawLookY, ballY - 6.0, ballY + 0.8) + slingLookBiasY;
   desiredCamLook.set(lx, clampedLookY, lz);
 }
 
@@ -951,20 +965,51 @@ function snapCamera(immediate = false) {
 }
 
 // ============================================================================
-// ON-CANVAS INTERACTION (ORBIT/ZOOM IN DRONE VIEW · DRAG TARGET IN PLAY VIEW)
+// ON-CANVAS INTERACTION (ORBIT · TARGET DRAG · UNIVERSAL WHEEL & 2-FINGER PINCH ZOOM!)
 // ============================================================================
+function adjustCameraZoom(factor) {
+  if (camMode === "drone" || camMode === "green") {
+    droneZoomScale = THREE.MathUtils.clamp(droneZoomScale * factor, 0.45, 1.65);
+  } else if (camMode === "sling" || camMode === "aim") {
+    playZoomScale = THREE.MathUtils.clamp(playZoomScale * factor, 0.52, 1.85);
+  }
+}
+
+const activePointers = new Map();
+let lastPinchDist = null;
 let draggingCanvas = false;
 let lastPtrX = 0, lastPtrY = 0;
 
 renderer.domElement.addEventListener("pointerdown", (e) => {
   if (physics.state !== "idle") return;
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  renderer.domElement.setPointerCapture?.(e.pointerId);
+  if (activePointers.size === 2) {
+    const [p1, p2] = [...activePointers.values()];
+    lastPinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    draggingCanvas = false;
+    return;
+  }
   draggingCanvas = true;
   lastPtrX = e.clientX;
   lastPtrY = e.clientY;
-  renderer.domElement.setPointerCapture?.(e.pointerId);
 });
 
 renderer.domElement.addEventListener("pointermove", (e) => {
+  if (activePointers.has(e.pointerId)) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+  // Smooth two-finger pinch-to-zoom across ALL modes (Drone, Green, Play, Aim!)
+  if (activePointers.size === 2) {
+    const [p1, p2] = [...activePointers.values()];
+    const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    if (lastPinchDist && dist > 12) {
+      adjustCameraZoom(lastPinchDist / dist);
+    }
+    lastPinchDist = dist;
+    return;
+  }
+
   if (!draggingCanvas || physics.state !== "idle") return;
   const dx = e.clientX - lastPtrX;
   const dy = e.clientY - lastPtrY;
@@ -973,7 +1018,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
 
   if (camMode === "drone" || camMode === "green") {
     droneOrbitOffset = THREE.MathUtils.clamp(droneOrbitOffset - dx * 0.005, -1.25, 1.25);
-    droneZoomScale = THREE.MathUtils.clamp(droneZoomScale + dy * 0.0022, 0.62, 1.45);
+    droneZoomScale = THREE.MathUtils.clamp(droneZoomScale + dy * 0.0022, 0.45, 1.65);
     return;
   }
 
@@ -1011,14 +1056,18 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   renderHUD();
 });
 
-const stopCanvasDrag = () => { draggingCanvas = false; };
+const stopCanvasDrag = (e) => {
+  if (e) activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) lastPinchDist = null;
+  if (activePointers.size === 0) draggingCanvas = false;
+};
 renderer.domElement.addEventListener("pointerup", stopCanvasDrag);
 renderer.domElement.addEventListener("pointercancel", stopCanvasDrag);
 
 renderer.domElement.addEventListener("wheel", (e) => {
-  if (camMode !== "drone" && camMode !== "green") return;
+  if (camMode === "flight") return;
   e.preventDefault();
-  droneZoomScale = THREE.MathUtils.clamp(droneZoomScale * (e.deltaY > 0 ? 1.08 : 0.92), 0.62, 1.45);
+  adjustCameraZoom(e.deltaY > 0 ? 1.09 : 0.91);
 }, { passive: false });
 
 // ============================================================================
@@ -1576,12 +1625,12 @@ document.getElementById("btn-next-hole-dock").addEventListener("click", () => lo
 document.getElementById("btn-next-hole").addEventListener("click", () => loadHole(currentHoleIdx + 1, "drone"));
 document.getElementById("btn-retry").addEventListener("click", () => loadHole(currentHoleIdx, "sling"));
 
-document.getElementById("btn-zoom-in").addEventListener("click", () => {
-  droneZoomScale = THREE.MathUtils.clamp(droneZoomScale * 0.84, 0.62, 1.45);
-});
-document.getElementById("btn-zoom-out").addEventListener("click", () => {
-  droneZoomScale = THREE.MathUtils.clamp(droneZoomScale * 1.18, 0.62, 1.45);
-});
+document.getElementById("btn-zoom-in").addEventListener("click", () => adjustCameraZoom(0.84));
+document.getElementById("btn-zoom-out").addEventListener("click", () => adjustCameraZoom(1.18));
+document.getElementById("btn-play-zin").addEventListener("click", () => adjustCameraZoom(0.82));
+document.getElementById("btn-play-zout").addEventListener("click", () => adjustCameraZoom(1.20));
+document.getElementById("btn-mob-zin").addEventListener("click", () => adjustCameraZoom(0.84));
+document.getElementById("btn-mob-zout").addEventListener("click", () => adjustCameraZoom(1.18));
 
 document.getElementById("btn-apply-tip").addEventListener("click", (e) => {
   const rec = e.currentTarget.dataset.recClub;

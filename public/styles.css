@@ -578,7 +578,25 @@ body[data-mode="aim"] .sp-play-br {
   opacity: 1; pointer-events: auto;
 }
 
-.sp-play-tl { top: 68px; left: 18px; }
+/* Hide top-center nav bar & brand during Play / Aim / Flight so flagstick, cup & bullseye are NEVER blocked! */
+body[data-mode="sling"] .sp-brand,
+body[data-mode="aim"] .sp-brand,
+body[data-mode="flight"] .sp-brand,
+body[data-mode="sling"] .sp-nav-capsule,
+body[data-mode="aim"] .sp-nav-capsule,
+body[data-mode="flight"] .sp-nav-capsule {
+  opacity: 0; pointer-events: none; transform: translateY(-18px);
+}
+.sp-brand, .sp-nav-capsule {
+  transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body[data-mode="sling"] .sp-topbar,
+body[data-mode="aim"] .sp-topbar,
+body[data-mode="flight"] .sp-topbar {
+  justify-content: flex-end;
+}
+
+.sp-play-tl { top: max(12px, env(safe-area-inset-top)); left: 16px; }
 .sp-play-chip {
   display: inline-flex; align-items: center; gap: 10px;
   padding: 6px 12px 6px 7px; border-radius: var(--radius-pill);
@@ -619,7 +637,18 @@ body[data-mode="aim"] .sp-play-br {
 .sp-ctrl-pill.active { background: var(--volt); color: var(--volt-ink); }
 .sp-ctrl-ico { width: 38px; padding: 0; justify-content: center; }
 
-.sp-play-br { right: 18px; bottom: max(18px, env(safe-area-inset-bottom)); }
+.sp-play-br {
+  right: 18px; bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+}
+.sp-play-zoom-pill, .sp-mob-zoom {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 3px; border-radius: var(--radius-pill);
+  background: var(--glass-bg-strong); border: none;
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--glass-shadow);
+}
+.sp-play-zoom-pill .sp-z-btn, .sp-mob-zoom .sp-z-btn { width: 32px; height: 32px; font-size: 16px; }
 .sp-club-fab {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 6px 14px 6px 8px; border-radius: 18px;
@@ -930,9 +959,12 @@ body[data-mode="aim"] .sp-play-br {
   /* Hide desktop left rail on narrow screens; show sleek compact pill strip instead! */
   .sp-left-rail { display: none; }
   .sp-mobile-strip {
-    position: fixed; top: 96px; left: 10px; z-index: 22;
+    position: fixed; top: 96px; left: 10px; right: 10px; z-index: 22;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    pointer-events: none;
     transition: opacity 0.25s ease;
   }
+  .sp-mobile-strip > * { pointer-events: auto; }
   body[data-mode="sling"] .sp-mobile-strip,
   body[data-mode="aim"] .sp-mobile-strip,
   body[data-mode="flight"] .sp-mobile-strip { opacity: 0; pointer-events: none; }
@@ -997,7 +1029,18 @@ body[data-mode="aim"] .sp-play-br {
   .sp-arc-badge { width: 30px; height: 34px; }
   .sp-arc-badge strong { font-size: 15px; }
 
-  .sp-play-tl { top: 96px; left: 10px; }
+  .sp-play-tl { top: max(10px, env(safe-area-inset-top)); left: 10px; }
+  body[data-mode="sling"] .sp-brand,
+  body[data-mode="aim"] .sp-brand,
+  body[data-mode="flight"] .sp-brand,
+  body[data-mode="sling"] .sp-nav-capsule,
+  body[data-mode="aim"] .sp-nav-capsule,
+  body[data-mode="flight"] .sp-nav-capsule { display: none; }
+  .sp-play-chip { padding: 5px 10px 5px 6px; gap: 7px; }
+  .sp-pc-badge { width: 28px; height: 28px; font-size: 11.5px; }
+  .sp-pc-info strong { font-size: 11.5px; }
+  .sp-pc-info span { font-size: 9.5px; }
+  .sp-pc-wind { padding-left: 7px; font-size: 11.5px; }
   .sp-play-bl { left: 10px; bottom: max(12px, env(safe-area-inset-bottom)); }
   .sp-play-br { right: 10px; bottom: max(12px, env(safe-area-inset-bottom)); }
   .sp-share-grid { grid-template-columns: 1fr; }

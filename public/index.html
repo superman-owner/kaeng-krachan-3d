@@ -9,7 +9,7 @@
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
   <link rel="preload" as="image" type="image/webp" href="/assets/icons/club_driver.webp" />
   <link rel="preload" as="image" type="image/webp" href="/assets/icons/spin_ball.webp" />
-  <link rel="stylesheet" href="/styles.css?v=20261228p" />
+  <link rel="stylesheet" href="/styles.css?v=20261228q" />
   <script type="importmap">
     {
       "imports": {
@@ -340,7 +340,7 @@
   </aside>
 
   <!-- ======================================================================
-       MOBILE COMPACT TOP TELEMETRY STRIP (ONLY ON < 1080px IN DRONE/TACTICS MODE)
+       MOBILE COMPACT TOP TELEMETRY STRIP + ZOOM (ONLY ON < 1080px IN DRONE/TACTICS)
        ====================================================================== -->
   <div class="sp-mobile-strip sp-mobile-only" id="mobile-strip">
     <button class="sp-ms-pill" id="btn-ms-open-sheet" type="button">
@@ -351,6 +351,10 @@
       <span class="sp-ms-wind" id="mob-wind-chip">8.5 MPH</span>
       <span class="sp-ms-more">↗</span>
     </button>
+    <div class="sp-mob-zoom">
+      <button class="sp-z-btn" id="btn-mob-zout" type="button" aria-label="ซูมออก">−</button>
+      <button class="sp-z-btn" id="btn-mob-zin" type="button" aria-label="ซูมเข้า">+</button>
+    </div>
   </div>
 
   <!-- ======================================================================
@@ -386,6 +390,10 @@
   </div>
 
   <div class="sp-play-br" id="play-hud-br">
+    <div class="sp-play-zoom-pill" aria-label="ซูมกล้องเข้า-ออก">
+      <button class="sp-z-btn" id="btn-play-zout" type="button" aria-label="ซูมออก">−</button>
+      <button class="sp-z-btn" id="btn-play-zin" type="button" aria-label="ซูมเข้า">+</button>
+    </div>
     <button class="sp-club-fab" id="btn-club-toggle" type="button" aria-label="เปลี่ยนไม้กอล์ฟ">
       <div class="sp-play-club-svg" id="play-club-svg" aria-hidden="true"></div>
       <div class="sp-cf-meta">
@@ -585,6 +593,6 @@
     </div>
   </div>
 
-  <script type="module" src="/app.js?v=20261228o"></script>
+  <script type="module" src="/app.js?v=20261228q"></script>
 </body>
 </html>
