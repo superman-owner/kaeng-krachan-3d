@@ -923,7 +923,7 @@ body[data-mode="aim"] .sp-play-br {
   .sp-nav-btn { height: 31px; padding: 0 4px; font-size: 11px; gap: 3px; justify-content: center; }
   .sp-nav-btn svg { display: none; }
   .sp-nav-count { display: none; }
-  .sp-icon-pill { width: 34px; height: 34px; font-size: 10.5px; }
+  .sp-icon-pill { width: 34px; height: 34px; font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center; }
   .sp-book-pill { height: 34px; width: 34px; padding: 0; justify-content: center; }
   .sp-book-pill span { display: none; }
 
