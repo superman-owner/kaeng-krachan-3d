@@ -1650,7 +1650,7 @@ function applyOverworldTransform(scale, tx, ty) {
   owTx = clamped.tx;
   owTy = clamped.ty;
   const stage = document.getElementById("ow-stage");
-  if (stage) stage.style.transform = `translate3d(${owTx.toFixed(1)}px, ${owTy.toFixed(1)}px, 0) scale(${owScale.toFixed(4)})`;
+  if (stage) stage.style.transform = `translate3d(${Math.round(owTx)}px, ${Math.round(owTy)}px, 0) scale(${owScale.toFixed(4)})`;
 }
 
 function focusOverworldMode(mode) {
@@ -1731,20 +1731,48 @@ function setOverworldHover(holeId, courseCode) {
   }
 }
 
+let owRenderedLang = null;
+
 function bindOverworldInteractions() {
   if (owBoundEvents) return;
   owBoundEvents = true;
   const vp = document.getElementById("ow-viewport");
+  const owPtrs = new Map();
   let dragId = null, sx = 0, sy = 0, startTx = 0, startTy = 0, moved = false;
+  let pinchDist = null;
 
   vp.addEventListener("pointerdown", (e) => {
     if (e.target.closest(".gc-ow-zoom-bar")) return;
+    owPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (owPtrs.size === 2) {
+      dragId = null;
+      const [p1, p2] = [...owPtrs.values()];
+      pinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      moved = true;
+      return;
+    }
     dragId = e.pointerId;
     sx = e.clientX; sy = e.clientY;
     startTx = owTx; startTy = owTy;
     moved = false;
   });
   window.addEventListener("pointermove", (e) => {
+    if (owPtrs.has(e.pointerId)) owPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (owPtrs.size === 2) {
+      const [p1, p2] = [...owPtrs.values()];
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      if (pinchDist && dist > 14) {
+        const rect = vp.getBoundingClientRect();
+        const mx = (p1.x + p2.x) * 0.5 - rect.left;
+        const my = (p1.y + p2.y) * 0.5 - rect.top;
+        const nextScale = Math.max(0.32, Math.min(1.85, owScale * (dist / pinchDist)));
+        const ratio = nextScale / owScale;
+        applyOverworldTransform(nextScale, mx - (mx - owTx) * ratio, my - (my - owTy) * ratio);
+        pinchDist = dist;
+        vp.dataset.justDragged = String(Date.now());
+      }
+      return;
+    }
     if (dragId === null || e.pointerId !== dragId) return;
     const dx = e.clientX - sx, dy = e.clientY - sy;
     if (!moved && Math.hypot(dx, dy) > 6) {
@@ -1754,6 +1782,8 @@ function bindOverworldInteractions() {
     if (moved) applyOverworldTransform(owScale, startTx + dx, startTy + dy);
   });
   const endDrag = (e) => {
+    if (e) owPtrs.delete(e.pointerId);
+    if (owPtrs.size < 2) pinchDist = null;
     if (dragId === null || (e && e.pointerId !== dragId)) return;
     dragId = null;
     vp.classList.remove("is-panning");
@@ -1806,97 +1836,126 @@ function render27HoleModal(resetFocus = false) {
 
   const curId = owSelectedHoleId || getHole().id;
   const world = document.getElementById("ow-world");
+  const vp = document.getElementById("ow-viewport");
 
-  const zonesHtml = OW_ZONES.map((z) => `
-    <button class="gc-ow-zone" data-course="${z.code}" type="button" style="left:${z.ox * 100}%;top:${z.oy * 100}%">
-      <strong><span class="gc-tab-dot ${z.code.toLowerCase()}"></span>${lang === "th" ? z.th : z.en}</strong>
-      <span>${z.sub}</span>
-    </button>
-  `).join("");
-
-  const nodesHtml = HOLES_27.map((h) => {
-    const [ox, oy] = h.mapPos || [0.5, 0.5];
-    const sc = scoreMap[h.id];
-    const diff = sc ? sc.strokes - h.par : null;
-    const isSel = h.id === curId;
-    const cls = ["gc-ow-node", `course-${h.course}`, isSel ? "is-selected" : "", sc ? "is-done" : ""].filter(Boolean).join(" ");
-    const miniScore = sc ? `<span class="gc-ow-score">${formatToPar(diff)}</span>` : "";
-
-    return `
-      <button class="${cls}" data-hid="${h.id}" data-course="${h.course}" type="button" style="left:${ox * 100}%;top:${oy * 100}%">
-        <div class="gc-ow-orb">
-          <span class="gc-ow-code">${h.id}</span>
-          ${miniScore}
-        </div>
+  if (world.childElementCount === 0 || owRenderedLang !== lang) {
+    owRenderedLang = lang;
+    const zonesHtml = OW_ZONES.map((z) => `
+      <button class="gc-ow-zone" data-course="${z.code}" type="button" style="left:${z.ox * 100}%;top:${z.oy * 100}%">
+        <strong><span class="gc-tab-dot ${z.code.toLowerCase()}"></span>${lang === "th" ? z.th : z.en}</strong>
+        <span>${z.sub}</span>
       </button>
+    `).join("");
+
+    const nodesHtml = HOLES_27.map((h) => {
+      const [ox, oy] = h.mapPos || [0.5, 0.5];
+      const sc = scoreMap[h.id];
+      const diff = sc ? sc.strokes - h.par : null;
+      const isSel = h.id === curId;
+      const cls = ["gc-ow-node", `course-${h.course}`, isSel ? "is-selected" : "", sc ? "is-done" : ""].filter(Boolean).join(" ");
+      const miniScore = sc ? `<span class="gc-ow-score">${formatToPar(diff)}</span>` : "";
+
+      return `
+        <button class="${cls}" data-hid="${h.id}" data-course="${h.course}" type="button" style="left:${ox * 100}%;top:${oy * 100}%">
+          <div class="gc-ow-orb">
+            <span class="gc-ow-code">${h.id}</span>
+            ${miniScore}
+          </div>
+        </button>
+      `;
+    }).join("");
+
+    const holesSvg = OVERWORLD_HOLE_SHAPES.map((s) => `
+      <g class="gc-ow-hole-g course-${s.course}" data-hid="${s.id}" data-course="${s.course}">
+        <path class="gc-ow-hole-hit" d="${s.d}" />
+        <path class="gc-ow-hole-center" d="${s.centerD}" />
+      </g>
+    `).join("");
+
+    world.innerHTML = `
+      <img class="gc-ow-bg" src="${OVERWORLD_IMG}" alt="Kaeng Krachan 27-Hole Real Satellite Map" width="1000" height="1000" decoding="sync" draggable="false" />
+      <svg class="gc-ow-svg" viewBox="0 0 1000 1000" aria-hidden="true">
+        ${holesSvg}
+      </svg>
+      <div class="gc-ow-clubhouse" style="left:${OW_CLUBHOUSE.ox * 100}%;top:${OW_CLUBHOUSE.oy * 100}%">
+        <span class="gc-ow-hub-dot"></span>
+        <span class="gc-ow-hub-pill">CLUBHOUSE · 95m</span>
+      </div>
+      ${zonesHtml}
+      ${nodesHtml}
     `;
-  }).join("");
 
-  const holesSvg = OVERWORLD_HOLE_SHAPES.map((s) => `
-    <g class="gc-ow-hole-g course-${s.course}" data-hid="${s.id}" data-course="${s.course}">
-      <path class="gc-ow-hole-hit" d="${s.d}" />
-      <path class="gc-ow-hole-center" d="${s.centerD}" />
-    </g>
-  `).join("");
+    const selectOrOpenHole = (hid, courseCode) => {
+      if (Date.now() - Number(vp.dataset.justDragged || 0) < 180) return;
+      // Clear any residual hover so touch taps never leave two holes glowing simultaneously!
+      owHoverHoleId = null;
+      owHoverCourse = null;
+      if (hid === owSelectedHoleId && owFocusMode !== "ALL") {
+        const idx = HOLES_27.findIndex((h) => h.id === hid);
+        document.getElementById("map-modal").classList.add("is-hidden");
+        if (idx >= 0) loadHole(idx, "drone");
+        return;
+      }
+      updateOverworldDock(hid);
+      if (owFocusMode === "ALL") focusOverworldMode(courseCode);
+    };
 
-  world.innerHTML = `
-    <img class="gc-ow-bg" src="${OVERWORLD_IMG}" alt="Kaeng Krachan 27-Hole Real Satellite Map" width="1000" height="1000" decoding="sync" draggable="false" />
-    <svg class="gc-ow-svg" viewBox="0 0 1000 1000" aria-hidden="true">
-      ${holesSvg}
-    </svg>
-    <div class="gc-ow-clubhouse" style="left:${OW_CLUBHOUSE.ox * 100}%;top:${OW_CLUBHOUSE.oy * 100}%">
-      <span class="gc-ow-hub-dot"></span>
-      <span class="gc-ow-hub-pill">CLUBHOUSE · 95m</span>
-    </div>
-    ${zonesHtml}
-    ${nodesHtml}
-  `;
+    // Mouse-only hover prevents stuck ghost hover states & text flicker on iOS/Android touch taps
+    world.querySelectorAll(".gc-ow-hole-g").forEach((g) => {
+      const hid = g.dataset.hid;
+      const c = g.dataset.course;
+      const hit = g.querySelector(".gc-ow-hole-hit");
+      hit.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") setOverworldHover(hid, null); });
+      hit.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && owHoverHoleId === hid) setOverworldHover(null, null); });
+      hit.addEventListener("click", () => selectOrOpenHole(hid, c));
+    });
+
+    world.querySelectorAll(".gc-ow-zone").forEach((btn) => {
+      const c = btn.dataset.course;
+      btn.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") setOverworldHover(null, c); });
+      btn.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && owHoverCourse === c) setOverworldHover(null, null); });
+      btn.addEventListener("click", () => {
+        if (Date.now() - Number(vp.dataset.justDragged || 0) < 180) return;
+        owHoverHoleId = null;
+        owHoverCourse = null;
+        focusOverworldMode(c);
+      });
+    });
+
+    world.querySelectorAll(".gc-ow-node").forEach((btn) => {
+      const hid = btn.dataset.hid;
+      const c = btn.dataset.course;
+      btn.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") setOverworldHover(hid, null); });
+      btn.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && owHoverHoleId === hid) setOverworldHover(null, null); });
+      btn.addEventListener("click", () => selectOrOpenHole(hid, c));
+    });
+  } else {
+    // Fast in-place score badge refresh without nuking DOM or flashing map image
+    world.querySelectorAll(".gc-ow-node").forEach((btn) => {
+      const hid = btn.dataset.hid;
+      const h = HOLES_27.find((item) => item.id === hid);
+      const sc = scoreMap[hid];
+      btn.classList.toggle("is-done", Boolean(sc));
+      const orb = btn.querySelector(".gc-ow-orb");
+      if (!orb || !h) return;
+      let scEl = orb.querySelector(".gc-ow-score");
+      if (sc) {
+        if (!scEl) {
+          scEl = document.createElement("span");
+          scEl.className = "gc-ow-score";
+          orb.appendChild(scEl);
+        }
+        scEl.textContent = formatToPar(sc.strokes - h.par);
+      } else if (scEl) {
+        scEl.remove();
+      }
+    });
+  }
 
   owHoverHoleId = null;
   owHoverCourse = null;
-
-  const vp = document.getElementById("ow-viewport");
-  const selectOrOpenHole = (hid, courseCode) => {
-    if (Date.now() - Number(vp.dataset.justDragged || 0) < 180) return;
-    if (hid === owSelectedHoleId && owFocusMode !== "ALL") {
-      const idx = HOLES_27.findIndex((h) => h.id === hid);
-      document.getElementById("map-modal").classList.add("is-hidden");
-      if (idx >= 0) loadHole(idx, "drone");
-      return;
-    }
-    updateOverworldDock(hid);
-    if (owFocusMode === "ALL") focusOverworldMode(courseCode);
-  };
-
-  world.querySelectorAll(".gc-ow-hole-g").forEach((g) => {
-    const hid = g.dataset.hid;
-    const c = g.dataset.course;
-    const hit = g.querySelector(".gc-ow-hole-hit");
-    hit.addEventListener("pointerenter", () => setOverworldHover(hid, null));
-    hit.addEventListener("pointerleave", () => { if (owHoverHoleId === hid) setOverworldHover(null, null); });
-    hit.addEventListener("click", () => selectOrOpenHole(hid, c));
-  });
-
-  world.querySelectorAll(".gc-ow-zone").forEach((btn) => {
-    const c = btn.dataset.course;
-    btn.addEventListener("pointerenter", () => setOverworldHover(null, c));
-    btn.addEventListener("pointerleave", () => { if (owHoverCourse === c) setOverworldHover(null, null); });
-    btn.addEventListener("click", () => {
-      if (Date.now() - Number(vp.dataset.justDragged || 0) < 180) return;
-      focusOverworldMode(c);
-    });
-  });
-
-  world.querySelectorAll(".gc-ow-node").forEach((btn) => {
-    const hid = btn.dataset.hid;
-    const c = btn.dataset.course;
-    btn.addEventListener("pointerenter", () => setOverworldHover(hid, null));
-    btn.addEventListener("pointerleave", () => { if (owHoverHoleId === hid) setOverworldHover(null, null); });
-    btn.addEventListener("click", () => selectOrOpenHole(hid, c));
-  });
-
   updateOverworldDock(curId);
-  requestAnimationFrame(() => focusOverworldMode(resetFocus ? "ALL" : owFocusMode));
+  focusOverworldMode(resetFocus ? "ALL" : owFocusMode);
 }
 
 // ============================================================================
@@ -2337,11 +2396,11 @@ document.getElementById("canvas-wrap").addEventListener("pointerdown", () => {
 
 document.querySelectorAll(".gc-ctab").forEach((tab) => {
   const code = tab.dataset.course;
-  tab.addEventListener("pointerenter", () => {
-    if (code !== "ALL") setOverworldHover(null, code);
+  tab.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "mouse" && code !== "ALL") setOverworldHover(null, code);
   });
-  tab.addEventListener("pointerleave", () => {
-    if (owHoverCourse === code) setOverworldHover(null, null);
+  tab.addEventListener("pointerleave", (e) => {
+    if (e.pointerType === "mouse" && owHoverCourse === code) setOverworldHover(null, null);
   });
   tab.addEventListener("click", () => {
     setOverworldHover(null, null);
