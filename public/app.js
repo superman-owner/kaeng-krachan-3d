@@ -2965,8 +2965,8 @@ function renderMultiplayerUI() {
   document.getElementById("lbl-mp-your-name").textContent = isTh ? "ชื่อในห้อง" : "Your Name";
   document.getElementById("lbl-mp-copy-link").textContent = isTh ? "คัดลอกลิงก์" : "Copy Link";
   document.getElementById("lbl-mp-copy-code").textContent = isTh ? "คัดลอกรหัส" : "Copy Code";
-  document.getElementById("btn-mp-pick-hole").textContent = isTh ? "เปลี่ยนหลุม" : "Change Hole";
-  document.getElementById("btn-mp-leave").textContent = isTh ? "ออกจากห้อง" : "Leave Room";
+  document.getElementById("btn-mp-pick-hole").textContent = isTh ? "เปลี่ยนหลุม" : "Hole";
+  document.getElementById("btn-mp-leave").textContent = isTh ? "ออกจากห้อง" : "Leave";
   renderMpHostConfig();
   renderMpServerList();
 
@@ -3100,20 +3100,20 @@ function renderMultiplayerUI() {
   if (mp.isHost) {
     readyBtn.classList.add("is-hidden");
     startBtn.classList.remove("is-hidden");
-    startBtn.textContent = players.length < 2
-      ? (isTh ? `เริ่มตีรอเพื่อนก่อน (${room.holeId})` : `Tee Off Solo While Waiting (${room.holeId})`)
-      : (isTh ? `เริ่มตีพร้อมกันทั้งห้อง (${players.length} คน · ${room.holeId})` : `Start Match Together (${players.length}P · ${room.holeId})`);
+    startBtn.textContent = isTh
+      ? `เริ่มรอบ (${room.holeId})`
+      : `Start (${room.holeId})`;
   } else if (room.phase === "lobby") {
     readyBtn.classList.remove("is-hidden");
     readyBtn.classList.toggle("sp-btn-ready-on", myReady);
     readyBtn.textContent = myReady
-      ? (isTh ? "พร้อมแล้ว ✓ (รอ Host กดเริ่ม)" : "READY ✓ (Waiting for Host)")
-      : (isTh ? "กดพร้อม (READY)" : "TAP READY");
+      ? (isTh ? "พร้อมแล้ว ✓" : "Ready ✓")
+      : (isTh ? "กดพร้อม" : "Ready");
     startBtn.classList.add("is-hidden");
   } else {
     readyBtn.classList.add("is-hidden");
     startBtn.classList.remove("is-hidden");
-    startBtn.textContent = isTh ? `เข้าสนามตีตามเพื่อน (${room.holeId})` : `Enter Live Hole (${room.holeId})`;
+    startBtn.textContent = isTh ? `เข้าสนาม (${room.holeId})` : `Join Hole (${room.holeId})`;
   }
 
   const pickHoleBtn = document.getElementById("btn-mp-pick-hole");

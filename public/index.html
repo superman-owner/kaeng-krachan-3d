@@ -7,7 +7,7 @@
   <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=20261229mp10" />
+  <link rel="stylesheet" href="/styles.css?v=20261229mp12" />
   <script type="importmap">
     {
       "imports": {
@@ -777,12 +777,10 @@
               </div>
 
               <div class="sp-mp-ctrl-actions">
-                <button class="sp-btn-volt" id="btn-mp-ready" type="button">กดพร้อม (READY)</button>
-                <button class="sp-btn-volt" id="btn-mp-start-play" type="button">เริ่มตีพร้อมกัน</button>
-                <div class="sp-row-2">
-                  <button class="sp-btn-glass" id="btn-mp-pick-hole" type="button">เปลี่ยนหลุม</button>
-                  <button class="sp-btn-glass sp-btn-danger" id="btn-mp-leave" type="button">ออกจากห้อง</button>
-                </div>
+                <button class="sp-btn-volt sp-mp-act-pri" id="btn-mp-ready" type="button">กดพร้อม</button>
+                <button class="sp-btn-volt sp-mp-act-pri" id="btn-mp-start-play" type="button">เริ่มออกรอบ</button>
+                <button class="sp-btn-glass sp-mp-act-sec" id="btn-mp-pick-hole" type="button">เปลี่ยนหลุม</button>
+                <button class="sp-btn-glass sp-btn-danger sp-mp-act-sec" id="btn-mp-leave" type="button">ออกจากห้อง</button>
               </div>
             </div>
           </div>
@@ -799,6 +797,6 @@
     <span id="mp-toast-text"></span>
   </div>
 
-  <script type="module" src="/app.js?v=20261229mp11"></script>
+  <script type="module" src="/app.js?v=20261229mp12"></script>
 </body>
 </html>
