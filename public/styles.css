@@ -934,22 +934,31 @@ body[data-mode="flight"] .sp-topbar {
 .gc-ow-hole-g.course-A .gc-ow-hole-center { stroke: rgba(132, 223, 255, 0.72); }
 .gc-ow-hole-g.course-B .gc-ow-hole-center { stroke: rgba(210, 250, 40, 0.72); }
 
-.gc-ow-hole-g.is-dim .gc-ow-hole-hit { opacity: 0.12; }
-.gc-ow-hole-g.is-course-hover .gc-ow-hole-hit { stroke-width: 2.5; }
-.gc-ow-hole-g.course-C.is-course-hover .gc-ow-hole-hit { stroke: #f6d57a; fill: rgba(244, 200, 86, 0.15); }
-.gc-ow-hole-g.course-A.is-course-hover .gc-ow-hole-hit { stroke: #84dfff; fill: rgba(88, 212, 255, 0.15); }
-.gc-ow-hole-g.course-B.is-course-hover .gc-ow-hole-hit { stroke: #d2fa28; fill: rgba(210, 250, 40, 0.15); }
+.gc-ow-hole-g.is-dim .gc-ow-hole-hit { opacity: 0.25; }
+.gc-ow-hole-g.is-course-hover .gc-ow-hole-hit { stroke-width: 2.8; }
+.gc-ow-hole-g.course-C.is-course-hover .gc-ow-hole-hit {
+  stroke: #f6d57a; fill: rgba(244, 200, 86, 0.16);
+  filter: drop-shadow(0 0 6px rgba(246, 213, 122, 0.55));
+}
+.gc-ow-hole-g.course-A.is-course-hover .gc-ow-hole-hit {
+  stroke: #84dfff; fill: rgba(88, 212, 255, 0.16);
+  filter: drop-shadow(0 0 6px rgba(132, 223, 255, 0.55));
+}
+.gc-ow-hole-g.course-B.is-course-hover .gc-ow-hole-hit {
+  stroke: #d2fa28; fill: rgba(210, 250, 40, 0.16);
+  filter: drop-shadow(0 0 6px rgba(210, 250, 40, 0.55));
+}
 
 .gc-ow-hole-g.is-selected .gc-ow-hole-hit {
-  stroke: rgba(210, 250, 40, 0.84); stroke-width: 2.4;
-  fill: rgba(210, 250, 40, 0.10);
+  stroke: rgba(210, 250, 40, 0.88); stroke-width: 2.5;
+  fill: rgba(210, 250, 40, 0.11);
 }
 .gc-ow-hole-g.is-hovered .gc-ow-hole-hit {
-  stroke: #d2fa28; stroke-width: 3.4;
-  fill: rgba(210, 250, 40, 0.22);
-  filter: drop-shadow(0 0 8px rgba(210, 250, 40, 0.65));
+  stroke: #d2fa28; stroke-width: 3.6;
+  fill: rgba(210, 250, 40, 0.24);
+  filter: drop-shadow(0 0 9px rgba(210, 250, 40, 0.78));
 }
-.gc-ow-hole-g.is-hovered .gc-ow-hole-center { opacity: 0.85; }
+.gc-ow-hole-g.is-hovered .gc-ow-hole-center { opacity: 0.88; }
 
 .gc-ow-node.is-hovered { z-index: 10; transform: translate(-50%, -50%) scale(1.16); }
 .gc-ow-node.is-hovered .gc-ow-orb {
@@ -981,17 +990,20 @@ body[data-mode="flight"] .sp-topbar {
   color: var(--text-pri); text-align: left; cursor: pointer;
   display: flex; flex-direction: column; gap: 2px; transition: opacity 0.2s ease, background 0.16s ease;
 }
-.gc-ow-zone:hover { background: rgba(18, 34, 22, 0.88); }
+.gc-ow-zone:hover, .gc-ow-zone.is-hovered {
+  background: rgba(18, 34, 22, 0.90);
+  box-shadow: 0 0 0 1.5px rgba(210, 250, 40, 0.45), 0 10px 26px rgba(0, 0, 0, 0.48);
+}
 .gc-ow-zone strong { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .gc-ow-zone span { font-size: 10.5px; color: var(--text-sec); white-space: nowrap; }
-.gc-ow-zone.is-dim { opacity: 0.26; }
+.gc-ow-zone.is-dim { opacity: 0.56; }
 
 .gc-ow-node {
   position: absolute; transform: translate(-50%, -50%); z-index: 6;
   background: none; border: none; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; transition: opacity 0.2s ease, transform 0.16s ease;
 }
-.gc-ow-node.is-dim { opacity: 0.24; }
+.gc-ow-node.is-dim { opacity: 0.56; }
 .gc-ow-node.is-selected { z-index: 9; transform: translate(-50%, -50%) scale(1.18); }
 .gc-ow-orb {
   width: 32px; height: 32px; border-radius: 50%; border: none;

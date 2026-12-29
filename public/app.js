@@ -1623,7 +1623,6 @@ function updateOverworldDock(holeId, previewOnly = false) {
 function syncOverworldHighlightState() {
   const mode = owFocusMode;
   const hHole = owHoverHoleId;
-  const hHoleCourse = hHole ? (HOLES_27.find((h) => h.id === hHole)?.course || null) : null;
   const hCourse = owHoverCourse;
 
   document.querySelectorAll(".gc-ow-hole-g").forEach((el) => {
@@ -1633,11 +1632,10 @@ function syncOverworldHighlightState() {
     const isCourseHov = hCourse === c;
     const isSel = hid === owSelectedHoleId;
     const dimByMode = mode !== "ALL" && c !== mode;
-    const dimByHover = (hCourse && c !== hCourse) || (hHole && hid !== hHole && c !== hHoleCourse);
     el.classList.toggle("is-hovered", isHov);
     el.classList.toggle("is-course-hover", isCourseHov && !isHov);
     el.classList.toggle("is-selected", isSel);
-    el.classList.toggle("is-dim", Boolean(dimByMode || dimByHover));
+    el.classList.toggle("is-dim", Boolean(dimByMode));
   });
 
   document.querySelectorAll(".gc-ow-node").forEach((el) => {
@@ -1646,10 +1644,9 @@ function syncOverworldHighlightState() {
     const isSel = hid === owSelectedHoleId;
     const isHov = hid === hHole;
     const dimByMode = mode !== "ALL" && c !== mode;
-    const dimByHover = (hCourse && c !== hCourse) || (hHole && hid !== hHole && c !== hHoleCourse);
     el.classList.toggle("is-selected", isSel);
     el.classList.toggle("is-hovered", isHov && !isSel);
-    el.classList.toggle("is-dim", Boolean(dimByMode || dimByHover));
+    el.classList.toggle("is-dim", Boolean(dimByMode));
     const pin = el.querySelector(".gc-ow-pin");
     if (pin) pin.classList.toggle("is-hidden", !isSel);
   });
@@ -1657,8 +1654,8 @@ function syncOverworldHighlightState() {
   document.querySelectorAll(".gc-ow-zone").forEach((el) => {
     const c = el.dataset.course;
     const dimByMode = mode !== "ALL" && c !== mode;
-    const dimByHover = (hCourse && c !== hCourse) || (hHoleCourse && c !== hHoleCourse);
-    el.classList.toggle("is-dim", Boolean(dimByMode || dimByHover));
+    el.classList.toggle("is-hovered", hCourse === c);
+    el.classList.toggle("is-dim", Boolean(dimByMode));
   });
 }
 
