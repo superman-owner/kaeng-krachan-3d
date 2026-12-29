@@ -517,13 +517,38 @@ body[data-mode="flight"] .sp-right-rail {
 .sp-club-select-pill:hover { background: rgba(255, 255, 255, 0.14); }
 .sp-club-select-pill svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; }
 .sp-club-render {
-  width: 58px; height: 52px; display: grid; place-items: center; flex-shrink: 0;
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+  width: 48px; height: 48px; border-radius: 14px;
+  background: rgba(255, 255, 255, 0.055);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  color: var(--text-pri);
+  display: grid; place-items: center; flex-shrink: 0;
 }
-.sp-club-render svg, .sp-play-club-svg svg { width: 100%; height: 100%; display: block; }
-.sp-play-club-svg { width: 42px; height: 42px; display: grid; place-items: center; flex-shrink: 0; }
-.gc-cd-ico { width: 22px; height: 22px; display: grid; place-items: center; flex-shrink: 0; }
-.gc-cd-ico svg { width: 100%; height: 100%; }
+.sp-club-render svg { width: 30px; height: 30px; display: block; }
+.sp-play-club-svg {
+  width: 38px; height: 38px; border-radius: 11px;
+  background: rgba(255, 255, 255, 0.065);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: var(--text-pri);
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.sp-play-club-svg svg { width: 24px; height: 24px; display: block; }
+.gc-cd-ico {
+  width: 26px; height: 26px; display: grid; place-items: center; flex-shrink: 0;
+  color: var(--text-pri);
+}
+.gc-cd-ico svg { width: 22px; height: 22px; display: block; }
+.lucide-club {
+  stroke: currentColor; fill: none; stroke-width: 1.75;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.lucide-club .club-accent { stroke: var(--volt); }
+.lucide-club .club-sub { opacity: 0.56; }
+.gc-cd-btn.active .gc-cd-ico,
+.gc-cd-btn.active .lucide-club,
+.gc-cd-btn.active .lucide-club .club-accent {
+  color: var(--volt-ink); stroke: var(--volt-ink);
+}
+.gc-cd-btn.active .lucide-club .club-sub { opacity: 0.72; }
 .sp-spin-slider-row {
   display: flex; align-items: center; gap: 6px; min-width: 0;
   padding-top: 2px;
@@ -1321,7 +1346,8 @@ body[data-mode="flight"] .sp-topbar {
   .sp-disp-bars { height: 34px; gap: 2px; }
   .sp-disp-legend strong { font-size: 12.5px; }
   .sp-club-select-pill { padding: 5px 9px; font-size: 11px; }
-  .sp-club-render { width: 42px; height: 38px; }
+  .sp-club-render { width: 42px; height: 42px; border-radius: 12px; }
+  .sp-club-render svg { width: 26px; height: 26px; }
   .sp-bottom-dock { gap: 8px; bottom: 12px; }
   .sp-hole-hub { gap: 6px; padding: 4px 6px; }
   .sp-hh-core { width: 52px; height: 52px; margin: -6px 0; }
@@ -1430,12 +1456,13 @@ body[data-mode="flight"] .sp-topbar {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
   }
   .gc-cd-btn {
-    flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    padding: 8px 4px; border-radius: 12px;
+    flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    padding: 10px 4px; border-radius: 13px;
     background: rgba(255, 255, 255, 0.05); font-size: 11px;
   }
-  .gc-cd-left { flex-direction: column; gap: 3px; }
-  .gc-cd-ico { width: 20px; height: 20px; }
+  .gc-cd-left { flex-direction: column; gap: 5px; }
+  .gc-cd-ico { width: 28px; height: 28px; }
+  .gc-cd-ico svg { width: 26px; height: 26px; }
   .gc-cd-yds { font-size: 10px; }
 
   /* Compact Mobile Bottom Dock (zero horizontal overflow on 390px!) */

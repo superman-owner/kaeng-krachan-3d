@@ -25,49 +25,88 @@ const SHOT_LOG_KEY = "kkcc_shot_log_v1";
 const RANK_BOARD_KEY = "kkcc_rank_board_v1";
 const PLAYER_NAME_KEY = "kkcc_player_name_v1";
 
-// Sleek Forged Metallic Titanium/Chrome Golf Club Vector Graphics (matches Pro Broadcast HUD — zero cartoon icons!)
+// 9 Distinct Lucide React-Style Monoline Golf Club Icons (viewBox 0 0 24 24, zero duplicates, instant club recognition!)
+const LUCIDE_CLUB_SHAPES = {
+  // Driver: Oversized 460cc bulbous titanium head + ball perched on a tall tee
+  dr: `
+    <circle class="club-accent" cx="4.8" cy="13.2" r="2"/>
+    <path class="club-accent" d="M4.8 15.2v5.3"/>
+    <path class="club-sub" d="M3 20.5h3.6"/>
+    <path d="M20.5 3.5 16.2 12.2"/>
+    <path d="M16.2 12.2c-2.5-1.1-5.6-.3-6.6 2.3-.9 2.3.1 5.4 3.2 5.9 3.6.6 7-1.2 7.3-4.3.2-1.9-.9-3.4-3.9-3.9Z"/>
+    <path class="club-sub" d="M12.2 15.2c1.4-.7 3.1-.7 4.4-.1"/>
+  `,
+  // 3-Wood: Low-profile shallow fairway metal sweeping flat turf + low piercing flight arc
+  "3w": `
+    <path class="club-accent" d="M12 10.2c-2.6-2.4-5.4-3.7-8.5-4"/>
+    <path class="club-accent" d="M6.2 4.5 3.5 6.2l2.1 2.2"/>
+    <path d="M20.5 4 16.5 13.8"/>
+    <path d="M16.5 13.8h-5.2c-2.4 0-4.1 1-4.3 2.5-.2 1.5.9 2.7 2.8 2.7h7.3c2 0 3.3-1.2 3.1-2.8-.2-1.4-1.6-2.4-3.7-2.4Z"/>
+    <path class="club-sub" d="M3 21h18"/>
+  `,
+  // 5-Iron: Sleek narrow long-iron muscle blade (1 cavity line) + Lucide numeral 5
+  "5i": `
+    <path class="club-accent" d="M8.2 3.8H4.2v3h2.1a1.8 1.8 0 0 1 0 3.6H4"/>
+    <path d="M20.5 3.5 15.8 14.5"/>
+    <path class="club-sub" d="M16.2 11.4 18 12.1"/>
+    <path d="M15.8 14.5 17.3 17.7c.5 1.2-.4 2.5-1.7 2.5H8.2c-1.5 0-2.5-1.3-2-2.7l.2-.7c.3-.9 1.1-1.5 2-1.6l7.4-.7Z"/>
+    <path class="club-sub" d="M9.6 17.7h4.8"/>
+  `,
+  // 7-Iron: Classic balanced forged mid-iron cavity-back (2 grooves) + Lucide numeral 7
+  "7i": `
+    <path class="club-accent" d="M3.8 3.8h4.6L5.3 10.4"/>
+    <path d="M20 3.5 15.4 13.8"/>
+    <path d="M15.4 13.8 17 17.4c.5 1.4-.5 2.9-2 2.9H9c-1.6 0-2.7-1.5-2.2-3.1l.6-1.9c.3-1 1.3-1.7 2.4-1.6l5.6.1Z"/>
+    <path class="club-sub" d="M9.5 16.2h4.7M9.2 18.2h4.4"/>
+  `,
+  // 8-Iron: Steeper taller-toed approach iron (2 grooves) + Lucide numeral 8
+  "8i": `
+    <circle class="club-accent" cx="6" cy="5.3" r="1.5"/>
+    <circle class="club-accent" cx="6" cy="8.6" r="1.8"/>
+    <path d="M19.4 3.5 15 13.3"/>
+    <path d="M15 13.3 16.7 17.3c.6 1.4-.5 3-2 3H9.6c-1.7 0-2.8-1.6-2.2-3.2l1-2.6c.4-1.1 1.5-1.7 2.7-1.5l3.9.3Z"/>
+    <path class="club-sub" d="M10.1 15.8h4.1M9.7 18h4.5"/>
+  `,
+  // 9-Iron: Compact tall rounded high-loft short-iron (3 grooves) + Lucide numeral 9
+  "9i": `
+    <circle class="club-accent" cx="6" cy="5.7" r="1.85"/>
+    <path class="club-accent" d="M7.85 5.7v2.6a2.1 2.1 0 0 1-2.1 2.1H4.4"/>
+    <path d="M18.8 3.5 14.6 12.8"/>
+    <path d="M14.6 12.8 16.3 17.2c.5 1.5-.5 3.1-2.1 3.1H10c-1.7 0-2.8-1.6-2.2-3.3l1.3-3.3c.5-1.3 1.9-2 3.3-1.6l2.2.7Z"/>
+    <path class="club-sub" d="M10.8 14.9h3M10.2 16.8h3.8M9.8 18.6h4.2"/>
+  `,
+  // Pitching Wedge: Deep teardrop wedge face (3 grooves) + high steep pitching lob arc dropping softly
+  pw: `
+    <path class="club-accent" d="M10.6 10.6C9.6 3.2 5.1 3.2 4.2 14.2"/>
+    <path class="club-accent" d="M2.6 12.5 4.2 14.5l1.8-1.8"/>
+    <path class="club-sub" d="M2.5 19.6h4.2"/>
+    <path d="M20.2 4 16 13.2"/>
+    <path d="M16 13.2 17.6 17.4c.5 1.5-.6 3-2.2 3h-3.2c-1.8 0-3-1.7-2.4-3.4l1-2.9c.5-1.5 2-2.2 3.5-1.7l1.7.8Z"/>
+    <path class="club-sub" d="M12.2 15.4h2.9M11.7 17.4h3.5M11.4 19.1h3.5"/>
+  `,
+  // Sand Wedge: High-bounce wide-sole wedge + curved bunker sand dune + sand-splash burst
+  sw: `
+    <path class="club-accent" d="M8.6 11.8c-1.3-1.8-2.7-2.9-4.4-3.4"/>
+    <path class="club-accent" d="M7.2 15c-1.6-.6-2.9-.6-4.2-.1"/>
+    <path class="club-accent" d="M4.2 5.4h.01M8.2 6.6h.01M3.2 11.5h.01" stroke-width="2.3"/>
+    <path d="M20.5 3.5 16.2 12.4"/>
+    <path d="M16.2 12.4 17.6 15.6c.5 1.4-.5 2.8-2 2.8h-3.4c-1.7 0-2.9-1.5-2.3-3.1l.9-2.4c.5-1.3 1.8-2 3.2-1.7l2.2 1.2Z"/>
+    <path class="club-sub" d="M2.5 20.6c3-1.6 6-1.6 9.2 0 3.2 1.5 6.2 1.5 9.8-.2"/>
+  `,
+  // Putter: Plumber's-neck flat rectangular blade + rolling golf ball + putting green cup & mini flagstick
+  pt: `
+    <path class="club-accent" d="M4.4 19.2V8.2l4.2 1.9-4.2 1.9"/>
+    <circle class="club-accent" cx="9.2" cy="17.2" r="1.65"/>
+    <path d="M19 3.5v9.8l-1.5 1.7"/>
+    <rect x="12.6" y="15" width="8" height="4.2" rx="1.6"/>
+    <path class="club-accent" d="M16.4 15v1.6"/>
+    <path class="club-sub" d="M2.2 19.4h1v1.8h2.4v-1.8h16.2"/>
+  `,
+};
+
 function getForgedClubSvg(clubId) {
-  const isWood = clubId === "dr" || clubId === "3w";
-  const isPutter = clubId === "pt";
-  const isWedge = clubId === "pw" || clubId === "sw";
-  if (isWood) {
-    return `<svg viewBox="0 0 64 64" fill="none">
-      <defs>
-        <linearGradient id="cMetalW" x1="12" y1="16" x2="54" y2="50" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#f4f8f5"/><stop offset="45%" stop-color="#9aa8a0"/><stop offset="100%" stop-color="#2c3831"/>
-        </linearGradient>
-      </defs>
-      <path d="M46 6 35 36" stroke="#d5e2d9" stroke-width="2.6" stroke-linecap="round"/>
-      <path d="M14 44c-2-8 4-15 15-16l10 1c3 1 5 4 4 8l-2 7c-2 5-7 8-14 8-7 0-11-3-13-8z" fill="url(#cMetalW)" stroke="rgba(255,255,255,0.45)" stroke-width="1.2"/>
-      <path d="M19 42c4-5 11-7 19-6" stroke="#d2fa28" stroke-width="1.6" stroke-linecap="round" opacity="0.88"/>
-    </svg>`;
-  }
-  if (isPutter) {
-    return `<svg viewBox="0 0 64 64" fill="none">
-      <defs>
-        <linearGradient id="cMetalP" x1="12" y1="30" x2="52" y2="52" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#f2f7f4"/><stop offset="55%" stop-color="#8c9b92"/><stop offset="100%" stop-color="#27322b"/>
-        </linearGradient>
-      </defs>
-      <path d="M44 6 39 38" stroke="#d5e2d9" stroke-width="2.4" stroke-linecap="round"/>
-      <rect x="13" y="38" width="32" height="11" rx="4" fill="url(#cMetalP)" stroke="rgba(255,255,255,0.42)" stroke-width="1.2"/>
-      <line x1="25" y1="41" x2="33" y2="41" stroke="#d2fa28" stroke-width="1.8" stroke-linecap="round"/>
-    </svg>`;
-  }
-  // Forged cavity-back Iron / Wedge (twin angled blades matching GOLFX Club Analytics!)
-  const grooveColor = isWedge ? "#d2fa28" : "rgba(255,255,255,0.52)";
-  return `<svg viewBox="0 0 64 64" fill="none">
-    <defs>
-      <linearGradient id="cMetalI" x1="10" y1="18" x2="54" y2="54" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="#f6faf7"/><stop offset="50%" stop-color="#99a89f"/><stop offset="100%" stop-color="#29352e"/>
-      </linearGradient>
-    </defs>
-    <path d="M51 8 38 35" stroke="#c5d4cb" stroke-width="2.2" stroke-linecap="round" opacity="0.6"/>
-    <path d="M24 31 38 28c2 0 4 2 3 5l-3 9c-1 3-4 5-8 5h-7c-3 0-4-2-3-5l4-11z" fill="#3a4a40" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
-    <path d="M43 10 30 39" stroke="#e3eee7" stroke-width="2.5" stroke-linecap="round"/>
-    <path d="M13 42c-1-3 1-6 4-7l14-4c3-1 5 1 4 4l-3 11c-1 4-4 6-9 6h-5c-3 0-5-2-5-5v-5z" fill="url(#cMetalI)" stroke="rgba(255,255,255,0.48)" stroke-width="1.2"/>
-    <path d="M17 42h10M17 45.5h9M18 49h7" stroke="${grooveColor}" stroke-width="1.15" stroke-linecap="round"/>
-  </svg>`;
+  const inner = LUCIDE_CLUB_SHAPES[clubId] || LUCIDE_CLUB_SHAPES["7i"];
+  return `<svg class="lucide-club" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 }
 
 // ============================================================================
