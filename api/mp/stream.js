@@ -83,8 +83,8 @@ export async function GET(request) {
         const maxStreamMs = 240_000;
 
         while (!signal?.aborted && Date.now() - startedAt < maxStreamMs) {
-          const isHot = Date.now() - lastActiveAt < 4500;
-          await sleepAbortable(isHot ? 180 : 480, signal);
+          const isHot = Date.now() - lastActiveAt < 6500;
+          await sleepAbortable(isHot ? 110 : 280, signal);
           if (signal?.aborted) break;
 
           const curSeq = Number(await redis.get(keySeq(code))) || 0;

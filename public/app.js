@@ -22,7 +22,7 @@ import {
   RemoteGolfers3D,
   buildRoomInviteUrl,
   parseRoomFromUrl,
-} from "./engine/multiplayer.js?v=20261229mp13";
+} from "./engine/multiplayer.js?v=20261229mp16";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -975,14 +975,34 @@ function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerf
   const curlTxt = Math.abs(curlRatio) > 0.18 ? (curlRatio < 0 ? " · FADE" : " · DRAW") : "";
   showCallout(tagTxt, `${club.name}${curlTxt}`, 1800);
 
-  physics.launch(hole, club, launchYaw, basePower * pullPower, curlRatio, needleErr, lie, isPerfect, spinAdjust, puttBaseSpeed);
+  const launchStartX = physics.pos.x;
+  const launchStartY = physics.pos.y;
+  const launchStartZ = physics.pos.z;
+  const shotPower = basePower * pullPower;
+  physics.launch(hole, club, launchYaw, shotPower, curlRatio, needleErr, lie, isPerfect, spinAdjust, puttBaseSpeed);
   if (mp?.inRoom) {
     mp.sendAction("shot_start", {
       holeId: hole.id,
       strokes: strokesOnHole,
       clubId: club.id,
       clubName: club.name,
-      ball: { x: physics.pos.x, y: physics.pos.y, z: physics.pos.z },
+      ball: { x: launchStartX, y: launchStartY, z: launchStartZ },
+      launch: {
+        x: Number(launchStartX.toFixed(4)),
+        y: Number(launchStartY.toFixed(4)),
+        z: Number(launchStartZ.toFixed(4)),
+        clubId: club.id,
+        yaw: Number(launchYaw.toFixed(5)),
+        power: Number(shotPower.toFixed(5)),
+        curl: Number(curlRatio.toFixed(4)),
+        err: Number(needleErr.toFixed(4)),
+        lie,
+        isPerfect: Boolean(isPerfect),
+        spin: Number(spinAdjust.toFixed(4)),
+        puttSpd: puttBaseSpeed === null ? null : Number(puttBaseSpeed.toFixed(4)),
+        windMph: Number(windMph.toFixed(3)),
+        windDeg: Number(windAngleDeg.toFixed(2)),
+      },
     });
   }
   renderHUD();
@@ -1245,6 +1265,7 @@ const desiredCamPos = new THREE.Vector3();
 const desiredCamLook = new THREE.Vector3();
 const smoothLook = new THREE.Vector3();
 const flightDir = new THREE.Vector3(0, 0, -1);
+const specFlightDir = new THREE.Vector3(0, 0, -1);
 const ballNdcVec = new THREE.Vector3();
 let slingLookBiasY = 0;
 
@@ -1340,29 +1361,61 @@ function computeCameraTargets(dt = 0.016) {
     return;
   }
 
-  // 5. LIVE SPECTATOR CAMERA WHEN WATCHING A FRIEND'S TURN IN MULTIPLAYER
+  // 5. LIVE SPECTATOR CAMERA WHEN WATCHING A FRIEND'S TURN IN MULTIPLAYER (SILKY 60FPS VELOCITY TRACKING!)
   if (typeof mp !== "undefined" && mp?.inRoom && !mp.isMyTurn && mp.turnPlayerId && typeof remoteGolfers !== "undefined") {
     const tp = mp.turnPlayer;
-    const pPos = remoteGolfers.getPeerPosition(mp.turnPlayerId);
-    if (tp && pPos) {
+    const fs = remoteGolfers.getPeerFlightState(mp.turnPlayerId);
+    if (tp && fs && fs.pos) {
+      const pPos = fs.pos;
       const pGroundY = activeWorld
         ? activeWorld.getExactMeshY(pPos.x, pPos.z)
         : sampleTerrain(hole, pPos.x, pPos.z).y;
       const pY = Math.max(pPos.y, pGroundY + BALL_RADIUS);
       const pAlt = Math.max(0, pY - pGroundY);
+      const isFly = fs.isFlying || pAlt > 0.8;
+
+      if (isFly) {
+        if (fs.vel) {
+          const hSpd = Math.hypot(fs.vel.x, fs.vel.z);
+          if (hSpd > 2.5) {
+            const blend = 1 - Math.exp(-2.6 * dt);
+            specFlightDir.x += (fs.vel.x / hSpd - specFlightDir.x) * blend;
+            specFlightDir.z += (fs.vel.z / hSpd - specFlightDir.z) * blend;
+            const sl = Math.hypot(specFlightDir.x, specFlightDir.z) || 1;
+            specFlightDir.x /= sl;
+            specFlightDir.z /= sl;
+          }
+        } else if (Number.isFinite(fs.launchYaw)) {
+          specFlightDir.set(Math.sin(fs.launchYaw), 0, -Math.cos(fs.launchYaw)).normalize();
+        }
+        const pDistToPin = Math.hypot(hole.pin.x - pPos.x, hole.pin.z - pPos.z);
+        const nearGreen = pDistToPin < 24 && pAlt < 1.2;
+        const sBack = nearGreen ? Math.max(7.2, pDistToPin * 0.38 + 4.8) : 9.6 + pAlt * 0.38;
+        const sUp = nearGreen ? Math.max(3.6, pAlt * 0.40 + 4.0) : 3.5 + pAlt * 0.34;
+        const cx = pPos.x - specFlightDir.x * sBack;
+        const cz = pPos.z - specFlightDir.z * sBack;
+        const camG = sampleTerrain(hole, cx, cz).y;
+        desiredCamPos.set(cx, Math.max(pY + sUp, camG + 2.4), cz);
+        desiredCamLook.set(
+          pPos.x + specFlightDir.x * (nearGreen ? 0.5 : 1.4),
+          pY + 0.25,
+          pPos.z + specFlightDir.z * (nearGreen ? 0.5 : 1.4)
+        );
+        return;
+      }
+
       const pYaw = Math.atan2(hole.pin.x - pPos.x, -(hole.pin.z - pPos.z));
-      const pDirX = Math.sin(pYaw), pDirZ = -Math.cos(pYaw);
-      const isFly = tp.state === "flight" || pAlt > 1.2;
-      const sBack = (isFly ? 13.5 + pAlt * 0.35 : 11.4) * playZoomScale;
-      const sUp = (isFly ? 4.8 + pAlt * 0.32 : 3.8) * Math.pow(playZoomScale, 0.85);
-      const cx = pPos.x - pDirX * sBack;
-      const cz = pPos.z - pDirZ * sBack;
+      specFlightDir.set(Math.sin(pYaw), 0, -Math.cos(pYaw)).normalize();
+      const sBack = 11.0 * playZoomScale;
+      const sUp = 3.6 * Math.pow(playZoomScale, 0.85);
+      const cx = pPos.x - specFlightDir.x * sBack;
+      const cz = pPos.z - specFlightDir.z * sBack;
       const camG = sampleTerrain(hole, cx, cz).y;
       desiredCamPos.set(cx, Math.max(pY + sUp, camG + 2.2), cz);
       desiredCamLook.set(
-        pPos.x + pDirX * (isFly ? 4.0 : 32.0),
-        isFly ? pY + 0.4 : THREE.MathUtils.lerp(pY, sampleTerrain(hole, hole.pin.x, hole.pin.z).y, 0.35),
-        pPos.z + pDirZ * (isFly ? 4.0 : 32.0)
+        pPos.x + specFlightDir.x * 36.0,
+        THREE.MathUtils.lerp(pY, sampleTerrain(hole, hole.pin.x, hole.pin.z).y, 0.38),
+        pPos.z + specFlightDir.z * 36.0
       );
       return;
     }
@@ -2744,8 +2797,9 @@ function animate() {
   }
 
   computeCameraTargets(dt);
-  const posK = camMode === "flight" ? 1 - Math.exp(-9.5 * dt) : 1 - Math.exp(-6.5 * dt);
-  const lookK = camMode === "flight" ? 1 - Math.exp(-18.0 * dt) : 1 - Math.exp(-8.5 * dt);
+  const specFly = Boolean(mp?.inRoom && !mp.isMyTurn && mp.turnPlayerId && remoteGolfers?.getPeerFlightState(mp.turnPlayerId)?.isFlying);
+  const posK = (camMode === "flight" || specFly) ? 1 - Math.exp(-9.5 * dt) : 1 - Math.exp(-6.5 * dt);
+  const lookK = (camMode === "flight" || specFly) ? 1 - Math.exp(-18.0 * dt) : 1 - Math.exp(-8.5 * dt);
   camera.position.lerp(desiredCamPos, posK);
   smoothLook.lerp(desiredCamLook, lookK);
   camera.lookAt(smoothLook);
@@ -2785,7 +2839,10 @@ function escapeHtml(raw) {
     .replace(/'/g, "&#39;");
 }
 
-const remoteGolfers = new RemoteGolfers3D(scene, document.getElementById("mp-ar-layer"));
+const remoteGolfers = new RemoteGolfers3D(scene, document.getElementById("mp-ar-layer"), {
+  audio,
+  onBurst: (kind, pos) => spawnBurst(kind, pos),
+});
 let mpToastTimer = null;
 
 function showMpToast(text, colorHex = "#D2FA28", ms = 3200) {
@@ -3241,10 +3298,13 @@ const mp = new MultiplayerClient({
     renderHUD();
   },
   onShotStart: (ev) => {
-    remoteGolfers.onPeerShotStart(ev);
+    if (ev.launch && Number.isFinite(ev.launch.yaw)) {
+      specFlightDir.set(Math.sin(ev.launch.yaw), 0, -Math.cos(ev.launch.yaw)).normalize();
+    }
+    remoteGolfers.onPeerShotStart(ev, getHole());
     if (ev.holeId === getHole().id) {
       const clubTxt = ev.clubName ? ` · ${ev.clubName}` : "";
-      showCallout(ev.name, `${lang === "th" ? "ตีช็อต" : "SHOT"} #${ev.strokes}${clubTxt}`, 1400);
+      showCallout(ev.name, `${lang === "th" ? "ช็อต" : "SHOT"} #${ev.strokes}${clubTxt}`, 1400);
     }
     syncSlingConfig();
   },

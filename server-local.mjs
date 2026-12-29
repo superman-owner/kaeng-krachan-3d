@@ -730,6 +730,28 @@ async function handleApi(req, res, url) {
             z: Number(payload.ball.z),
           };
         }
+        let launch = null;
+        if (payload.launch && typeof payload.launch === "object") {
+          const L = payload.launch;
+          if (Number.isFinite(Number(L.x)) && Number.isFinite(Number(L.z)) && Number.isFinite(Number(L.yaw)) && Number.isFinite(Number(L.power))) {
+            launch = {
+              x: Number(L.x),
+              y: Number(L.y || 0),
+              z: Number(L.z),
+              clubId: String(L.clubId || player.clubId).slice(0, 8),
+              yaw: Number(L.yaw),
+              power: Number(L.power),
+              curl: Number(L.curl || 0),
+              err: Number(L.err || 0),
+              lie: String(L.lie || "fairway").slice(0, 16),
+              isPerfect: Boolean(L.isPerfect),
+              spin: Number(L.spin || 0),
+              puttSpd: L.puttSpd == null ? null : Number(L.puttSpd),
+              windMph: Number.isFinite(Number(L.windMph)) ? Number(L.windMph) : (room.windMph || 0),
+              windDeg: Number.isFinite(Number(L.windDeg)) ? Number(L.windDeg) : (room.windAngleDeg || 0),
+            };
+          }
+        }
         broadcast(room, "shot_start", {
           playerId,
           name: player.name,
@@ -739,6 +761,7 @@ async function handleApi(req, res, url) {
           clubId: player.clubId,
           clubName: String(payload.clubName || "").slice(0, 16),
           ball: player.ball,
+          launch,
           ts: Date.now(),
         }, playerId);
         broadcastRoomState(room);

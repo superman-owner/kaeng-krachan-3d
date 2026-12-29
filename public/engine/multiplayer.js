@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { BALL_RADIUS } from "./physics.js?v=20261229mp2";
+import { CLUBS } from "../data/holes27.js?v=20261229f";
+import { BALL_RADIUS, GolfPhysicsEngine } from "./physics.js?v=20261229mp2";
 
 const YARDS_PER_M = 1.0936133;
 
@@ -338,7 +339,8 @@ export class MultiplayerClient {
   sendBallPosThrottled(holeId, pos, distToPinM, state = "flight", force = false) {
     if (!this.inRoom) return;
     const now = performance.now();
-    if (!force && now - this._lastBallPostMs < 110) return;
+    // Deterministic local physics handles smooth 60fps spectator flight; only send lightweight fallback beacons!
+    if (!force && now - this._lastBallPostMs < 850) return;
     this._lastBallPostMs = now;
     this.sendAction("ball_pos", {
       holeId,
@@ -372,10 +374,12 @@ export class MultiplayerClient {
  * 3D Ghost Golf Balls + Colored Flight Trails + Screen-Projected Nameplates for All Live Peers!
  */
 export class RemoteGolfers3D {
-  constructor(scene, overlayContainer) {
+  constructor(scene, overlayContainer, { audio = null, onBurst = null } = {}) {
     this.scene = scene;
     this.overlayContainer = overlayContainer;
-    this.peers = new Map(); // playerId -> { mesh, ring, trailLine, trailGeo, trailPts, targetPos, curPos, badgeEl, data }
+    this.audio = audio;
+    this.onBurst = onBurst;
+    this.peers = new Map(); // playerId -> { mesh, ring, trailLine, trailGeo, trailPts, curPos, targetPos, sim, simActive, ... }
     this._ballGeo = new THREE.SphereGeometry(BALL_RADIUS * 1.18, 18, 14);
     this._ringGeo = new THREE.RingGeometry(0.46, 0.72, 24);
     this._ringGeo.rotateX(-Math.PI / 2);
@@ -448,6 +452,13 @@ export class RemoteGolfers3D {
       curPos: new THREE.Vector3(),
       targetPos: new THREE.Vector3(),
       hasPos: false,
+      sim: null,
+      simActive: false,
+      simFastForward: false,
+      simWind: { x: 0, z: 0 },
+      settledTarget: null,
+      launchYaw: null,
+      lastBallTs: 0,
       badgeEl,
     };
     this.peers.set(p.id, entry);
@@ -463,17 +474,27 @@ export class RemoteGolfers3D {
         const entry = this._ensurePeer(p);
         entry.badgeEl.querySelector(".sp-mp-tag-dot").style.background = p.colorHex || "#38D9FF";
         if (p.state !== "flight") {
-          entry.trailPts = [];
-          entry.trailGeo.setFromPoints([]);
-          entry.trailLine.visible = false;
+          if (entry.simActive) {
+            // Let active local physics roll smoothly finish (fast-forward 2.2x) instead of hard-snapping midair!
+            entry.simFastForward = true;
+            if (p.ball && Number.isFinite(p.ball.x) && Number.isFinite(p.ball.z)) {
+              entry.settledTarget = new THREE.Vector3(p.ball.x, p.ball.y || 0, p.ball.z);
+            }
+          } else {
+            entry.trailPts = [];
+            entry.trailGeo.setFromPoints([]);
+            entry.trailLine.visible = false;
+          }
         }
         if (p.ball && Number.isFinite(p.ball.x) && Number.isFinite(p.ball.z)) {
-          entry.targetPos.set(p.ball.x, p.ball.y || 0, p.ball.z);
-          if (!entry.hasPos) {
-            entry.curPos.copy(entry.targetPos);
-            entry.hasPos = true;
+          if (!entry.simActive) {
+            entry.targetPos.set(p.ball.x, p.ball.y || 0, p.ball.z);
+            if (!entry.hasPos) {
+              entry.curPos.copy(entry.targetPos);
+              entry.hasPos = true;
+            }
           }
-        } else if (currentHole && p.holeId === currentHole.id) {
+        } else if (currentHole && p.holeId === currentHole.id && !entry.simActive) {
           // Place neatly offset beside tee marker while waiting to tee off
           const offsetX = (p.slot - 1.5) * 0.65;
           entry.targetPos.set(currentHole.tee.x + offsetX, currentHole.tee.y || 0, currentHole.tee.z);
@@ -494,10 +515,47 @@ export class RemoteGolfers3D {
     }
   }
 
-  onPeerShotStart(ev) {
+  onPeerShotStart(ev, currentHole = null) {
     const entry = this.peers.get(ev.playerId);
     if (!entry) return;
     entry.trailPts = [];
+    entry.settledTarget = null;
+    entry.simFastForward = false;
+    entry.data.state = "flight";
+    if (Number.isFinite(ev.strokes)) entry.data.strokes = ev.strokes;
+
+    // 100% Deterministic Local 120Hz Physics Simulation for locked 60fps zero-stutter spectator flight!
+    const L = ev.launch;
+    if (L && currentHole && ev.holeId === currentHole.id && Number.isFinite(L.x) && Number.isFinite(L.z)) {
+      const club = CLUBS.find((c) => c.id === L.clubId) || CLUBS[0];
+      if (!entry.sim) entry.sim = new GolfPhysicsEngine(this.audio);
+      entry.sim.placeBall(currentHole, L.x, L.z);
+      entry.sim.launch(
+        currentHole,
+        club,
+        L.yaw,
+        L.power,
+        L.curl || 0,
+        L.err || 0,
+        L.lie || "fairway",
+        Boolean(L.isPerfect),
+        L.spin || 0,
+        L.puttSpd ?? null
+      );
+      const rad = THREE.MathUtils.degToRad(L.windDeg || 0);
+      const mps = (L.windMph || 0) * 0.44704;
+      entry.simWind = { x: Math.sin(rad) * mps, z: -Math.cos(rad) * mps };
+      entry.simActive = true;
+      entry.launchYaw = L.yaw;
+      entry.curPos.copy(entry.sim.pos);
+      entry.targetPos.copy(entry.sim.pos);
+      entry.hasPos = true;
+      entry.trailGeo.setFromPoints(entry.sim.trailPoints);
+      entry.trailLine.visible = false;
+      return;
+    }
+
+    entry.simActive = false;
     if (ev.ball && Number.isFinite(ev.ball.x) && Number.isFinite(ev.ball.z)) {
       const p = new THREE.Vector3(ev.ball.x, ev.ball.y || 0, ev.ball.z);
       entry.curPos.copy(p);
@@ -512,7 +570,28 @@ export class RemoteGolfers3D {
   onPeerBallPos(ev) {
     const entry = this.peers.get(ev.playerId);
     if (!entry) return;
+    if (Number.isFinite(ev.ts) && ev.ts < entry.lastBallTs) return;
+    if (Number.isFinite(ev.ts)) entry.lastBallTs = ev.ts;
+
     const p = new THREE.Vector3(ev.x, ev.y || 0, ev.z);
+    if (ev.settled) {
+      entry.data.distToPinM = ev.distToPinM;
+      entry.data.state = "aiming";
+      if (entry.simActive) {
+        entry.settledTarget = p;
+        entry.simFastForward = true;
+      } else {
+        entry.targetPos.copy(p);
+        entry.trailPts = [];
+        entry.trailGeo.setFromPoints([]);
+        entry.trailLine.visible = false;
+      }
+      return;
+    }
+
+    // While local deterministic 120Hz sim is flying, ignore coarse network position beacons!
+    if (entry.simActive && ev.state === "flight") return;
+
     entry.targetPos.copy(p);
     if (!entry.hasPos) {
       entry.curPos.copy(p);
@@ -530,10 +609,6 @@ export class RemoteGolfers3D {
         entry.trailGeo.setFromPoints(entry.trailPts);
         entry.trailGeo.computeBoundingSphere();
       }
-    } else if (ev.settled) {
-      entry.trailPts = [];
-      entry.trailGeo.setFromPoints([]);
-      entry.trailLine.visible = false;
     }
   }
 
@@ -543,8 +618,22 @@ export class RemoteGolfers3D {
     return entry.curPos;
   }
 
+  getPeerFlightState(playerId) {
+    const entry = this.peers.get(playerId);
+    if (!entry || !entry.hasPos) return null;
+    return {
+      pos: entry.curPos,
+      vel: entry.simActive && entry.sim ? entry.sim.vel : null,
+      isFlying: entry.simActive || entry.data.state === "flight",
+      launchYaw: entry.launchYaw,
+    };
+  }
+
   clearAllTrails() {
     for (const entry of this.peers.values()) {
+      entry.simActive = false;
+      entry.simFastForward = false;
+      entry.settledTarget = null;
       entry.trailPts = [];
       entry.trailGeo.setFromPoints([]);
       entry.trailLine.visible = false;
@@ -556,17 +645,50 @@ export class RemoteGolfers3D {
     if (!activeWorld || !currentHole) return;
     const hideAll = Boolean(opts.hideAll);
     const onlyPlayerId = opts.onlyPlayerId || null;
-    const alpha = 1 - Math.exp(-16 * Math.min(dt, 0.05));
+    const clampedDt = Math.min(dt, 0.05);
+    const alpha = 1 - Math.exp(-10 * clampedDt);
     const W = window.innerWidth;
     const H = window.innerHeight;
 
     for (const entry of this.peers.values()) {
       const p = entry.data;
       const sameHole = !p.holeId || p.holeId === currentHole.id;
-      if (entry.hasPos) {
+      const hiddenByTurn = hideAll || (onlyPlayerId && entry.id !== onlyPlayerId);
+
+      // Step deterministic local 120Hz physics every frame (silky 60fps ball flight & trail!)
+      if (entry.simActive && entry.sim && sameHole) {
+        const stepDt = entry.simFastForward ? clampedDt * 2.2 : clampedDt;
+        const simEv = entry.sim.step(
+          currentHole,
+          stepDt,
+          entry.simWind,
+          hiddenByTurn ? null : this.onBurst
+        );
+        entry.curPos.copy(entry.sim.pos);
+        entry.targetPos.copy(entry.sim.pos);
+        entry.hasPos = true;
+        entry.data.distToPinM = entry.sim.getDistanceToPinM(currentHole);
+        if (entry.sim.trailPoints.length >= 2) {
+          entry.trailGeo.setFromPoints(entry.sim.trailPoints);
+          entry.trailGeo.computeBoundingSphere();
+        }
+        if (simEv || entry.sim.state === "idle" || entry.sim.state === "holed" || entry.sim.state === "water") {
+          entry.simActive = false;
+          entry.simFastForward = false;
+          if (entry.settledTarget) {
+            entry.targetPos.copy(entry.settledTarget);
+            entry.settledTarget = null;
+          }
+          if (p.state !== "flight") {
+            entry.trailPts = [];
+            entry.trailGeo.setFromPoints([]);
+            entry.trailLine.visible = false;
+          }
+        }
+      } else if (entry.hasPos) {
         entry.curPos.lerp(entry.targetPos, alpha);
       }
-      const hiddenByTurn = hideAll || (onlyPlayerId && entry.id !== onlyPlayerId);
+
       if (!sameHole || !entry.hasPos || !p.connected || hiddenByTurn) {
         entry.mesh.visible = false;
         entry.ring.visible = false;
@@ -579,13 +701,24 @@ export class RemoteGolfers3D {
       const minBallY = groundY + BALL_RADIUS * 1.18;
       const renderY = Math.max(entry.curPos.y, minBallY);
 
+      // Match shooter's dynamic airborne ball scale so distant flying peer ball stays crisp & readable!
+      const rawAlt = Math.max(0, entry.curPos.y - (groundY + BALL_RADIUS));
+      let visScale = 1.0;
+      if ((entry.simActive || p.state === "flight") && rawAlt > 0.6) {
+        const camDist = camera.position.distanceTo(entry.curPos);
+        const targetScale = THREE.MathUtils.clamp(1.0 + (camDist - 7.0) * 0.08, 1.0, 2.2);
+        const airBlend = THREE.MathUtils.clamp((rawAlt - 0.6) / 1.8, 0, 1);
+        visScale = 1.0 + (targetScale - 1.0) * airBlend;
+      }
+      entry.mesh.scale.setScalar(visScale);
       entry.mesh.position.set(entry.curPos.x, renderY, entry.curPos.z);
       entry.mesh.visible = !p.holed;
 
       entry.ring.position.set(entry.curPos.x, groundY + 0.12, entry.curPos.z);
-      entry.ring.visible = !p.holed;
+      entry.ring.visible = !p.holed && rawAlt < 0.6;
 
-      entry.trailLine.visible = !p.holed && p.state === "flight" && entry.trailPts.length >= 2;
+      const hasTrail = entry.simActive ? entry.sim.trailPoints.length >= 2 : entry.trailPts.length >= 2;
+      entry.trailLine.visible = !p.holed && (entry.simActive || p.state === "flight") && hasTrail;
 
       // Project floating multiplayer nameplate
       this._projVec.set(entry.curPos.x, renderY + 1.6, entry.curPos.z).project(camera);
