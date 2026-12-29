@@ -5,6 +5,7 @@ import {
   allocSlot,
   corsPreflight,
   createPlayerObj,
+  ensureValidTurn,
   generatePlayerId,
   getRedis,
   hasRedisConfig,
@@ -53,7 +54,20 @@ export async function POST(request) {
     const slot = allocSlot(players, cap);
     const name = sanitizeName(body.name, `Player ${slot + 1}`);
     const player = createPlayerObj(playerId, name, slot, meta.holeId, false);
+    if (meta.phase === "playing") {
+      if (meta.holeSummaryOpen) {
+        // Hole is already summarized; joiner watches summary and starts together on the next hole
+        player.holed = true;
+        player.state = "ready";
+        player.strokes = 0;
+      } else {
+        player.state = "aiming";
+      }
+    }
     players[playerId] = player;
+    if (meta.phase === "playing" && !meta.holeSummaryOpen) {
+      ensureValidTurn(meta, players);
+    }
     meta.updatedAt = Date.now();
 
     const redis = getRedis();

@@ -1,8 +1,10 @@
 import { metric } from "@vercel/functions";
 import {
   ROOM_TTL_SEC,
+  advanceRoomTurn,
   corsPreflight,
   deleteRoom,
+  ensureValidTurn,
   getRedis,
   hasRedisConfig,
   jsonResponse,
@@ -120,14 +122,19 @@ export async function POST(request) {
           const nextHost = remaining.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0))[0];
           if (nextHost) meta.hostId = nextHost.id;
         }
+        ensureValidTurn(meta, players);
         pipe.set(keyMeta(code), JSON.stringify(meta), { ex: ROOM_TTL_SEC });
         await pipe.exec();
 
         const room = serializeRoom(meta, players);
-        await pushRoomEvents(code, [
+        const evs = [
           { event: "player_event", excludeId: playerId, data: { kind: "leave", playerId, name: oldName, ts: now } },
-          { event: "room_state", data: room },
-        ]);
+        ];
+        if (meta.holeSummaryOpen) {
+          evs.push({ event: "hole_complete", data: { holeId: meta.holeId, ts: now } });
+        }
+        evs.push({ event: "room_state", data: room });
+        await pushRoomEvents(code, evs);
         return jsonResponse({ ok: true });
       }
 
@@ -157,6 +164,7 @@ export async function POST(request) {
         const pipe = redis.pipeline();
         if (meta.hostId === playerId) {
           meta.phase = "playing";
+          meta.holeSummaryOpen = false;
           if (typeof payload.holeId === "string" && /^[CAB][1-9]$/.test(payload.holeId)) {
             meta.holeId = payload.holeId;
           }
@@ -164,9 +172,14 @@ export async function POST(request) {
           for (const pl of Object.values(players)) {
             pl.holeId = meta.holeId;
             pl.ready = true;
-            if (pl.state === "ready") pl.state = "aiming";
+            pl.strokes = 0;
+            pl.holed = false;
+            pl.ball = null;
+            pl.distToPinM = null;
+            pl.state = "aiming";
             playerUpdates[pl.id] = JSON.stringify(pl);
           }
+          advanceRoomTurn(meta, players, null);
           pipe.set(keyMeta(code), JSON.stringify(meta), { ex: ROOM_TTL_SEC });
           pipe.hset(keyPlayers(code), playerUpdates);
           pipe.expire(keyPlayers(code), ROOM_TTL_SEC);
@@ -176,12 +189,20 @@ export async function POST(request) {
           await pushRoomEvents(code, [
             {
               event: "start_play",
-              data: { holeId: meta.holeId, windMph: meta.windMph, windAngleDeg: meta.windAngleDeg, by: player.name, ts: now },
+              data: {
+                holeId: meta.holeId,
+                windMph: meta.windMph,
+                windAngleDeg: meta.windAngleDeg,
+                turnPlayerId: meta.turnPlayerId,
+                by: player.name,
+                ts: now,
+              },
             },
             { event: "room_state", data: room },
           ]);
         } else {
           player.state = "aiming";
+          ensureValidTurn(meta, players);
           await redis.hset(keyPlayers(code), { [playerId]: JSON.stringify(player) });
           await pushRoomEvents(code, [{ event: "room_state", data: serializeRoom(meta, players) }]);
         }
@@ -195,6 +216,7 @@ export async function POST(request) {
         }
         const nextHoleId = typeof payload.holeId === "string" && /^[CAB][1-9]$/.test(payload.holeId) ? payload.holeId : meta.holeId;
         meta.holeId = nextHoleId;
+        meta.holeSummaryOpen = false;
         if (Number.isFinite(Number(payload.windMph))) meta.windMph = Math.max(0, Math.min(45, Number(payload.windMph)));
         if (Number.isFinite(Number(payload.windAngleDeg))) meta.windAngleDeg = ((Number(payload.windAngleDeg) % 360) + 360) % 360;
         const targetMode = payload.targetMode === "sling" ? "sling" : "drone";
@@ -210,6 +232,7 @@ export async function POST(request) {
           pl.distToPinM = null;
           playerUpdates[pl.id] = JSON.stringify(pl);
         }
+        advanceRoomTurn(meta, players, null);
 
         const pipe = redis.pipeline();
         pipe.set(keyMeta(code), JSON.stringify(meta), { ex: ROOM_TTL_SEC });
@@ -221,7 +244,15 @@ export async function POST(request) {
         await pushRoomEvents(code, [
           {
             event: "hole_sync",
-            data: { holeId: nextHoleId, windMph: meta.windMph, windAngleDeg: meta.windAngleDeg, targetMode, by: player.name, ts: now },
+            data: {
+              holeId: nextHoleId,
+              windMph: meta.windMph,
+              windAngleDeg: meta.windAngleDeg,
+              turnPlayerId: meta.turnPlayerId,
+              targetMode,
+              by: player.name,
+              ts: now,
+            },
           },
           { event: "room_state", data: room },
         ]);
@@ -239,6 +270,10 @@ export async function POST(request) {
       }
 
       case "shot_start": {
+        if (meta.phase === "playing" && meta.turnPlayerId && meta.turnPlayerId !== playerId) {
+          outcome = "not_your_turn";
+          return jsonResponse({ ok: false, error: "NOT_YOUR_TURN", turnPlayerId: meta.turnPlayerId }, 409);
+        }
         player.holeId = typeof payload.holeId === "string" ? payload.holeId : meta.holeId;
         player.strokes = Math.max(1, Number(payload.strokes) || player.strokes + 1);
         player.holed = false;
@@ -277,9 +312,15 @@ export async function POST(request) {
         if (payload.ball && Number.isFinite(payload.ball.x) && Number.isFinite(payload.ball.z)) {
           player.ball = { x: Number(payload.ball.x), y: Number(payload.ball.y || 0), z: Number(payload.ball.z) };
         }
-        await redis.hset(keyPlayers(code), { [playerId]: JSON.stringify(player) });
+        const turnResult = advanceRoomTurn(meta, players, playerId);
+        const pipe = redis.pipeline();
+        pipe.hset(keyPlayers(code), { [playerId]: JSON.stringify(player) });
+        pipe.set(keyMeta(code), JSON.stringify(meta), { ex: ROOM_TTL_SEC });
+        await pipe.exec();
+
+        const nextP = turnResult.nextTurnId ? players[turnResult.nextTurnId] : null;
         const room = serializeRoom(meta, players);
-        await pushRoomEvents(code, [
+        const evs = [
           {
             event: "ball_pos",
             excludeId: playerId,
@@ -295,9 +336,16 @@ export async function POST(request) {
               ts: now,
             },
           },
-          { event: "room_state", data: room },
-        ]);
-        return jsonResponse({ ok: true });
+        ];
+        if (nextP) {
+          evs.push({
+            event: "turn_change",
+            data: { turnPlayerId: nextP.id, name: nextP.name, colorHex: nextP.colorHex, strokes: nextP.strokes, ts: now },
+          });
+        }
+        evs.push({ event: "room_state", data: room });
+        await pushRoomEvents(code, evs);
+        return jsonResponse({ ok: true, turnPlayerId: meta.turnPlayerId });
       }
 
       case "water": {
@@ -306,17 +354,30 @@ export async function POST(request) {
         if (payload.ball && Number.isFinite(payload.ball.x) && Number.isFinite(payload.ball.z)) {
           player.ball = { x: Number(payload.ball.x), y: Number(payload.ball.y || 0), z: Number(payload.ball.z) };
         }
-        await redis.hset(keyPlayers(code), { [playerId]: JSON.stringify(player) });
+        const turnResult = advanceRoomTurn(meta, players, playerId);
+        const pipe = redis.pipeline();
+        pipe.hset(keyPlayers(code), { [playerId]: JSON.stringify(player) });
+        pipe.set(keyMeta(code), JSON.stringify(meta), { ex: ROOM_TTL_SEC });
+        await pipe.exec();
+
+        const nextP = turnResult.nextTurnId ? players[turnResult.nextTurnId] : null;
         const room = serializeRoom(meta, players);
-        await pushRoomEvents(code, [
+        const evs = [
           {
             event: "player_event",
             excludeId: playerId,
             data: { kind: "water", playerId, name: player.name, colorHex: player.colorHex, strokes: player.strokes, ts: now },
           },
-          { event: "room_state", data: room },
-        ]);
-        return jsonResponse({ ok: true });
+        ];
+        if (nextP) {
+          evs.push({
+            event: "turn_change",
+            data: { turnPlayerId: nextP.id, name: nextP.name, colorHex: nextP.colorHex, strokes: nextP.strokes, ts: now },
+          });
+        }
+        evs.push({ event: "room_state", data: room });
+        await pushRoomEvents(code, evs);
+        return jsonResponse({ ok: true, turnPlayerId: meta.turnPlayerId });
       }
 
       case "holed": {
@@ -335,9 +396,14 @@ export async function POST(request) {
         player.scores[holeId] = { strokes, par };
         recomputePlayerTotals(player);
 
-        await redis.hset(keyPlayers(code), { [playerId]: JSON.stringify(player) });
+        const turnResult = advanceRoomTurn(meta, players, playerId);
+        const pipe = redis.pipeline();
+        pipe.hset(keyPlayers(code), { [playerId]: JSON.stringify(player) });
+        pipe.set(keyMeta(code), JSON.stringify(meta), { ex: ROOM_TTL_SEC });
+        await pipe.exec();
+
         const room = serializeRoom(meta, players);
-        await pushRoomEvents(code, [
+        const evs = [
           {
             event: "player_event",
             excludeId: playerId,
@@ -353,9 +419,19 @@ export async function POST(request) {
               ts: now,
             },
           },
-          { event: "room_state", data: room },
-        ]);
-        return jsonResponse({ ok: true });
+        ];
+        if (turnResult.allHoled) {
+          evs.push({ event: "hole_complete", data: { holeId, ts: now } });
+        } else if (turnResult.nextTurnId && players[turnResult.nextTurnId]) {
+          const nextP = players[turnResult.nextTurnId];
+          evs.push({
+            event: "turn_change",
+            data: { turnPlayerId: nextP.id, name: nextP.name, colorHex: nextP.colorHex, strokes: nextP.strokes, ts: now },
+          });
+        }
+        evs.push({ event: "room_state", data: room });
+        await pushRoomEvents(code, evs);
+        return jsonResponse({ ok: true, allHoled: turnResult.allHoled, turnPlayerId: meta.turnPlayerId });
       }
 
       case "reset_hole": {

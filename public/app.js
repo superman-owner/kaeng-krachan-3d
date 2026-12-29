@@ -22,7 +22,7 @@ import {
   RemoteGolfers3D,
   buildRoomInviteUrl,
   parseRoomFromUrl,
-} from "./engine/multiplayer.js?v=20261229mp7";
+} from "./engine/multiplayer.js?v=20261229mp8";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -670,8 +670,11 @@ function setMode(nextMode) {
 
 function syncSlingConfig() {
   const club = getClub();
-  const showSling = camMode === "sling" && !isHoledOut && physics.state === "idle";
-  const showReturnShot = (camMode === "aim" || camMode === "scout") && !isHoledOut && physics.state === "idle";
+  const inMp = typeof mp !== "undefined" && mp?.inRoom;
+  const myTurn = !inMp || mp.isMyTurn;
+  const holeSummaryOpen = Boolean(inMp && mp.holeSummaryOpen);
+  const showSling = camMode === "sling" && !isHoledOut && physics.state === "idle" && myTurn && !holeSummaryOpen;
+  const showReturnShot = (camMode === "aim" || camMode === "scout") && !isHoledOut && physics.state === "idle" && myTurn && !holeSummaryOpen;
   const stage = document.getElementById("sling-stage");
   stage.classList.toggle("is-hidden", !(showSling || showReturnShot));
   document.getElementById("sling-canvas").classList.toggle("is-hidden", !showSling);
@@ -683,6 +686,35 @@ function syncSlingConfig() {
   document.getElementById("btn-take-shot").classList.toggle("is-hidden", !showReturnShot);
   document.getElementById("btn-back-drone").classList.toggle("active", camMode === "scout");
   document.getElementById("btn-cam-toggle").classList.toggle("active", camMode === "aim");
+  document.getElementById("btn-retry").classList.toggle("is-hidden", inMp);
+
+  // Spectator Turn Bar when watching friend's turn in Play / Aim / Scout mode
+  const turnBar = document.getElementById("mp-turn-bar");
+  const isPlayScreen = camMode === "sling" || camMode === "aim" || camMode === "scout";
+  if (inMp && isPlayScreen && !myTurn && !holeSummaryOpen) {
+    const tp = mp.turnPlayer;
+    if (tp) {
+      turnBar.classList.remove("is-hidden");
+      document.getElementById("mp-turn-dot").style.background = tp.colorHex || "#38D9FF";
+      const isFly = tp.state === "flight";
+      document.getElementById("mp-turn-text").textContent = lang === "th"
+        ? (isFly ? `ตาของ ${tp.name} · ลูกกำลังลอย...` : `ตาของ ${tp.name} · กำลังตีช็อต #${tp.strokes + 1}`)
+        : (isFly ? `${tp.name}'s turn · Ball in flight...` : `${tp.name}'s turn · Shot #${tp.strokes + 1}`);
+      const subEl = document.getElementById("mp-turn-sub");
+      if (isHoledOut) {
+        subEl.classList.remove("is-hidden");
+        subEl.textContent = lang === "th"
+          ? `คุณลงหลุมแล้ว (${strokesOnHole} ช็อต) · รอสรุปหลุมพร้อมกัน`
+          : `You holed out (${strokesOnHole}) · Waiting for hole summary`;
+      } else {
+        subEl.classList.add("is-hidden");
+      }
+    } else {
+      turnBar.classList.add("is-hidden");
+    }
+  } else {
+    turnBar.classList.add("is-hidden");
+  }
 }
 
 // ============================================================================
@@ -802,6 +834,10 @@ function loadHole(idx, targetMode = "drone", opts = {}) {
 
   if (mp?.inRoom && !fromSync) {
     if (mp.isHost) {
+      if (mp.room) {
+        mp.room.holeId = hole.id;
+        mp.room.holeSummaryOpen = false;
+      }
       mp.sendAction("change_hole", {
         holeId: hole.id,
         windMph,
@@ -828,7 +864,8 @@ function computeShotBasePower(distToTargetM, maxClubM, deltaY = 0) {
 }
 
 function updateBallGuide() {
-  if (physics.state !== "idle" || isHoledOut || !activeWorld || camMode === "drone" || camMode === "green") {
+  const notMyTurn = typeof mp !== "undefined" && mp?.inRoom && !mp.isMyTurn;
+  if (physics.state !== "idle" || isHoledOut || !activeWorld || camMode === "drone" || camMode === "green" || notMyTurn) {
     guideLine.visible = false;
     if (activeWorld) {
       activeWorld.bullseye.visible = false;
@@ -902,6 +939,7 @@ function updateBallGuide() {
 // SHOT EXECUTION & REAL SHOT DISPERSION RECORDING
 // ============================================================================
 function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerfect) {
+  if (typeof mp !== "undefined" && mp?.inRoom && !mp.isMyTurn) return;
   const hole = getHole();
   const lie = sampleTerrain(hole, physics.pos.x, physics.pos.z).surface;
   if (lie === "green" && selectedClubId !== "pt") selectedClubId = "pt";
@@ -976,6 +1014,12 @@ function onBallEvent(ev) {
     strokesOnHole += 1;
     clearShotVisuals();
     recordRealShotDispersion(hole, "water", physics.getCarryYds());
+    if (strokesOnHole >= hole.par * 2) {
+      physics.placeBall(hole, physics.lastSafePos.x, physics.lastSafePos.z);
+      syncBallVisual();
+      onBallEvent("holed");
+      return;
+    }
     if (mp?.inRoom) {
       mp.sendAction("water", {
         strokes: strokesOnHole,
@@ -997,7 +1041,7 @@ function onBallEvent(ev) {
     clearShotVisuals();
     audio.playCupSink(strokesOnHole <= hole.par);
     const badge = getScoreBadge(strokesOnHole, hole.par);
-    showCallout(badge, `${hole.id} · ${strokesOnHole} STROKES`, 2800);
+    showCallout(badge, `${hole.id} · ${strokesOnHole} STROKES`, 2600);
 
     const prev = scoreMap[hole.id];
     if (!prev || strokesOnHole < prev.strokes) {
@@ -1005,7 +1049,11 @@ function onBallEvent(ev) {
       saveJson(STORAGE_KEY, scoreMap);
     }
 
+    renderer.render(scene, camera);
+    try { latestSnapshotDataUrl = renderer.domElement.toDataURL("image/jpeg", 0.86); } catch {}
+
     if (mp?.inRoom) {
+      // Wait for ALL players in the room to hole out before opening the synchronized Hole Summary!
       mp.sendAction("holed", {
         holeId: hole.id,
         strokes: strokesOnHole,
@@ -1013,15 +1061,17 @@ function onBallEvent(ev) {
         badge,
         ball: { x: hole.pin.x, y: hole.pin.y || 0, z: hole.pin.z },
       });
+      setMode("sling"); // Automatically enters spectator watch if friends are still finishing!
+      renderMultiplayerUI();
+      renderHUD();
+      return;
     }
-
-    renderer.render(scene, camera);
-    try { latestSnapshotDataUrl = renderer.domElement.toDataURL("image/jpeg", 0.86); } catch {}
 
     document.getElementById("sling-stage").classList.add("is-hidden");
     document.getElementById("holed-bar").classList.remove("is-hidden");
     document.getElementById("hb-badge").textContent = badge;
     document.getElementById("hb-meta").textContent = `HOLE ${hole.id} · ${strokesOnHole} STROKES (PAR ${hole.par})`;
+    document.getElementById("btn-next-hole").disabled = false;
     renderMultiplayerUI();
     renderHUD();
     return;
@@ -1039,6 +1089,11 @@ function onBallEvent(ev) {
       return;
     }
 
+    if (strokesOnHole >= hole.par * 2) {
+      onBallEvent("holed");
+      return;
+    }
+
     if (mp?.inRoom) {
       mp.sendAction("shot_settled", {
         strokes: strokesOnHole,
@@ -1052,11 +1107,6 @@ function onBallEvent(ev) {
     if (surf === "green") showCallout(t.onGreen, `${carryTxt}${remainTxt}`, 2100);
     else if (surf === "bunker") showCallout(t.bunkerLie, `${carryTxt}${remainTxt}`, 2100);
     else showCallout(`${physics.getCarryYds()} YDS`, remainTxt, 1900);
-
-    if (strokesOnHole >= hole.par * 2) {
-      onBallEvent("holed");
-      return;
-    }
 
     placeSmartTarget(hole);
     setMode("sling");
@@ -1283,7 +1333,35 @@ function computeCameraTargets(dt = 0.016) {
     return;
   }
 
-  // 5. BEHIND-THE-BALL PLAY / SLING CAMERA (WITH LIVE ZOOM IN / OUT & CLEAN FLAG SIGHTLINE!)
+  // 5. LIVE SPECTATOR CAMERA WHEN WATCHING A FRIEND'S TURN IN MULTIPLAYER
+  if (typeof mp !== "undefined" && mp?.inRoom && !mp.isMyTurn && mp.turnPlayerId && typeof remoteGolfers !== "undefined") {
+    const tp = mp.turnPlayer;
+    const pPos = remoteGolfers.getPeerPosition(mp.turnPlayerId);
+    if (tp && pPos) {
+      const pGroundY = activeWorld
+        ? activeWorld.getExactMeshY(pPos.x, pPos.z)
+        : sampleTerrain(hole, pPos.x, pPos.z).y;
+      const pY = Math.max(pPos.y, pGroundY + BALL_RADIUS);
+      const pAlt = Math.max(0, pY - pGroundY);
+      const pYaw = Math.atan2(hole.pin.x - pPos.x, -(hole.pin.z - pPos.z));
+      const pDirX = Math.sin(pYaw), pDirZ = -Math.cos(pYaw);
+      const isFly = tp.state === "flight" || pAlt > 1.2;
+      const sBack = (isFly ? 13.5 + pAlt * 0.35 : 11.4) * playZoomScale;
+      const sUp = (isFly ? 4.8 + pAlt * 0.32 : 3.8) * Math.pow(playZoomScale, 0.85);
+      const cx = pPos.x - pDirX * sBack;
+      const cz = pPos.z - pDirZ * sBack;
+      const camG = sampleTerrain(hole, cx, cz).y;
+      desiredCamPos.set(cx, Math.max(pY + sUp, camG + 2.2), cz);
+      desiredCamLook.set(
+        pPos.x + pDirX * (isFly ? 4.0 : 32.0),
+        isFly ? pY + 0.4 : THREE.MathUtils.lerp(pY, sampleTerrain(hole, hole.pin.x, hole.pin.z).y, 0.35),
+        pPos.z + pDirZ * (isFly ? 4.0 : 32.0)
+      );
+      return;
+    }
+  }
+
+  // 6. BEHIND-THE-BALL PLAY / SLING CAMERA (WITH LIVE ZOOM IN / OUT & CLEAN FLAG SIGHTLINE!)
   const isPutting = surf === "green" || distToPin < 22;
   const back = (isPutting ? Math.min(8.6, Math.max(5.4, distToPin * 0.48)) : 10.4) * playZoomScale;
   const up = (isPutting ? 3.25 : 3.05) * Math.pow(playZoomScale, 0.85);
@@ -1674,7 +1752,11 @@ function renderHUD() {
   document.getElementById("hud-club-yds").textContent = club.isPutter
     ? `${pinDistM.toFixed(1)} M PUTT`
     : `${club.carryYds} YD`;
-  document.getElementById("btn-next-hole").textContent = t.btnNextHole;
+  const nextHoleBtn = document.getElementById("btn-next-hole");
+  if (typeof mp === "undefined" || !mp?.inRoom) {
+    nextHoleBtn.disabled = false;
+    nextHoleBtn.textContent = t.btnNextHole;
+  }
   document.getElementById("btn-holed-share").textContent = lang === "th" ? "ดูอันดับ" : "VIEW RANK";
 
   // Shared 9-Club Drawer (on the putting green, restrict to Putter so players never blast a wood/wedge on the green!)
@@ -2491,7 +2573,10 @@ document.getElementById("btn-cam-toggle").addEventListener("click", () => setMod
 
 document.getElementById("btn-prev-hole").addEventListener("click", () => loadHole(currentHoleIdx - 1, "drone"));
 document.getElementById("btn-next-hole-dock").addEventListener("click", () => loadHole(currentHoleIdx + 1, "drone"));
-document.getElementById("btn-next-hole").addEventListener("click", () => loadHole(currentHoleIdx + 1, "sling"));
+document.getElementById("btn-next-hole").addEventListener("click", () => {
+  if (mp?.inRoom && !mp.isHost) return;
+  loadHole(currentHoleIdx + 1, "sling");
+});
 document.getElementById("btn-retry").addEventListener("click", () => loadHole(currentHoleIdx, "sling", { isRetry: true }));
 
 document.getElementById("btn-zoom-in").addEventListener("click", () => adjustCameraZoom(0.84));
@@ -2654,8 +2739,9 @@ function animate() {
   smoothLook.lerp(desiredCamLook, lookK);
   camera.lookAt(smoothLook);
 
-  // Screen-space ball framing guard in Play / Flight modes
-  if (ballMesh.visible && (camMode === "flight" || camMode === "sling")) {
+  // Screen-space ball framing guard in Play / Flight modes (skip when spectating friend's turn!)
+  const isMyPlayCam = !mp?.inRoom || mp.isMyTurn;
+  if (ballMesh.visible && isMyPlayCam && (camMode === "flight" || camMode === "sling")) {
     ballNdcVec.copy(ballMesh.position).project(camera);
     if (camMode === "flight") {
       if (ballNdcVec.z > 1 || Math.abs(ballNdcVec.x) > 0.48 || ballNdcVec.y < -0.42 || ballNdcVec.y > 0.48) {
@@ -2723,13 +2809,22 @@ function getMpErrorMessage(err) {
 
 function mpPlayerStateLabel(p) {
   if (!p.connected) return lang === "th" ? "กำลังเชื่อมต่อใหม่..." : "Reconnecting...";
-  if (p.holed) return lang === "th" ? `ลงหลุมแล้ว (${p.strokes})` : `Holed (${p.strokes})`;
+  if (p.holed) {
+    if (p.strokes > 0) return lang === "th" ? `ลงหลุมแล้ว (${p.strokes})` : `Holed (${p.strokes})`;
+    return lang === "th" ? "รอเริ่มหลุมถัดไป" : "Next hole";
+  }
   if (p.state === "flight") return lang === "th" ? `ลูกกำลังลอย · ช็อต #${p.strokes}` : `In Flight · Shot #${p.strokes}`;
-  if (p.state === "aiming") {
+  const isTurnNow = mp?.room?.phase === "playing" && mp?.room?.turnPlayerId === p.id;
+  if (p.state === "aiming" || mp?.room?.phase === "playing") {
     const d = Number.isFinite(p.distToPinM)
       ? (p.distToPinM < 25 ? ` · ${p.distToPinM.toFixed(1)}m` : ` · ${Math.round(p.distToPinM * YARDS_PER_M)}y`)
       : "";
-    return lang === "th" ? `กำลังตีช็อต #${p.strokes + 1}${d}` : `Playing Shot #${p.strokes + 1}${d}`;
+    if (isTurnNow) {
+      return lang === "th" ? `ถึงตาตี · ช็อต #${p.strokes + 1}${d}` : `Up Now · Shot #${p.strokes + 1}${d}`;
+    }
+    return lang === "th"
+      ? (p.strokes > 0 ? `รอสลับตา · ตีแล้ว ${p.strokes}${d}` : "รอสลับตา")
+      : (p.strokes > 0 ? `Waiting Turn · #${p.strokes}${d}` : "Waiting Turn");
   }
   return lang === "th" ? "พร้อมออกรอบ" : "Ready";
 }
@@ -2885,6 +2980,8 @@ function renderMultiplayerUI() {
     navBadge.classList.add("is-hidden");
     livePill.classList.add("is-hidden");
     holedBox.classList.add("is-hidden");
+    document.getElementById("mp-turn-bar").classList.add("is-hidden");
+    document.getElementById("btn-next-hole").disabled = false;
     return;
   }
 
@@ -2919,11 +3016,21 @@ function renderMultiplayerUI() {
   document.getElementById("mp-lp-count").textContent = `${players.length}/${room.maxPlayers} · ${room.holeId}`;
   document.getElementById("mp-lp-players").innerHTML = players.map((p) => {
     const isMe = p.id === mp.playerId;
-    const scoreTxt = p.holed
-      ? `✓${p.strokes}`
-      : (p.strokes > 0 ? `#${p.strokes}` : (room.phase === "lobby" ? (p.ready || p.isHost ? "READY" : "WAIT") : "TEE"));
+    const isTurn = room.phase === "playing" && !room.holeSummaryOpen && room.turnPlayerId === p.id && !p.holed;
+    let scoreTxt = "TEE";
+    if (p.holed) {
+      scoreTxt = p.strokes > 0 ? `✓${p.strokes}` : "NEXT";
+    } else if (isTurn) {
+      scoreTxt = p.state === "flight" ? `#${p.strokes} FLY` : (isTh ? "กำลังตี" : "TURN");
+    } else if (p.strokes > 0) {
+      scoreTxt = `#${p.strokes}`;
+    } else if (room.phase === "lobby") {
+      scoreTxt = p.ready || p.isHost ? "READY" : "WAIT";
+    } else {
+      scoreTxt = isTh ? "รอตา" : "WAIT";
+    }
     const diffTxt = p.holesDone > 0 ? ` ${formatToPar(p.totalDiff)}` : "";
-    return `<span class="sp-mp-lp-chip ${isMe ? "is-self" : ""}"><i style="background:${p.colorHex}"></i><span>${escapeHtml(p.name)}</span><b>${scoreTxt}</b>${diffTxt ? `<small>${diffTxt}</small>` : ""}</span>`;
+    return `<span class="sp-mp-lp-chip ${isMe ? "is-self" : ""} ${isTurn ? "is-turn" : ""}"><i style="background:${p.colorHex}"></i><span>${escapeHtml(p.name)}</span><b>${scoreTxt}</b>${diffTxt ? `<small>${diffTxt}</small>` : ""}</span>`;
   }).join("");
 
   // Update Active Room Modal
@@ -3013,19 +3120,62 @@ function renderMultiplayerUI() {
   const pickHoleBtn = document.getElementById("btn-mp-pick-hole");
   pickHoleBtn.classList.toggle("is-hidden", !mp.isHost);
 
-  // Holed-bar room summary (when player holed out in multiplayer)
-  if (!document.getElementById("holed-bar").classList.contains("is-hidden")) {
+  // Synchronized Hole Summary: ONLY opens when ALL players in the room have finished the hole!
+  const holedBar = document.getElementById("holed-bar");
+  const nextHoleBtn = document.getElementById("btn-next-hole");
+  if (room.phase === "playing" && room.holeSummaryOpen) {
+    const hole = getHole();
+    const nextHole = HOLES_27[(currentHoleIdx + 1) % HOLES_27.length];
+    document.getElementById("sling-stage").classList.add("is-hidden");
+    document.getElementById("mp-turn-bar").classList.add("is-hidden");
+    holedBar.classList.remove("is-hidden");
+    document.getElementById("hb-badge").textContent = isTh
+      ? `สรุปหลุม ${hole.id}`
+      : `HOLE ${hole.id} SUMMARY`;
+    document.getElementById("hb-meta").textContent = isTh
+      ? `PAR ${hole.par} · ลงหลุมครบทุกคนแล้ว (${players.length}/${players.length})`
+      : `PAR ${hole.par} · ALL PLAYERS FINISHED (${players.length}/${players.length})`;
+
+    const ranked = [...players].sort((a, b) => {
+      const aFin = a.strokes > 0 ? a.strokes : 999;
+      const bFin = b.strokes > 0 ? b.strokes : 999;
+      if (aFin !== bFin) return aFin - bFin;
+      return (a.totalDiff || 0) - (b.totalDiff || 0);
+    });
     holedBox.classList.remove("is-hidden");
-    holedBox.innerHTML = players.map((p) => `
-      <div class="sp-mp-hb-row">
-        <span class="sp-mp-hb-left">
-          <i style="background:${p.colorHex}"></i>
-          <span>${escapeHtml(p.name)}${p.id === mp.playerId ? (isTh ? " (คุณ)" : " (You)") : ""}</span>
-        </span>
-        <span class="sp-mp-hb-stat ${p.holed ? "" : "is-wait"}">${p.holed ? `${p.strokes} (${formatToPar(p.strokes - getHole().par)})` : mpPlayerStateLabel(p)}</span>
-      </div>
-    `).join("");
+    holedBox.innerHTML = ranked.map((p, idx) => {
+      const hasScore = p.strokes > 0;
+      const holeScoreTxt = hasScore
+        ? `${p.strokes} (${formatToPar(p.strokes - hole.par)})`
+        : (isTh ? "รอหลุมถัดไป" : "Next hole");
+      const totalTxt = p.holesDone > 0
+        ? ` · ${isTh ? "รวม" : "Tot"} ${formatToPar(p.totalDiff)}`
+        : "";
+      return `
+        <div class="sp-mp-hb-row">
+          <span class="sp-mp-hb-left">
+            <span style="opacity:.55;font-variant-numeric:tabular-nums;min-width:16px">${idx + 1}.</span>
+            <i style="background:${p.colorHex}"></i>
+            <span>${escapeHtml(p.name)}${p.id === mp.playerId ? (isTh ? " (คุณ)" : " (You)") : ""}</span>
+          </span>
+          <span class="sp-mp-hb-stat ${hasScore ? "" : "is-wait"}">${holeScoreTxt}${totalTxt}</span>
+        </div>
+      `;
+    }).join("");
+
+    if (mp.isHost) {
+      nextHoleBtn.disabled = false;
+      nextHoleBtn.textContent = isTh
+        ? `ไปหลุมถัดไปพร้อมกัน (${nextHole.id}) →`
+        : `Next Hole Together (${nextHole.id}) →`;
+    } else {
+      nextHoleBtn.disabled = true;
+      nextHoleBtn.textContent = isTh
+        ? "รอ Host ไปหลุมถัดไป..."
+        : "Waiting for Host...";
+    }
   } else {
+    holedBar.classList.add("is-hidden");
     holedBox.classList.add("is-hidden");
   }
 }
@@ -3035,7 +3185,10 @@ const mp = new MultiplayerClient({
   onRoomState: (room) => {
     if (!room) {
       remoteGolfers.disposeAll();
+      syncSlingConfig();
+      updateBallGuide();
       renderMultiplayerUI();
+      renderHUD();
       return;
     }
     const hole = getHole();
@@ -3054,6 +3207,8 @@ const mp = new MultiplayerClient({
       }
     }
     remoteGolfers.syncRoomPlayers(room, mp.playerId, getHole());
+    syncSlingConfig();
+    updateBallGuide();
     renderMultiplayerUI();
     renderHUD();
   },
@@ -3063,9 +3218,43 @@ const mp = new MultiplayerClient({
       const clubTxt = ev.clubName ? ` · ${ev.clubName}` : "";
       showCallout(ev.name, `${lang === "th" ? "ตีช็อต" : "SHOT"} #${ev.strokes}${clubTxt}`, 1400);
     }
+    syncSlingConfig();
   },
   onBallPos: (ev) => {
     remoteGolfers.onPeerBallPos(ev);
+  },
+  onTurnChange: (ev) => {
+    syncSlingConfig();
+    updateBallGuide();
+    renderMultiplayerUI();
+    if (ev.turnPlayerId === mp.playerId) {
+      slingLookBiasY = 0;
+      audio.playLobbyChime("ready");
+      showCallout(
+        lang === "th" ? "ตาคุณตี!" : "YOUR TURN!",
+        `${lang === "th" ? "ช็อตที่" : "SHOT"} #${strokesOnHole + 1}`,
+        1900
+      );
+    } else {
+      showMpToast(
+        lang === "th" ? `สลับตา · ตาของ ${ev.name}` : `Turn · ${ev.name}`,
+        ev.colorHex || "#38D9FF",
+        2200
+      );
+    }
+  },
+  onHoleComplete: (ev) => {
+    audio.playLobbyChime("start");
+    hideCallout();
+    showMpToast(
+      lang === "th" ? `ลงหลุมครบทุกคนแล้ว · สรุปหลุม ${ev.holeId}` : `All finished · Hole ${ev.holeId} summary`,
+      "#D2FA28",
+      2600
+    );
+    syncSlingConfig();
+    updateBallGuide();
+    renderMultiplayerUI();
+    renderHUD();
   },
   onHoleSync: (ev) => {
     const idx = HOLES_27.findIndex((h) => h.id === ev.holeId);
@@ -3074,18 +3263,40 @@ const mp = new MultiplayerClient({
         windMph = ev.windMph;
         windAngleDeg = ev.windAngleDeg ?? 0;
       }
+      if (mp.room) {
+        mp.room.holeId = ev.holeId;
+        mp.room.holeSummaryOpen = false;
+        if (ev.turnPlayerId) mp.room.turnPlayerId = ev.turnPlayerId;
+      }
       document.getElementById("mp-modal").classList.add("is-hidden");
       document.getElementById("map-modal").classList.add("is-hidden");
-      loadHole(idx, ev.targetMode === "sling" ? "sling" : "drone", { fromSync: true });
+      const wantMode = ev.targetMode === "sling" ? "sling" : "drone";
+      if (getHole().id !== ev.holeId || camMode !== wantMode || strokesOnHole > 0 || isHoledOut) {
+        loadHole(idx, wantMode, { fromSync: true });
+      }
+      const turnP = mp.turnPlayer;
+      const turnNote = turnP
+        ? (turnP.id === mp.playerId
+            ? (lang === "th" ? "ตาคุณตีคนแรก!" : "You tee off first!")
+            : (lang === "th" ? `ตาของ ${turnP.name}` : `${turnP.name}'s turn`))
+        : `${ev.by || "HOST"}`;
       showCallout(
-        lang === "th" ? `เปลี่ยนหลุมทั้งห้อง · ${ev.holeId}` : `ROOM SYNC · ${ev.holeId}`,
-        `${ev.by || "HOST"}`,
-        1900
+        lang === "th" ? `หลุมถัดไป · ${ev.holeId}` : `NEXT HOLE · ${ev.holeId}`,
+        turnNote,
+        2100
       );
+      syncSlingConfig();
+      updateBallGuide();
+      renderMultiplayerUI();
     }
   },
   onStartPlay: (ev) => {
     const idx = HOLES_27.findIndex((h) => h.id === ev.holeId);
+    if (mp.room) {
+      mp.room.phase = "playing";
+      mp.room.holeSummaryOpen = false;
+      if (ev.turnPlayerId) mp.room.turnPlayerId = ev.turnPlayerId;
+    }
     document.getElementById("mp-modal").classList.add("is-hidden");
     document.getElementById("map-modal").classList.add("is-hidden");
     if (idx >= 0 && getHole().id !== ev.holeId) {
@@ -3096,11 +3307,23 @@ const mp = new MultiplayerClient({
     const hole = getHole();
     mp.sendBallPosThrottled(hole.id, physics.pos, physics.getDistanceToPinM(hole), "aiming", true);
     audio.playLobbyChime("start");
-    showCallout(
-      lang === "th" ? "เริ่มออกรอบพร้อมกัน!" : "SIMULTANEOUS TEE OFF!",
-      `HOLE ${hole.id}`,
-      1800
-    );
+    syncSlingConfig();
+    updateBallGuide();
+    renderMultiplayerUI();
+    const firstP = mp.turnPlayer;
+    if (ev.turnPlayerId === mp.playerId || !firstP) {
+      showCallout(
+        lang === "th" ? "เริ่มออกรอบ · ตาคุณตีคนแรก!" : "TEE OFF · YOUR TURN FIRST!",
+        `HOLE ${hole.id}`,
+        2000
+      );
+    } else {
+      showCallout(
+        lang === "th" ? `เริ่มออกรอบ · ตาของ ${firstP.name}` : `TEE OFF · ${firstP.name}'S TURN`,
+        `HOLE ${hole.id}`,
+        2000
+      );
+    }
   },
   onPlayerEvent: (ev) => {
     if (ev.kind === "join") {

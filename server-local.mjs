@@ -113,10 +113,53 @@ function serializeRoom(room) {
     windMph: room.windMph,
     windAngleDeg: room.windAngleDeg,
     phase: room.phase,
+    turnPlayerId: room.turnPlayerId || null,
+    holeSummaryOpen: Boolean(room.holeSummaryOpen),
     maxPlayers: room.maxPlayers,
     players,
     serverTs: Date.now(),
   };
+}
+
+function advanceLocalTurn(room, afterPlayerId = null) {
+  const ordered = [...room.players.values()].sort((a, b) => a.slot - b.slot);
+  if (ordered.length === 0) {
+    room.turnPlayerId = null;
+    room.holeSummaryOpen = false;
+    return { allHoled: false, nextTurnId: null };
+  }
+  const remaining = ordered.filter((p) => !p.holed);
+  if (remaining.length === 0) {
+    room.turnPlayerId = null;
+    room.holeSummaryOpen = true;
+    return { allHoled: true, nextTurnId: null };
+  }
+  room.holeSummaryOpen = false;
+  if (!afterPlayerId) {
+    room.turnPlayerId = remaining[0].id;
+    return { allHoled: false, nextTurnId: room.turnPlayerId };
+  }
+  const curIdx = ordered.findIndex((p) => p.id === afterPlayerId);
+  if (curIdx < 0) {
+    room.turnPlayerId = remaining[0].id;
+    return { allHoled: false, nextTurnId: room.turnPlayerId };
+  }
+  for (let step = 1; step <= ordered.length; step++) {
+    const cand = ordered[(curIdx + step) % ordered.length];
+    if (cand && !cand.holed) {
+      room.turnPlayerId = cand.id;
+      return { allHoled: false, nextTurnId: cand.id };
+    }
+  }
+  room.turnPlayerId = remaining[0].id;
+  return { allHoled: false, nextTurnId: room.turnPlayerId };
+}
+
+function ensureLocalTurn(room) {
+  if (room.phase !== "playing") return;
+  const cur = room.turnPlayerId ? room.players.get(room.turnPlayerId) : null;
+  if (cur && !cur.holed) return;
+  advanceLocalTurn(room, room.turnPlayerId);
 }
 
 function sendSse(res, eventName, data) {
@@ -173,6 +216,7 @@ function removePlayerFromRoom(room, playerId, reason = "left") {
     const nextHost = [...room.players.values()].sort((a, b) => a.joinedAt - b.joinedAt)[0];
     if (nextHost) room.hostId = nextHost.id;
   }
+  ensureLocalTurn(room);
 
   broadcast(room, "player_event", {
     kind: "leave",
@@ -181,6 +225,7 @@ function removePlayerFromRoom(room, playerId, reason = "left") {
     reason,
     ts: Date.now(),
   });
+  if (room.holeSummaryOpen) broadcast(room, "hole_complete", { holeId: room.holeId, ts: Date.now() });
   broadcastRoomState(room);
 }
 
@@ -372,6 +417,8 @@ async function handleApi(req, res, url) {
       windMph,
       windAngleDeg,
       phase: "lobby",
+      turnPlayerId: playerId,
+      holeSummaryOpen: false,
       createdAt: Date.now(),
       updatedAt: Date.now(),
       players: new Map(),
@@ -418,7 +465,19 @@ async function handleApi(req, res, url) {
     const slot = allocSlot(room);
     const name = sanitizeName(body.name, `Player ${slot + 1}`);
     const player = createPlayerObj(playerId, name, slot, room.holeId, false);
+    if (room.phase === "playing") {
+      if (room.holeSummaryOpen) {
+        player.holed = true;
+        player.state = "ready";
+        player.strokes = 0;
+      } else {
+        player.state = "aiming";
+      }
+    }
     room.players.set(playerId, player);
+    if (room.phase === "playing" && !room.holeSummaryOpen) {
+      ensureLocalTurn(room);
+    }
     console.log(`[mp] JOIN ${code} player="${name}" (${room.players.size}/${room.maxPlayers})`);
 
     broadcast(room, "player_event", {
@@ -575,25 +634,33 @@ async function handleApi(req, res, url) {
       case "start_play": {
         if (room.hostId === playerId) {
           room.phase = "playing";
+          room.holeSummaryOpen = false;
           if (typeof payload.holeId === "string" && /^[CAB][1-9]$/.test(payload.holeId)) {
             room.holeId = payload.holeId;
           }
           for (const pl of room.players.values()) {
             pl.holeId = room.holeId;
             pl.ready = true;
-            if (pl.state === "ready") pl.state = "aiming";
+            pl.strokes = 0;
+            pl.holed = false;
+            pl.ball = null;
+            pl.distToPinM = null;
+            pl.state = "aiming";
           }
-          console.log(`[mp] START ${code} hole=${room.holeId} players=${room.players.size}`);
+          advanceLocalTurn(room, null);
+          console.log(`[mp] START ${code} hole=${room.holeId} players=${room.players.size} turn=${room.turnPlayerId}`);
           broadcast(room, "start_play", {
             holeId: room.holeId,
             windMph: room.windMph,
             windAngleDeg: room.windAngleDeg,
+            turnPlayerId: room.turnPlayerId,
             by: player.name,
             ts: Date.now(),
           });
           broadcastRoomState(room);
         } else {
           player.state = "aiming";
+          ensureLocalTurn(room);
           broadcastRoomState(room);
         }
         sendJson(res, 200, { ok: true });
@@ -607,6 +674,7 @@ async function handleApi(req, res, url) {
         }
         const nextHoleId = typeof payload.holeId === "string" && /^[CAB][1-9]$/.test(payload.holeId) ? payload.holeId : room.holeId;
         room.holeId = nextHoleId;
+        room.holeSummaryOpen = false;
         if (Number.isFinite(Number(payload.windMph))) room.windMph = Math.max(0, Math.min(45, Number(payload.windMph)));
         if (Number.isFinite(Number(payload.windAngleDeg))) room.windAngleDeg = ((Number(payload.windAngleDeg) % 360) + 360) % 360;
         const targetMode = payload.targetMode === "sling" ? "sling" : "drone";
@@ -619,10 +687,12 @@ async function handleApi(req, res, url) {
           pl.ball = null;
           pl.distToPinM = null;
         }
+        advanceLocalTurn(room, null);
         broadcast(room, "hole_sync", {
           holeId: nextHoleId,
           windMph: room.windMph,
           windAngleDeg: room.windAngleDeg,
+          turnPlayerId: room.turnPlayerId,
           targetMode,
           by: player.name,
           ts: Date.now(),
@@ -643,6 +713,10 @@ async function handleApi(req, res, url) {
       }
 
       case "shot_start": {
+        if (room.phase === "playing" && room.turnPlayerId && room.turnPlayerId !== playerId) {
+          sendJson(res, 409, { ok: false, error: "NOT_YOUR_TURN", turnPlayerId: room.turnPlayerId });
+          return;
+        }
         player.holeId = typeof payload.holeId === "string" ? payload.holeId : room.holeId;
         player.strokes = Math.max(1, Number(payload.strokes) || player.strokes + 1);
         player.holed = false;
@@ -672,6 +746,10 @@ async function handleApi(req, res, url) {
       }
 
       case "ball_pos": {
+        if (payload.state === "flight" && player.state !== "flight") {
+          sendJson(res, 200, { ok: true, ignored: "stale_flight" });
+          return;
+        }
         if (Number.isFinite(payload.x) && Number.isFinite(payload.z)) {
           player.ball = {
             x: Number(payload.x),
@@ -706,6 +784,8 @@ async function handleApi(req, res, url) {
             z: Number(payload.ball.z),
           };
         }
+        const turnRes = advanceLocalTurn(room, playerId);
+        const nextP = turnRes.nextTurnId ? room.players.get(turnRes.nextTurnId) : null;
         broadcast(room, "ball_pos", {
           playerId,
           holeId: player.holeId,
@@ -717,8 +797,11 @@ async function handleApi(req, res, url) {
           settled: true,
           ts: Date.now(),
         }, playerId);
+        if (nextP) {
+          broadcast(room, "turn_change", { turnPlayerId: nextP.id, name: nextP.name, colorHex: nextP.colorHex, strokes: nextP.strokes, ts: Date.now() });
+        }
         broadcastRoomState(room);
-        sendJson(res, 200, { ok: true });
+        sendJson(res, 200, { ok: true, turnPlayerId: room.turnPlayerId });
         return;
       }
 
@@ -732,6 +815,8 @@ async function handleApi(req, res, url) {
             z: Number(payload.ball.z),
           };
         }
+        const turnRes = advanceLocalTurn(room, playerId);
+        const nextP = turnRes.nextTurnId ? room.players.get(turnRes.nextTurnId) : null;
         broadcast(room, "player_event", {
           kind: "water",
           playerId,
@@ -740,8 +825,11 @@ async function handleApi(req, res, url) {
           strokes: player.strokes,
           ts: Date.now(),
         }, playerId);
+        if (nextP) {
+          broadcast(room, "turn_change", { turnPlayerId: nextP.id, name: nextP.name, colorHex: nextP.colorHex, strokes: nextP.strokes, ts: Date.now() });
+        }
         broadcastRoomState(room);
-        sendJson(res, 200, { ok: true });
+        sendJson(res, 200, { ok: true, turnPlayerId: room.turnPlayerId });
         return;
       }
 
@@ -763,6 +851,7 @@ async function handleApi(req, res, url) {
         }
         player.scores[holeId] = { strokes, par };
         recomputePlayerTotals(player);
+        const turnRes = advanceLocalTurn(room, playerId);
 
         broadcast(room, "player_event", {
           kind: "holed",
@@ -775,8 +864,14 @@ async function handleApi(req, res, url) {
           badge: String(payload.badge || "").slice(0, 24),
           ts: Date.now(),
         }, playerId);
+        if (turnRes.allHoled) {
+          broadcast(room, "hole_complete", { holeId, ts: Date.now() });
+        } else if (turnRes.nextTurnId && room.players.has(turnRes.nextTurnId)) {
+          const nextP = room.players.get(turnRes.nextTurnId);
+          broadcast(room, "turn_change", { turnPlayerId: nextP.id, name: nextP.name, colorHex: nextP.colorHex, strokes: nextP.strokes, ts: Date.now() });
+        }
         broadcastRoomState(room);
-        sendJson(res, 200, { ok: true });
+        sendJson(res, 200, { ok: true, allHoled: turnRes.allHoled, turnPlayerId: room.turnPlayerId });
         return;
       }
 

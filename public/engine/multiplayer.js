@@ -35,6 +35,7 @@ export class MultiplayerClient {
     this._lastBallPostMs = 0;
     this._lastEventAt = 0;
     this._resyncTimer = null;
+    this._pendingTurnEnd = false;
     this._boundUnload = () => this._beaconLeave();
     window.addEventListener("pagehide", this._boundUnload);
   }
@@ -55,6 +56,27 @@ export class MultiplayerClient {
   get peers() {
     if (!this.inRoom) return [];
     return this.room.players.filter((p) => p.id !== this.playerId);
+  }
+
+  get turnPlayerId() {
+    return this.inRoom ? (this.room.turnPlayerId || null) : null;
+  }
+
+  get turnPlayer() {
+    if (!this.inRoom || !this.room.turnPlayerId) return null;
+    return this.room.players.find((p) => p.id === this.room.turnPlayerId) || null;
+  }
+
+  get isMyTurn() {
+    if (!this.inRoom) return true;
+    if (this.room.holeSummaryOpen) return false;
+    if (this._pendingTurnEnd) return false;
+    if (!this.room.turnPlayerId) return true;
+    return this.room.turnPlayerId === this.playerId;
+  }
+
+  get holeSummaryOpen() {
+    return Boolean(this.inRoom && this.room.holeSummaryOpen);
   }
 
   async _post(endpoint, body) {
@@ -155,6 +177,7 @@ export class MultiplayerClient {
     es.addEventListener("room_state", (ev) => {
       try {
         this._lastEventAt = Date.now();
+        this._pendingTurnEnd = false;
         this.room = JSON.parse(ev.data);
         this.connected = true;
         this.handlers.onRoomState?.(this.room);
@@ -193,6 +216,32 @@ export class MultiplayerClient {
       try {
         this._lastEventAt = Date.now();
         this.handlers.onPlayerEvent?.(JSON.parse(ev.data));
+      } catch {}
+    });
+
+    es.addEventListener("turn_change", (ev) => {
+      try {
+        this._lastEventAt = Date.now();
+        this._pendingTurnEnd = false;
+        const data = JSON.parse(ev.data);
+        if (this.room && data?.turnPlayerId) {
+          this.room.turnPlayerId = data.turnPlayerId;
+          this.room.holeSummaryOpen = false;
+        }
+        this.handlers.onTurnChange?.(data);
+      } catch {}
+    });
+
+    es.addEventListener("hole_complete", (ev) => {
+      try {
+        this._lastEventAt = Date.now();
+        this._pendingTurnEnd = false;
+        const data = JSON.parse(ev.data);
+        if (this.room) {
+          this.room.holeSummaryOpen = true;
+          this.room.turnPlayerId = null;
+        }
+        this.handlers.onHoleComplete?.(data);
       } catch {}
     });
 
@@ -257,16 +306,32 @@ export class MultiplayerClient {
   }
 
   async sendAction(type, payload = {}) {
-    if (!this.roomCode || !this.playerId) return;
+    if (!this.roomCode || !this.playerId) return null;
+    const endsTurn =
+      type === "holed" ||
+      ((type === "shot_settled" || type === "water") && this.peers.some((p) => !p.holed));
+    if (endsTurn) this._pendingTurnEnd = true;
     try {
-      await this._post("/api/mp/action", {
+      const res = await this._post("/api/mp/action", {
         code: this.roomCode,
         playerId: this.playerId,
         type,
         payload,
       });
+      this._pendingTurnEnd = false;
+      if (this.room && res && ("turnPlayerId" in res || "allHoled" in res)) {
+        if ("turnPlayerId" in res) this.room.turnPlayerId = res.turnPlayerId;
+        if (res.allHoled) {
+          this.room.holeSummaryOpen = true;
+          this.room.turnPlayerId = null;
+        }
+        this.handlers.onRoomState?.(this.room);
+      }
+      return res;
     } catch {
-      // Transient drop handled by SSE reconnect
+      this._pendingTurnEnd = false;
+      if (this.room) this.handlers.onRoomState?.(this.room);
+      return null;
     }
   }
 
@@ -289,6 +354,7 @@ export class MultiplayerClient {
     const code = this.roomCode;
     const pid = this.playerId;
     this._closeStream();
+    this._pendingTurnEnd = false;
     this.roomCode = null;
     this.playerId = null;
     this.room = null;
@@ -470,6 +536,12 @@ export class RemoteGolfers3D {
       entry.trailGeo.setFromPoints([]);
       entry.trailLine.visible = false;
     }
+  }
+
+  getPeerPosition(playerId) {
+    const entry = this.peers.get(playerId);
+    if (!entry || !entry.hasPos) return null;
+    return entry.curPos;
   }
 
   clearAllTrails() {

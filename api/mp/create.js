@@ -68,6 +68,8 @@ export async function POST(request) {
       windMph,
       windAngleDeg,
       phase: "lobby",
+      turnPlayerId: playerId,
+      holeSummaryOpen: false,
       createdAt: now,
       updatedAt: now,
     };
