@@ -1933,29 +1933,28 @@ function render27HoleModal(resetFocus = false) {
       ${nodesHtml}
     `;
 
-    const selectOrOpenHole = (hid, courseCode) => {
+    const selectOrOpenHole = (hid) => {
       if (Date.now() - Number(vp.dataset.justDragged || 0) < 180) return;
       // Clear any residual hover so touch taps never leave two holes glowing simultaneously!
       owHoverHoleId = null;
       owHoverCourse = null;
-      if (hid === owSelectedHoleId && owFocusMode !== "ALL") {
+      // 2nd tap on already-previewed hole opens it immediately; 1st tap only highlights + previews dock with ZERO jump-zoom!
+      if (hid === owSelectedHoleId) {
         const idx = HOLES_27.findIndex((h) => h.id === hid);
         document.getElementById("map-modal").classList.add("is-hidden");
         if (idx >= 0) loadHole(idx, "drone");
         return;
       }
       updateOverworldDock(hid);
-      if (owFocusMode === "ALL") focusOverworldMode(courseCode);
     };
 
     // Mouse-only hover prevents stuck ghost hover states & text flicker on iOS/Android touch taps
     world.querySelectorAll(".gc-ow-hole-g").forEach((g) => {
       const hid = g.dataset.hid;
-      const c = g.dataset.course;
       const hit = g.querySelector(".gc-ow-hole-hit");
       hit.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") setOverworldHover(hid, null); });
       hit.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && owHoverHoleId === hid) setOverworldHover(null, null); });
-      hit.addEventListener("click", () => selectOrOpenHole(hid, c));
+      hit.addEventListener("click", () => selectOrOpenHole(hid));
     });
 
     world.querySelectorAll(".gc-ow-zone").forEach((btn) => {
@@ -1972,10 +1971,9 @@ function render27HoleModal(resetFocus = false) {
 
     world.querySelectorAll(".gc-ow-node").forEach((btn) => {
       const hid = btn.dataset.hid;
-      const c = btn.dataset.course;
       btn.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") setOverworldHover(hid, null); });
       btn.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && owHoverHoleId === hid) setOverworldHover(null, null); });
-      btn.addEventListener("click", () => selectOrOpenHole(hid, c));
+      btn.addEventListener("click", () => selectOrOpenHole(hid));
     });
   } else {
     // Fast in-place score badge refresh without nuking DOM or flashing map image

@@ -51,8 +51,9 @@ html, body {
 }
 
 .is-hidden { display: none !important; }
-button, input, a { font-family: inherit; }
+button, input, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid var(--volt); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
 
 /* Custom subtle dark-forest scrollbars */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -946,6 +947,7 @@ body[data-mode="flight"] .sp-topbar {
 .gc-ow-viewport {
   position: relative; flex: 1; min-height: 280px; overflow: hidden;
   background: #07110a; cursor: grab; touch-action: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .gc-ow-viewport.is-panning { cursor: grabbing; }
 .gc-ow-hud-tl {
@@ -991,6 +993,7 @@ body[data-mode="flight"] .sp-topbar {
   pointer-events: auto; cursor: pointer;
   fill: rgba(255, 255, 255, 0);
   stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round;
+  -webkit-tap-highlight-color: transparent; outline: none;
   transition: fill 0.16s ease, stroke 0.16s ease, stroke-width 0.16s ease, opacity 0.18s ease, filter 0.16s ease;
 }
 .gc-ow-hole-g.course-C .gc-ow-hole-hit { stroke: rgba(244, 200, 86, 0.36); }
@@ -1061,9 +1064,15 @@ body[data-mode="flight"] .sp-topbar {
   display: flex; flex-direction: column; gap: 2px; transition: opacity 0.2s ease, background 0.16s ease;
   -webkit-font-smoothing: antialiased; backface-visibility: hidden;
 }
-.gc-ow-zone:hover, .gc-ow-zone.is-hovered {
+.gc-ow-zone.is-hovered {
   background: rgba(18, 34, 22, 0.90);
   box-shadow: 0 0 0 1.5px rgba(210, 250, 40, 0.45), 0 10px 26px rgba(0, 0, 0, 0.48);
+}
+@media (hover: hover) {
+  .gc-ow-zone:hover {
+    background: rgba(18, 34, 22, 0.90);
+    box-shadow: 0 0 0 1.5px rgba(210, 250, 40, 0.45), 0 10px 26px rgba(0, 0, 0, 0.48);
+  }
 }
 .gc-ow-zone strong { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .gc-ow-zone span { font-size: 10.5px; color: var(--text-sec); white-space: nowrap; }
