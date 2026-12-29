@@ -349,11 +349,11 @@ body[data-mode="flight"] .sp-right-rail {
 }
 .sp-wind-main span { font-size: 13px; font-weight: 400; color: var(--text-sec); }
 
-.sp-subgrid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.sp-subgrid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.sp-subgrid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sp-subgrid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .sp-subtile {
-  padding: 10px 11px; border-radius: var(--radius-tile);
-  background: var(--glass-tile); border: none;
+  padding: 10px 10px; border-radius: var(--radius-tile);
+  background: var(--glass-tile); border: none; min-width: 0;
   display: flex; flex-direction: column; gap: 4px;
 }
 .sp-st-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
@@ -385,18 +385,20 @@ body[data-mode="flight"] .sp-right-rail {
 }
 
 /* HOLE TELEMETRY 2x2 GRID */
-.sp-stat-grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; }
-.sp-mini-stat { display: flex; align-items: center; gap: 9px; }
+.sp-stat-grid-2x2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 6px; }
+.sp-mini-stat { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sp-mini-stat > div { min-width: 0; }
 .sp-ms-ico {
-  width: 32px; height: 32px; border-radius: 11px; flex-shrink: 0;
+  width: 30px; height: 30px; border-radius: 10px; flex-shrink: 0;
   background: var(--glass-tile); border: none;
   display: grid; place-items: center; color: var(--text-sec);
 }
 .sp-ms-ico svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.sp-ms-lbl { display: block; font-size: 10px; color: var(--text-mut); margin-bottom: 1px; }
+.sp-ms-lbl { display: block; font-size: 10px; color: var(--text-mut); margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-mini-stat strong {
-  font-family: var(--font-apple-num); font-size: 14.5px; font-weight: 500;
+  display: block; font-family: var(--font-apple-num); font-size: 13.5px; font-weight: 500;
   font-variant-numeric: tabular-nums; color: var(--text-pri);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
 /* SHOT DISPERSION VERTICAL TELEMETRY HISTOGRAM */
@@ -413,8 +415,9 @@ body[data-mode="flight"] .sp-right-rail {
 .sp-db.left { background: var(--live-red); }
 .sp-db.right { background: var(--amber); }
 
-.sp-disp-legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.sp-dl-lbl { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--text-mut); margin-bottom: 2px; }
+.sp-disp-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.sp-disp-legend > div { min-width: 0; }
+.sp-dl-lbl { display: flex; align-items: center; gap: 4px; font-size: 9.5px; color: var(--text-mut); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-dot { width: 5px; height: 9px; border-radius: 3px; display: inline-block; }
 .sp-dot.red { background: var(--live-red); }
 .sp-dot.volt { background: var(--volt); }
@@ -1156,20 +1159,64 @@ body[data-mode="flight"] .sp-topbar {
 .sp-btn-glass { background: rgba(255, 255, 255, 0.075); color: var(--text-pri); border: none; }
 .sp-btn-glass:hover { background: rgba(255, 255, 255, 0.13); }
 
-/* Compact Laptop Protection (1080..1280px) — keeps rails & dock 100% crisp with zero wrap/crop! */
-@media (max-width: 1280px) and (min-width: 1080px) {
-  .sp-left-rail, .sp-right-rail { width: 244px; }
+/* Compact Desktop / Laptop (1024..1280px) — keeps both rails & dock 100% crisp with zero crop! */
+@media (max-width: 1280px) and (min-width: 1024px) {
+  .sp-left-rail, .sp-right-rail { width: 242px; gap: 10px; }
   .sp-left-rail { left: 12px; }
   .sp-right-rail { right: 12px; }
   .sp-topbar { left: 12px; right: 12px; }
+  .sp-glass-card { padding: 13px 14px; gap: 9px; }
+  .sp-venue-title { font-size: 28px; }
+  .sp-wind-main strong { font-size: 34px; }
+  .sp-subtile { padding: 8px 9px; }
+  .sp-subtile strong { font-size: 16px; }
   .sp-bottom-dock { gap: 10px; }
   .sp-cam-btn { padding: 0 10px; font-size: 11.5px; }
 }
 
+/* Split-Screen Desktop / IDE Browser Pane / Landscape Tablet (760..1023px) — KEEP BOTH RAILS VISIBLE! */
+@media (max-width: 1023px) and (min-width: 760px) {
+  .sp-topbar { left: 10px; right: 10px; top: 12px; gap: 8px; }
+  .sp-nav-btn { height: 34px; padding: 0 11px; font-size: 11.5px; gap: 5px; }
+  .sp-book-pill { height: 34px; padding: 0 11px; font-size: 11px; }
+  .sp-icon-pill { width: 34px; height: 34px; font-size: 11px; }
+  .sp-left-rail, .sp-right-rail {
+    top: 64px; bottom: 82px; width: 214px; gap: 8px;
+  }
+  .sp-left-rail { left: 10px; }
+  .sp-right-rail { right: 10px; }
+  .sp-venue-title { font-size: 24px; }
+  .sp-venue-meta { font-size: 10.5px; gap: 5px; }
+  .sp-glass-card { padding: 11px 12px; gap: 8px; border-radius: 18px; }
+  .sp-card-title { font-size: 12px; gap: 5px; }
+  .sp-wind-main strong { font-size: 30px; }
+  .sp-wind-main span { font-size: 11.5px; }
+  .sp-subtile { padding: 7px 8px; }
+  .sp-subtile strong { font-size: 14.5px; }
+  .sp-st-ico { width: 20px; height: 20px; }
+  .sp-ai-card { padding-bottom: 48px; min-height: 152px; }
+  .sp-ai-copy { font-size: 11.5px; line-height: 1.42; }
+  .sp-ai-ball-arc { height: 56px; }
+  .sp-ms-ico { width: 24px; height: 24px; border-radius: 8px; }
+  .sp-mini-stat { gap: 6px; }
+  .sp-mini-stat strong { font-size: 12px; }
+  .sp-ms-lbl { font-size: 9px; }
+  .sp-disp-bars { height: 34px; gap: 2px; }
+  .sp-disp-legend strong { font-size: 12.5px; }
+  .sp-club-select-pill { padding: 5px 9px; font-size: 11px; }
+  .sp-club-render { width: 42px; height: 38px; }
+  .sp-bottom-dock { gap: 8px; bottom: 12px; }
+  .sp-cam-btn { height: 34px; padding: 0 8px; font-size: 11px; }
+  .sp-hole-hub { gap: 6px; padding: 4px 6px; }
+  .sp-hh-core { width: 52px; height: 52px; margin: -6px 0; }
+  .sp-hh-core strong { font-size: 17px; }
+  .sp-volt-cta { height: 40px; padding: 0 14px; font-size: 11.5px; }
+}
+
 /* ============================================================================
-   RESPONSIVE: MOBILE & TABLET (< 1080px) — UNOBSTRUCTED 3D MAP + SLIDE-UP SHEET
+   RESPONSIVE: MOBILE PORTRAIT (< 760px) — UNOBSTRUCTED 3D MAP + SLIDE-UP SHEET
    ============================================================================ */
-@media (max-width: 1079px) {
+@media (max-width: 759px) {
   .sp-mobile-only { display: inline-flex; }
   .sp-topbar {
     top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px;
