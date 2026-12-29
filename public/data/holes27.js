@@ -122,6 +122,14 @@ export const COURSES_META = {
  * paired with satellite-traced dogleg bend, elevation change (SRTM-calibrated), water hazards,
  * and estate map position [mx, my] (normalized 0..1 matching Google Maps satellite image!).
  */
+// Exact satellite-measured Tee->Green true compass bearings (degrees, 0=N, 90=E, 180=S, 270=W)
+// Sourced 1:1 from real_27holes_gps_blueprint.json so live Open-Meteo wind calculates true hole-relative wind!
+const HOLE_BEARINGS_DEG = {
+  C1: 221.2, C2: 157.8, C3: 247.2, C4: 358.9, C5: 50.4,  C6: 279.8, C7: 299.1, C8: 94.4,  C9: 115.6,
+  A1: 172.6, A2: 161.5, A3: 187.1, A4: 56.3,  A5: 1.3,   A6: 45.4,  A7: 255.0, A8: 331.7, A9: 344.9,
+  B1: 173.4, B2: 162.0, B3: 221.7, B4: 238.7, B5: 288.4, B6: 85.6,  B7: 20.2,  B8: 344.6, B9: 357.0,
+};
+
 function buildHoleSpec(raw) {
   const M_PER_YD = 0.9144;
   // Playable yardage defaults to Championship Blue Tee (real scorecard!)
@@ -229,9 +237,11 @@ function buildHoleSpec(raw) {
   });
 
   const courseMeta = COURSES_META[raw.course];
+  const holeId = `${raw.course}${raw.num}`;
   return {
     ...raw,
-    id: `${raw.course}${raw.num}`,
+    id: holeId,
+    bearingDeg: HOLE_BEARINGS_DEG[holeId] ?? 0,
     courseMeta,
     lenM,
     tee: { x: 0, z: teeZ },

@@ -5,7 +5,7 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261229d";
+} from "./data/holes27.js?v=20261229f";
 import { OVERWORLD_HOLE_SHAPES } from "./data/overworldShapes.js?v=20261229d";
 import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261229d";
 import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229d";
@@ -113,38 +113,156 @@ if (urlInfo.challenger) {
   }
 }
 
-// Live weather telemetry fetched from Open-Meteo for Kaeng Krachan GPS (12.882°N, 99.756°E)
+// ============================================================================
+// REAL-TIME KAENG KRACHAN WEATHER TELEMETRY (OPEN-METEO @ 12.8823°N, 99.7564°E)
+// Zero fake values or artificial wind clamping — auto-refreshes every 5 minutes
+// ============================================================================
+const WEATHER_CACHE_KEY = "kkcc_weather_cache_v1";
+const WEATHER_REFRESH_MS = 5 * 60 * 1000;
+const KAENG_KRACHAN_WEATHER_URL =
+  "https://api.open-meteo.com/v1/forecast?latitude=12.8823&longitude=99.7564" +
+  "&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
+  "&hourly=temperature_2m,precipitation_probability,wind_speed_10m,weather_code" +
+  "&wind_speed_unit=mph&timezone=Asia%2FBangkok&forecast_hours=6";
+
 const liveWeather = {
-  tempC: 29,
-  humidPct: 62,
+  status: "sync", // "sync" | "live" | "offline"
+  tempC: null,
+  feelsC: null,
+  humidPct: null,
   windMph: null,
-  windDeg: null,
-  live: false,
+  gustMph: null,
+  windFromDeg: null, // Meteorological bearing FROM which wind blows (0=N, 90=E, 180=S, 270=W)
+  weatherCode: null,
+  isDay: 1,
+  precipMm: 0,
+  cloudPct: null,
+  rainProbPct: null,
+  obsTime: "",
+  hourly: [],
+  fetchedAt: 0,
 };
 
-async function fetchKaengKrachanWeather() {
-  try {
-    const res = await fetch(
-      "https://api.open-meteo.com/v1/forecast?latitude=12.8823&longitude=99.7564&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m&wind_speed_unit=mph",
-      { cache: "no-store" }
-    );
-    if (!res.ok) return;
-    const data = await res.json();
-    const cur = data?.current;
-    if (!cur) return;
-    if (typeof cur.temperature_2m === "number") liveWeather.tempC = Math.round(cur.temperature_2m);
-    if (typeof cur.relative_humidity_2m === "number") liveWeather.humidPct = Math.round(cur.relative_humidity_2m);
-    if (typeof cur.wind_speed_10m === "number") liveWeather.windMph = Math.max(2.0, Math.min(18.0, Math.round(cur.wind_speed_10m * 10) / 10));
-    if (typeof cur.wind_direction_10m === "number") liveWeather.windDeg = Math.round(cur.wind_direction_10m);
-    liveWeather.live = true;
-    // Apply real Phetchaburi live wind on current hole if not mid-flight
-    if (physics.state === "idle" && liveWeather.windMph !== null) {
-      windMph = liveWeather.windMph;
-      windAngleDeg = liveWeather.windDeg ?? windAngleDeg;
+function decodeWmoWeather(code, isDay = 1) {
+  const c = typeof code === "number" ? code : -1;
+  if (c === 0) return { th: isDay ? "ท้องฟ้าแจ่มใส" : "ฟ้าโปร่ง", en: isDay ? "Clear Sky" : "Clear Night", icon: isDay ? "sun" : "moon" };
+  if (c === 1) return { th: "แดดดี เมฆน้อย", en: "Mainly Clear", icon: isDay ? "sun" : "moon" };
+  if (c === 2) return { th: "เมฆบางส่วน", en: "Partly Cloudy", icon: "partly" };
+  if (c === 3) return { th: "เมฆมาก", en: "Overcast", icon: "cloud" };
+  if (c === 45 || c === 48) return { th: "มีหมอก", en: "Foggy", icon: "fog" };
+  if (c >= 51 && c <= 57) return { th: "ฝนปรอย", en: "Drizzle", icon: "rain" };
+  if (c >= 61 && c <= 65) return { th: c >= 65 ? "ฝนตกหนัก" : "ฝนตก", en: c >= 65 ? "Heavy Rain" : "Rain", icon: "rain" };
+  if (c >= 66 && c <= 67) return { th: "ฝนเย็นจัด", en: "Freezing Rain", icon: "rain" };
+  if (c >= 80 && c <= 82) return { th: c === 82 ? "ฝนฟ้าคะนอง" : "ฝนเป็นแห่งๆ", en: c === 82 ? "Heavy Showers" : "Rain Showers", icon: "rain" };
+  if (c >= 95) return { th: "พายุฝนฟ้าคะนอง", en: "Thunderstorm", icon: "storm" };
+  return { th: "สภาพอากาศสด", en: "Live Weather", icon: "partly" };
+}
+
+function getWeatherIconSvg(icon) {
+  if (icon === "sun") {
+    return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
+  }
+  if (icon === "moon") {
+    return `<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`;
+  }
+  if (icon === "partly") {
+    return `<svg viewBox="0 0 24 24"><path d="M12 3v2M5.6 5.6l1.4 1.4M3 12h2M18.4 5.6 17 7"/><path d="M8.5 11a3.5 3.5 0 0 1 6.7-1.4"/><path d="M18 19H8.5a4 4 0 0 1-.4-8 4.8 4.8 0 0 1 9.2 1.2A3.4 3.4 0 0 1 18 19z"/></svg>`;
+  }
+  if (icon === "cloud") {
+    return `<svg viewBox="0 0 24 24"><path d="M17.5 19H7a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.6 1.5A3.8 3.8 0 0 1 17.5 19z"/></svg>`;
+  }
+  if (icon === "fog") {
+    return `<svg viewBox="0 0 24 24"><path d="M4 10h16M3 14h18M6 18h12M7 6h10"/></svg>`;
+  }
+  if (icon === "storm") {
+    return `<svg viewBox="0 0 24 24"><path d="M18 14.5A3.5 3.5 0 0 0 17 8h-1.2A5.5 5.5 0 1 0 5.5 13"/><path d="m13 12-3 5h4l-2 5"/></svg>`;
+  }
+  return `<svg viewBox="0 0 24 24"><path d="M18 14.2A3.8 3.8 0 0 0 17 7h-1.2A5.8 5.8 0 1 0 5 13.4"/><path d="M8 16v3M12 17v4M16 16v3"/></svg>`;
+}
+
+// Convert meteorological FROM-bearing (Open-Meteo) into hole-local wind blow angle (0°=Tailwind along -Z, 180°=Headwind, +90°=L-to-R)
+function computeHoleLocalWindDeg(hole, windFromDeg) {
+  if (typeof windFromDeg !== "number") return 0;
+  const windToDeg = (windFromDeg + 180) % 360;
+  const holeBearing = typeof hole?.bearingDeg === "number" ? hole.bearingDeg : 0;
+  return ((windToDeg - holeBearing) % 360 + 360) % 360;
+}
+
+function syncHoleWindFromLiveWeather() {
+  if (liveWeather.windMph === null) return;
+  windMph = liveWeather.windMph;
+  windAngleDeg = computeHoleLocalWindDeg(getHole(), liveWeather.windFromDeg);
+}
+
+function applyOpenMeteoPayload(data, isLive = true) {
+  const cur = data?.current;
+  if (!cur) return false;
+  if (typeof cur.temperature_2m === "number") liveWeather.tempC = Math.round(cur.temperature_2m * 10) / 10;
+  if (typeof cur.apparent_temperature === "number") liveWeather.feelsC = Math.round(cur.apparent_temperature * 10) / 10;
+  if (typeof cur.relative_humidity_2m === "number") liveWeather.humidPct = Math.round(cur.relative_humidity_2m);
+  if (typeof cur.wind_speed_10m === "number") liveWeather.windMph = Math.max(0, Math.round(cur.wind_speed_10m * 10) / 10);
+  if (typeof cur.wind_gusts_10m === "number") liveWeather.gustMph = Math.max(0, Math.round(cur.wind_gusts_10m * 10) / 10);
+  if (typeof cur.wind_direction_10m === "number") liveWeather.windFromDeg = Math.round(((cur.wind_direction_10m % 360) + 360) % 360);
+  if (typeof cur.weather_code === "number") liveWeather.weatherCode = cur.weather_code;
+  if (typeof cur.is_day === "number") liveWeather.isDay = cur.is_day;
+  if (typeof cur.precipitation === "number") liveWeather.precipMm = Math.round(cur.precipitation * 10) / 10;
+  if (typeof cur.cloud_cover === "number") liveWeather.cloudPct = Math.round(cur.cloud_cover);
+  liveWeather.obsTime = typeof cur.time === "string" && cur.time.includes("T") ? cur.time.slice(11, 16) : "";
+
+  const h = data?.hourly;
+  const slots = [];
+  if (h && Array.isArray(h.time)) {
+    const curHourPrefix = typeof cur.time === "string" ? cur.time.slice(0, 13) : "";
+    let startIdx = h.time.findIndex((ts) => typeof ts === "string" && ts.slice(0, 13) > curHourPrefix);
+    if (startIdx < 0) startIdx = Math.min(1, h.time.length);
+    // Current hour rain probability (index 0 or matching curHourPrefix)
+    const nowIdx = Math.max(0, h.time.findIndex((ts) => typeof ts === "string" && ts.slice(0, 13) === curHourPrefix));
+    const curProb = h.precipitation_probability?.[nowIdx];
+    const nextProbs = h.precipitation_probability?.slice(nowIdx, nowIdx + 4).filter((v) => typeof v === "number") || [];
+    liveWeather.rainProbPct = typeof curProb === "number"
+      ? Math.round(Math.max(curProb, ...(nextProbs.length ? [nextProbs[0]] : [0])))
+      : null;
+
+    for (let i = startIdx; i < Math.min(startIdx + 4, h.time.length); i++) {
+      slots.push({
+        hour: h.time[i].slice(11, 16),
+        tempC: typeof h.temperature_2m?.[i] === "number" ? Math.round(h.temperature_2m[i]) : null,
+        windMph: typeof h.wind_speed_10m?.[i] === "number" ? Math.round(h.wind_speed_10m[i]) : null,
+        rainPct: typeof h.precipitation_probability?.[i] === "number" ? Math.round(h.precipitation_probability[i]) : 0,
+        code: typeof h.weather_code?.[i] === "number" ? h.weather_code[i] : cur.weather_code,
+      });
     }
+  }
+  liveWeather.hourly = slots;
+  liveWeather.status = isLive ? "live" : "offline";
+  liveWeather.fetchedAt = Date.now();
+  return true;
+}
+
+async function fetchKaengKrachanWeather(manual = false) {
+  const refBtn = document.getElementById("btn-refresh-weather");
+  if (refBtn) refBtn.classList.add("is-spinning");
+  if (liveWeather.status !== "live" && !manual) liveWeather.status = "sync";
+  try {
+    const res = await fetch(KAENG_KRACHAN_WEATHER_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!applyOpenMeteoPayload(data, true)) throw new Error("Empty payload");
+    saveJson(WEATHER_CACHE_KEY, { data, savedAt: Date.now() });
+    if (physics.state === "idle") syncHoleWindFromLiveWeather();
     renderHUD();
   } catch {
-    // Graceful baseline fallback (never blocks render)
+    // Honest offline disclosure: only use last real observation if cached; never fabricate live values
+    const cached = loadJson(WEATHER_CACHE_KEY, null);
+    if (cached?.data && liveWeather.tempC === null) {
+      applyOpenMeteoPayload(cached.data, false);
+      if (physics.state === "idle") syncHoleWindFromLiveWeather();
+    } else if (liveWeather.status !== "live") {
+      liveWeather.status = "offline";
+    }
+    renderHUD();
+  } finally {
+    if (refBtn) setTimeout(() => refBtn.classList.remove("is-spinning"), 350);
   }
 }
 
@@ -166,8 +284,8 @@ let playZoomScale = 1.0;  // Interactive Play / Aim / Putting zoom multiplier (0
 
 let strokesOnHole = 0;
 let selectedClubId = "dr";
-let windMph = 8.4;
-let windAngleDeg = 48;
+let windMph = 0;
+let windAngleDeg = 0;
 let spinAdjust = 0; // -1 (Backspin) .. +1 (Topspin)
 let targetPos = new THREE.Vector3();
 let liveCurlRatio = 0;
@@ -390,8 +508,8 @@ function getAimYaw() {
 
 // Compass & relative wind helpers (100% synced to physics wind vector!)
 function getCompassLabel(deg) {
-  const dirsEn = ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"];
-  const dirsTh = ["เหนือ", "ตะวันออกเฉียงเหนือ", "ตะวันออก", "ตะวันออกเฉียงใต้", "ใต้", "ตะวันตกเฉียงใต้", "ตะวันตก", "ตะวันตกเฉียงเหนือ"];
+  const dirsEn = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  const dirsTh = ["เหนือ", "NE", "ตะวันออก", "SE", "ใต้", "SW", "ตะวันตก", "NW"];
   const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
   return lang === "th" ? dirsTh[idx] : dirsEn[idx];
 }
@@ -543,13 +661,11 @@ function loadHole(idx, targetMode = "drone") {
   sunLight.color.setHex(0xfff0cc);
   sunLight.position.set(145, 96, -85);
 
-  if (liveWeather.live && liveWeather.windMph !== null) {
-    windMph = liveWeather.windMph;
-    windAngleDeg = liveWeather.windDeg ?? 48;
+  if (liveWeather.windMph !== null) {
+    syncHoleWindFromLiveWeather();
   } else {
-    const [wMin, wMax] = hole.windRange || [5, 11];
-    windMph = Math.round((wMin + Math.random() * (wMax - wMin)) * 10) / 10;
-    windAngleDeg = Math.round(Math.random() * 360);
+    windMph = 0;
+    windAngleDeg = 0;
   }
 
   strokesOnHole = 0;
@@ -1116,7 +1232,10 @@ function computeCaddieRecommendation(hole, club, relWind) {
   const windCarryDelta = Math.round(relWind.along * 1.15);
   const elevCarryDelta = Math.round(-elevFt * 0.32);
   const expectedCarry = Math.max(12, club.carryYds + windCarryDelta + elevCarryDelta);
-  const rollBonus = club.isPutter ? 0 : Math.round((1.0 - club.spin) * 18 + spinAdjust * 8);
+  const isWet = liveWeather.precipMm >= 0.2 || (liveWeather.rainProbPct ?? 0) >= 65;
+  const hasStrongGusts = liveWeather.gustMph !== null && liveWeather.windMph !== null && (liveWeather.gustMph - liveWeather.windMph) >= 5.5;
+  const rollMult = isWet ? 0.65 : 1.0;
+  const rollBonus = club.isPutter ? 0 : Math.round(((1.0 - club.spin) * 18 + spinAdjust * 8) * rollMult);
   const totalEst = Math.max(expectedCarry, expectedCarry + rollBonus);
 
   // Recommend optimal club for current shot distance
@@ -1132,9 +1251,21 @@ function computeCaddieRecommendation(hole, club, relWind) {
       ? (lang === "th" ? `ลงเนิน ${elevFt} ft` : `downhill ${elevFt} ft`)
       : (lang === "th" ? "พื้นระดับ" : "flat lie");
 
+  const planNoteTh = isWet
+    ? ` · พื้นเปียกลูกวิ่งน้อย`
+    : hasStrongGusts
+      ? ` · ระวังลมกระโชก ${liveWeather.gustMph.toFixed(1)} mph`
+      : "";
+  const planNoteEn = isWet
+    ? ` · Wet turf, expect less roll.`
+    : hasStrongGusts
+      ? ` · Gusts to ${liveWeather.gustMph.toFixed(1)} mph — keep trajectory controlled.`
+      : "";
+
+  const windDisp = liveWeather.windMph !== null ? `${windMph.toFixed(1)} mph` : (lang === "th" ? "กำลังซิงค์ลม" : "syncing wind");
   const tipHtml = lang === "th"
-    ? `แนะนำ <strong>${recClub.name}</strong> บนหลุม <strong>${hole.id}</strong> (${relWind.label} ${windMph.toFixed(1)} mph · ${elevTxt}) ระยะแคร์รีคาดการณ์ <strong>${recCarry} yds ±5</strong>`
-    : `Try <strong>${recClub.name}</strong> on <strong>Hole ${hole.id}</strong>, ${relWind.label.toLowerCase()} at ${windMph.toFixed(1)} mph (${elevTxt}). Expected carry: <strong>${recCarry} yds ±5</strong>.`;
+    ? `แนะนำ <strong>${recClub.name}</strong> บนหลุม <strong>${hole.id}</strong> (${relWind.label} ${windDisp} · ${elevTxt}${planNoteTh}) ระยะแคร์รีคาดการณ์ <strong>${recCarry} yds ±5</strong>`
+    : `Try <strong>${recClub.name}</strong> on <strong>Hole ${hole.id}</strong>, ${relWind.label.toLowerCase()} at ${windDisp} (${elevTxt}).${planNoteEn} Expected carry: <strong>${recCarry} yds ±5</strong>.`;
 
   return { recClubId: recClub.id, expectedCarry, totalEst, tipHtml };
 }
@@ -1158,28 +1289,99 @@ function renderHUD() {
   document.getElementById("btn-lang").textContent = lang === "th" ? "EN" : "TH";
   document.getElementById("lbl-book-short").textContent = lang === "th" ? "จองออกรอบ" : "Book Tee";
 
-  // Left hero title cluster
-  document.getElementById("lbl-now-playing").textContent = lang === "th" ? "กำลังเล่นที่" : "Now Playing at";
+  // Left hero title cluster (inline LIVE badge right after Kaeng Krachan)
   document.getElementById("hud-venue-title").textContent = lang === "th" ? "แก่งกระจาน" : "Kaeng Krachan";
+  const liveBadge = document.getElementById("hud-live-badge");
+  const liveLabel = document.getElementById("hud-live-label");
+  liveBadge.classList.toggle("is-live", liveWeather.status === "live");
+  liveBadge.classList.toggle("is-sync", liveWeather.status === "sync");
+  liveBadge.classList.toggle("is-offline", liveWeather.status === "offline");
+  liveLabel.textContent = liveWeather.status === "offline" ? "OFFLINE" : "LIVE";
+  liveBadge.title = liveWeather.status === "live"
+    ? (lang === "th" ? `ข้อมูลสดจากสถานีแก่งกระจาน (อัปเดต ${liveWeather.obsTime} น.)` : `Live telemetry at Kaeng Krachan (updated ${liveWeather.obsTime})`)
+    : (lang === "th" ? "กำลังเชื่อมต่อสภาพอากาศสดแก่งกระจาน" : "Connecting live Kaeng Krachan telemetry");
+
   const now = new Date();
   const dateFmt = now.toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
   document.getElementById("hud-date").textContent = dateFmt;
   document.getElementById("hud-course-name").textContent =
     hole.course === "C" ? "Mountain C · Nicklaus" : hole.course === "A" ? "Lake A · Reservoir" : "Valley B · South Bowl";
 
-  // Card 1: Course Conditions (Live Wind + Open-Meteo Kaeng Krachan Weather!)
-  document.getElementById("lbl-cond-title").textContent = lang === "th" ? "สภาพสนามจริง" : "Course Conditions";
-  document.getElementById("hud-weather-src").textContent = liveWeather.live
-    ? (lang === "th" ? "สด · เพชรบุรี" : "LIVE · GPS")
-    : "12.88°N · DEM";
-  document.getElementById("hud-wind-rel").textContent = relWind.label;
-  document.getElementById("hud-wind").textContent = windMph.toFixed(1);
-  document.getElementById("hud-wind-dir").textContent = `Mph, ${getCompassLabel(windAngleDeg)}`;
-  document.getElementById("wind-arrow-g").setAttribute("transform", `rotate(${windAngleDeg} 48 24)`);
-  document.getElementById("hud-temp").textContent = `${liveWeather.tempC}° C`;
-  document.getElementById("hud-humid").textContent = `${liveWeather.humidPct}%`;
-  document.getElementById("lbl-temp").textContent = lang === "th" ? "อุณหภูมิ" : "Temperature";
-  document.getElementById("lbl-humid").textContent = lang === "th" ? "ความชื้น" : "Humidity";
+  // Card 1: 100% Real Live Course Conditions + 4H Planning Strip
+  const wxInfo = decodeWmoWeather(liveWeather.weatherCode, liveWeather.isDay);
+  const hasRealWx = liveWeather.tempC !== null;
+  document.getElementById("lbl-cond-title").textContent = lang === "th" ? "สภาพอากาศจริง" : "Live Weather";
+  document.getElementById("hud-wx-icon").innerHTML = getWeatherIconSvg(wxInfo.icon);
+  document.getElementById("hud-wx-cond").textContent = hasRealWx
+    ? (lang === "th" ? wxInfo.th : wxInfo.en)
+    : (liveWeather.status === "offline" ? (lang === "th" ? "เชื่อมต่อไม่ได้" : "Offline") : (lang === "th" ? "กำลังซิงค์..." : "Syncing..."));
+  document.getElementById("hud-weather-src").textContent = liveWeather.status === "live" && liveWeather.obsTime
+    ? (lang === "th" ? `สด ${liveWeather.obsTime} น.` : `Live ${liveWeather.obsTime}`)
+    : liveWeather.obsTime
+      ? (lang === "th" ? `ล่าสุด ${liveWeather.obsTime}` : `Cached ${liveWeather.obsTime}`)
+      : "12.88°N";
+
+  document.getElementById("hud-wind-rel").textContent = liveWeather.windMph !== null
+    ? (windMph < 1.5 ? (lang === "th" ? "ลมสงบ" : "Calm") : relWind.label)
+    : "—";
+
+  const gustEl = document.getElementById("hud-wind-gust");
+  if (liveWeather.gustMph !== null && liveWeather.gustMph >= (liveWeather.windMph ?? 0) + 2.5) {
+    gustEl.classList.remove("is-hidden");
+    gustEl.classList.toggle("is-strong", liveWeather.gustMph >= 15);
+    gustEl.textContent = lang === "th"
+      ? `กระโชก ${liveWeather.gustMph.toFixed(1)}`
+      : `Gust ${liveWeather.gustMph.toFixed(1)}`;
+  } else {
+    gustEl.classList.add("is-hidden");
+    gustEl.textContent = "";
+  }
+
+  document.getElementById("hud-wind").textContent = liveWeather.windMph !== null ? windMph.toFixed(1) : "—";
+  const dirFromLabel = liveWeather.windFromDeg !== null
+    ? (lang === "th" ? `Mph · ลม${getCompassLabel(liveWeather.windFromDeg)} ${liveWeather.windFromDeg}°` : `Mph · From ${getCompassLabel(liveWeather.windFromDeg)} ${liveWeather.windFromDeg}°`)
+    : "Mph";
+  document.getElementById("hud-wind-dir").textContent = dirFromLabel;
+  document.getElementById("wind-arrow-g").setAttribute("transform", `rotate(${Math.round(windAngleDeg)} 48 24)`);
+
+  document.getElementById("hud-temp").textContent = hasRealWx ? `${liveWeather.tempC.toFixed(1)}°` : "—°";
+  document.getElementById("lbl-temp").textContent = liveWeather.feelsC !== null
+    ? (lang === "th" ? `รู้สึก ${Math.round(liveWeather.feelsC)}°C` : `Feels ${Math.round(liveWeather.feelsC)}°C`)
+    : (lang === "th" ? "อุณหภูมิ" : "Temp");
+
+  document.getElementById("hud-humid").textContent = liveWeather.humidPct !== null ? `${liveWeather.humidPct}%` : "—%";
+  document.getElementById("lbl-humid").textContent = liveWeather.cloudPct !== null
+    ? (lang === "th" ? `เมฆ ${liveWeather.cloudPct}%` : `Cloud ${liveWeather.cloudPct}%`)
+    : (lang === "th" ? "ความชื้น" : "Humidity");
+
+  const isRainingNow = liveWeather.precipMm >= 0.1;
+  document.getElementById("hud-rain").textContent = isRainingNow
+    ? `${liveWeather.precipMm.toFixed(1)}mm`
+    : (liveWeather.rainProbPct !== null ? `${liveWeather.rainProbPct}%` : "—%");
+  document.getElementById("lbl-rain").textContent = isRainingNow
+    ? (lang === "th" ? "ฝนกำลังตก" : "Rain Now")
+    : (lang === "th" ? "โอกาสฝน" : "Rain Prob");
+
+  const forecastEl = document.getElementById("hud-wx-forecast");
+  if (liveWeather.hourly.length > 0) {
+    forecastEl.innerHTML = liveWeather.hourly.map((slot) => {
+      const slotWx = decodeWmoWeather(slot.code, 1);
+      const rainFlag = slot.rainPct >= 20;
+      const metaText = rainFlag
+        ? `${slot.rainPct}%`
+        : (slot.windMph !== null ? `${slot.windMph}m` : "—");
+      return `
+        <div class="sp-wxf-slot" title="${slot.hour} · ${lang === "th" ? slotWx.th : slotWx.en} · ${slot.tempC ?? "—"}°C · ${slot.windMph ?? "—"} mph · ${lang === "th" ? "ฝน" : "Rain"} ${slot.rainPct}%">
+          <span class="sp-wxf-hr">${slot.hour}</span>
+          <span class="sp-wxf-ico">${getWeatherIconSvg(slotWx.icon)}</span>
+          <span class="sp-wxf-temp">${slot.tempC !== null ? `${slot.tempC}°` : "—"}</span>
+          <span class="sp-wxf-meta ${rainFlag ? "is-rain" : ""}">${metaText}</span>
+        </div>
+      `;
+    }).join("");
+  } else {
+    forecastEl.innerHTML = "";
+  }
 
   // Card 2: AI Caddie Tip
   document.getElementById("lbl-ai-title").textContent = lang === "th" ? "AI Caddie แนะนำ" : "AI Tip";
@@ -1189,12 +1391,21 @@ function renderHUD() {
   document.getElementById("hud-ai-text").innerHTML = caddie.tipHtml;
   document.getElementById("btn-apply-tip").dataset.recClub = caddie.recClubId;
 
-  // Mobile strip & drawer mirror
+  // Mobile strip & drawer mirror (100% live telemetry)
   document.getElementById("mob-hole-code").textContent = hole.id;
   document.getElementById("mob-hole-meta").textContent = `PAR ${hole.par} · ${hole.blue}y`;
-  document.getElementById("mob-wind-chip").textContent = `${windMph.toFixed(1)} MPH`;
-  document.getElementById("mob-wind-summary").textContent = `${windMph.toFixed(1)} Mph · ${relWind.label}`;
-  document.getElementById("mob-weather-summary").textContent = `${liveWeather.tempC}°C · ${liveWeather.humidPct}%`;
+  document.getElementById("mob-wind-chip").textContent = hasRealWx
+    ? `${windMph.toFixed(1)} MPH · ${Math.round(liveWeather.tempC)}°C`
+    : "SYNC";
+  const mobGustStr = liveWeather.gustMph !== null && liveWeather.gustMph >= (liveWeather.windMph ?? 0) + 2.5
+    ? (lang === "th" ? ` (กระโชก ${liveWeather.gustMph.toFixed(1)})` : ` (G ${liveWeather.gustMph.toFixed(1)})`)
+    : "";
+  document.getElementById("mob-wind-summary").textContent = liveWeather.windMph !== null
+    ? `${windMph.toFixed(1)} Mph${mobGustStr} · ${relWind.label}`
+    : "—";
+  document.getElementById("mob-weather-summary").textContent = hasRealWx
+    ? `${lang === "th" ? wxInfo.th : wxInfo.en} · ${liveWeather.tempC.toFixed(1)}°C · ${lang === "th" ? "ฝน" : "Rain"} ${liveWeather.rainProbPct ?? 0}%`
+    : "—";
   document.getElementById("mob-ai-text").innerHTML = caddie.tipHtml;
 
   // Card 3: Hole Telemetry (100% Real Copernicus DEM + Scorecard!)
@@ -1996,6 +2207,13 @@ const goToMainHome = () => {
   setMode("drone");
 };
 
+document.getElementById("btn-refresh-weather").addEventListener("click", () => fetchKaengKrachanWeather(true));
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && Date.now() - liveWeather.fetchedAt > 180_000) {
+    fetchKaengKrachanWeather(false);
+  }
+});
+
 document.getElementById("btn-brand-map").addEventListener("click", goToMainHome);
 document.getElementById("nav-map").addEventListener("click", openMapModal);
 document.getElementById("btn-hub-hole").addEventListener("click", openMapModal);
@@ -2178,6 +2396,7 @@ function animate() {
 loadHole(currentHoleIdx, "drone");
 animate();
 fetchKaengKrachanWeather();
+setInterval(() => fetchKaengKrachanWeather(false), WEATHER_REFRESH_MS);
 requestAnimationFrame(() => {
   setTimeout(() => {
     document.getElementById("loading-screen").classList.add("hidden");
