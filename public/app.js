@@ -339,8 +339,10 @@ if (currentHoleIdx < 0) currentHoleIdx = 2;
 //   "scout" = In-Game Overhead Drone Camera (stays inside active round without exiting to Home!)
 //   "flight"= In-Game Ball-Locked Live Shot Flight Camera
 let camMode = "drone";
-let droneOrbitOffset = 0; // Interactive drag-orbit angle around hole in Drone view
-let droneZoomScale = 1.0; // Interactive aerial zoom multiplier (0.45 .. 1.65)
+let droneOrbitOffset = 0; // Interactive orbit angle around hole in Drone view (right-drag / Shift+drag)
+let droneZoomScale = 1.0; // Interactive aerial zoom multiplier (0.22 .. 1.65)
+let dronePanX = 0; // Interactive horizontal pan offset in Drone / Scout / Green view
+let dronePanZ = 0;
 let playZoomScale = 1.0;  // Interactive Play / Aim / Putting zoom multiplier (0.52 .. 1.85)
 
 let strokesOnHole = 0;
@@ -827,6 +829,8 @@ function loadHole(idx, targetMode = "drone", opts = {}) {
   isHoledOut = false;
   droneOrbitOffset = 0;
   droneZoomScale = 1.0;
+  dronePanX = 0;
+  dronePanZ = 0;
   playZoomScale = 1.0;
   liveCurlRatio = 0;
   livePullPower = 1.0;
@@ -1363,38 +1367,47 @@ function placeClearBehindBallCamera(hole, ballX, ballY, ballZ, dirX, dirZ, baseB
 function computeCameraTargets(dt = 0.016) {
   const hole = getHole();
 
-  // 1. PHOTOREALISTIC AERIAL DRONE CAMERA (HOME TACTICS & IN-GAME SCOUT MODE!)
+  // 1. PHOTOREALISTIC AERIAL DRONE CAMERA (HOME TACTICS & IN-GAME SCOUT MODE — FULL PAN + ZOOM + ORBIT!)
   if (camMode === "drone" || camMode === "scout") {
     const midX = (hole.tee.x + hole.greenCenter.x) * 0.5;
     const midZ = (hole.tee.z + hole.greenCenter.z) * 0.5;
-    const midY = sampleTerrain(hole, midX, midZ).y;
+    const focusX = midX + dronePanX;
+    const focusZ = midZ + dronePanZ;
+    const focusY = sampleTerrain(hole, focusX, focusZ).y;
     const span = Math.max(150, hole.lenM);
     const isPortrait = window.innerWidth < window.innerHeight;
     // Steeper overhead aerial broadcast angle so lush forest fills 100% of frame edge-to-edge (zero empty sky corners!)
     const dist = span * (isPortrait ? 0.72 : 0.56) * droneZoomScale;
     const height = span * (isPortrait ? 0.80 : 0.74) * droneZoomScale;
     const baseAngle = (hole.doglegM >= 0 ? -0.34 : 0.34) + droneOrbitOffset;
+    const camX = focusX + Math.sin(baseAngle) * dist;
+    const camZ = focusZ + Math.cos(baseAngle) * dist;
+    const camTerrainY = sampleTerrain(hole, camX, camZ).y;
     desiredCamPos.set(
-      midX + Math.sin(baseAngle) * dist,
-      midY + height,
-      midZ + Math.cos(baseAngle) * dist
+      camX,
+      Math.max(focusY + height, camTerrainY + 14),
+      camZ
     );
-    desiredCamLook.set(midX, midY - 6, midZ + span * 0.02);
+    desiredCamLook.set(focusX, focusY - 4 * droneZoomScale, focusZ + span * 0.015 * droneZoomScale);
     return;
   }
 
-  // 2. AERIAL GREEN COMPLEX APPROACH CAMERA (CAM 3)
+  // 2. AERIAL GREEN COMPLEX APPROACH CAMERA (CAM 3 — FULL PAN + ZOOM + ORBIT!)
   if (camMode === "green") {
     const gc = hole.greenCenter;
-    const gy = sampleTerrain(hole, gc.x, gc.z).y;
+    const focusX = gc.x + dronePanX;
+    const focusZ = gc.z + dronePanZ;
+    const gy = sampleTerrain(hole, focusX, focusZ).y;
     const ang = 0.42 + droneOrbitOffset;
     const dist = 56 * droneZoomScale;
+    const camX = focusX + Math.sin(ang) * dist;
+    const camZ = focusZ + Math.cos(ang) * dist;
     desiredCamPos.set(
-      gc.x + Math.sin(ang) * dist,
-      gy + 42 * droneZoomScale,
-      gc.z + Math.cos(ang) * dist
+      camX,
+      Math.max(gy + 42 * droneZoomScale, sampleTerrain(hole, camX, camZ).y + 10),
+      camZ
     );
-    desiredCamLook.set(gc.x, gy, gc.z);
+    desiredCamLook.set(focusX, gy, focusZ);
     return;
   }
 
@@ -1545,11 +1558,11 @@ function snapCamera(immediate = false) {
 }
 
 // ============================================================================
-// ON-CANVAS INTERACTION (ORBIT · TARGET DRAG · UNIVERSAL WHEEL & 2-FINGER PINCH ZOOM!)
+// ON-CANVAS INTERACTION (FREE DRONE PAN · RIGHT-DRAG ORBIT · TARGET DRAG · PINCH/WHEEL ZOOM!)
 // ============================================================================
 function adjustCameraZoom(factor) {
   if (camMode === "drone" || camMode === "green" || camMode === "scout") {
-    droneZoomScale = THREE.MathUtils.clamp(droneZoomScale * factor, 0.45, 1.65);
+    droneZoomScale = THREE.MathUtils.clamp(droneZoomScale * factor, 0.22, 1.65);
   } else if (camMode === "sling" || camMode === "aim") {
     playZoomScale = THREE.MathUtils.clamp(playZoomScale * factor, 0.52, 1.85);
   }
@@ -1558,10 +1571,14 @@ function adjustCameraZoom(factor) {
 const activePointers = new Map();
 let lastPinchDist = null;
 let draggingCanvas = false;
+let dragOrbitMode = false;
 let lastPtrX = 0, lastPtrY = 0;
 
+renderer.domElement.addEventListener("contextmenu", (e) => e.preventDefault());
+
 renderer.domElement.addEventListener("pointerdown", (e) => {
-  if (physics.state !== "idle") return;
+  const isAerial = camMode === "drone" || camMode === "green" || camMode === "scout";
+  if (!isAerial && physics.state !== "idle") return;
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   renderer.domElement.setPointerCapture?.(e.pointerId);
   if (activePointers.size === 2) {
@@ -1571,6 +1588,7 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
     return;
   }
   draggingCanvas = true;
+  dragOrbitMode = e.button === 2 || e.shiftKey;
   lastPtrX = e.clientX;
   lastPtrY = e.clientY;
 });
@@ -1590,15 +1608,36 @@ renderer.domElement.addEventListener("pointermove", (e) => {
     return;
   }
 
-  if (!draggingCanvas || physics.state !== "idle") return;
+  const isAerial = camMode === "drone" || camMode === "green" || camMode === "scout";
+  if (!draggingCanvas || (!isAerial && physics.state !== "idle")) return;
   const dx = e.clientX - lastPtrX;
   const dy = e.clientY - lastPtrY;
   lastPtrX = e.clientX;
   lastPtrY = e.clientY;
 
-  if (camMode === "drone" || camMode === "green" || camMode === "scout") {
-    droneOrbitOffset = THREE.MathUtils.clamp(droneOrbitOffset - dx * 0.005, -1.25, 1.25);
-    droneZoomScale = THREE.MathUtils.clamp(droneZoomScale + dy * 0.0022, 0.45, 1.65);
+  if (isAerial) {
+    if (dragOrbitMode) {
+      droneOrbitOffset = THREE.MathUtils.clamp(droneOrbitOffset - dx * 0.0055, -Math.PI, Math.PI);
+      droneZoomScale = THREE.MathUtils.clamp(droneZoomScale + dy * 0.0022, 0.22, 1.65);
+      return;
+    }
+    const hole = getHole();
+    const span = Math.max(150, hole.lenM);
+    const ang = camMode === "green"
+      ? (0.42 + droneOrbitOffset)
+      : ((hole.doglegM >= 0 ? -0.34 : 0.34) + droneOrbitOffset);
+    // Screen-aligned ground pan: dragging right pulls terrain right (focus moves -right); dragging down pulls terrain down (focus moves +forward)
+    const fwdX = -Math.sin(ang), fwdZ = -Math.cos(ang);
+    const rightX = Math.cos(ang), rightZ = -Math.sin(ang);
+    const panSpeed = camMode === "green"
+      ? Math.max(0.08, 0.20 * droneZoomScale)
+      : Math.max(0.18, span * 0.00155 * droneZoomScale);
+    dronePanX += (-rightX * dx + fwdX * dy) * panSpeed;
+    dronePanZ += (-rightZ * dx + fwdZ * dy) * panSpeed;
+    const maxPanX = Math.max(145, Math.abs(hole.greenCenter.x - hole.tee.x) * 0.65 + 115);
+    const maxPanZ = hole.lenM * 0.65 + 85;
+    dronePanX = THREE.MathUtils.clamp(dronePanX, -maxPanX, maxPanX);
+    dronePanZ = THREE.MathUtils.clamp(dronePanZ, -maxPanZ, maxPanZ);
     return;
   }
 
@@ -2711,6 +2750,8 @@ const goToMainHome = () => {
   toggleMobileSheet(false);
   droneOrbitOffset = 0;
   droneZoomScale = 1.0;
+  dronePanX = 0;
+  dronePanZ = 0;
   setMode("drone");
 };
 
@@ -2747,7 +2788,13 @@ document.getElementById("btn-exit-course").addEventListener("click", () => {
   hideCallout();
   setMode("drone");
 });
-document.getElementById("btn-back-drone").addEventListener("click", () => setMode(camMode === "scout" ? "sling" : "scout"));
+document.getElementById("btn-back-drone").addEventListener("click", () => {
+  if (camMode !== "scout") {
+    dronePanX = 0;
+    dronePanZ = 0;
+  }
+  setMode(camMode === "scout" ? "sling" : "scout");
+});
 document.getElementById("btn-take-shot").addEventListener("click", () => setMode("sling"));
 document.getElementById("btn-cam-toggle").addEventListener("click", () => setMode(camMode === "aim" ? "sling" : "aim"));
 
