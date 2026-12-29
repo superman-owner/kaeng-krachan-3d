@@ -1647,8 +1647,6 @@ function syncOverworldHighlightState() {
     el.classList.toggle("is-selected", isSel);
     el.classList.toggle("is-hovered", isHov && !isSel);
     el.classList.toggle("is-dim", Boolean(dimByMode));
-    const pin = el.querySelector(".gc-ow-pin");
-    if (pin) pin.classList.toggle("is-hidden", !isSel);
   });
 
   document.querySelectorAll(".gc-ow-zone").forEach((el) => {
@@ -1763,7 +1761,6 @@ function render27HoleModal(resetFocus = false) {
 
     return `
       <button class="${cls}" data-hid="${h.id}" data-course="${h.course}" type="button" style="left:${ox * 100}%;top:${oy * 100}%">
-        <span class="gc-ow-pin ${isSel ? "" : "is-hidden"}">${lang === "th" ? "หลุมที่เลือก" : "ACTIVE"}</span>
         <div class="gc-ow-orb">
           <span class="gc-ow-code">${h.id}</span>
           ${miniScore}
