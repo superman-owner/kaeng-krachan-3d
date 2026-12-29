@@ -2,6 +2,7 @@ import { metric } from "@vercel/functions";
 import {
   MAX_PLAYERS_PER_ROOM,
   ROOM_TTL_SEC,
+  advanceRoomTurn,
   allocSlot,
   corsPreflight,
   createPlayerObj,
@@ -65,29 +66,64 @@ export async function POST(request) {
       }
     }
     players[playerId] = player;
-    if (meta.phase === "playing" && !meta.holeSummaryOpen) {
-      ensureValidTurn(meta, players);
-    }
-    meta.updatedAt = Date.now();
+    const now = Date.now();
+    meta.updatedAt = now;
 
+    // Auto-start Quick Match rooms immediately once the 2nd player joins (via room list or invite link)!
+    const autoStartQuick = meta.mode === "quick" && meta.phase === "lobby" && Object.keys(players).length >= cap;
     const redis = getRedis();
     const pipe = redis.pipeline();
-    pipe.hset(keyPlayers(code), { [playerId]: JSON.stringify(player) });
+    if (autoStartQuick) {
+      meta.phase = "playing";
+      meta.holeSummaryOpen = false;
+      const updates = {};
+      for (const pl of Object.values(players)) {
+        pl.holeId = meta.holeId;
+        pl.ready = true;
+        pl.strokes = 0;
+        pl.holed = false;
+        pl.ball = null;
+        pl.distToPinM = null;
+        pl.state = "aiming";
+        updates[pl.id] = JSON.stringify(pl);
+      }
+      advanceRoomTurn(meta, players, null);
+      pipe.hset(keyPlayers(code), updates);
+    } else {
+      if (meta.phase === "playing" && !meta.holeSummaryOpen) {
+        ensureValidTurn(meta, players);
+      }
+      pipe.hset(keyPlayers(code), { [playerId]: JSON.stringify(player) });
+    }
     pipe.expire(keyPlayers(code), ROOM_TTL_SEC);
     pipe.set(keyMeta(code), JSON.stringify(meta), { ex: ROOM_TTL_SEC });
     await pipe.exec();
 
     const room = serializeRoom(meta, players);
-    await pushRoomEvents(code, [
+    const evs = [
       {
         event: "player_event",
         excludeId: playerId,
-        data: { kind: "join", playerId, name: player.name, colorHex: player.colorHex, ts: Date.now() },
+        data: { kind: "join", playerId, name: player.name, colorHex: player.colorHex, ts: now },
       },
-      { event: "room_state", data: room },
-    ]);
+    ];
+    if (autoStartQuick) {
+      evs.push({
+        event: "start_play",
+        data: {
+          holeId: meta.holeId,
+          windMph: meta.windMph,
+          windAngleDeg: meta.windAngleDeg,
+          turnPlayerId: meta.turnPlayerId,
+          by: "Quick Match",
+          ts: now,
+        },
+      });
+    }
+    evs.push({ event: "room_state", data: room });
+    await pushRoomEvents(code, evs);
 
-    return jsonResponse({ ok: true, roomCode: code, playerId, room });
+    return jsonResponse({ ok: true, matched: autoStartQuick, roomCode: code, playerId, room });
   } catch (err) {
     outcome = "error";
     console.error("[api/mp/join]", err);

@@ -58,6 +58,7 @@ export async function POST(request) {
     const now = Date.now();
     const meta = {
       code,
+      mode: "custom",
       roomName,
       hostId: playerId,
       courseCode,

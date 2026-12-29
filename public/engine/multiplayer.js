@@ -148,6 +148,42 @@ export class MultiplayerClient {
     this._openStream();
     this._syncUrlParam(this.roomCode);
     this.handlers.onRoomState?.(this.room);
+    if (data.matched && this.room.phase === "playing") {
+      this.handlers.onStartPlay?.({
+        holeId: this.room.holeId,
+        windMph: this.room.windMph,
+        windAngleDeg: this.room.windAngleDeg,
+        turnPlayerId: this.room.turnPlayerId,
+        by: "Quick Match",
+      });
+    }
+    return data;
+  }
+
+  async quickMatch({ name, windMph, windAngleDeg, ball, holeId } = {}) {
+    if (this.inRoom) await this.leaveRoom();
+    const data = await this._post("/api/mp/quick-match", {
+      name,
+      windMph,
+      windAngleDeg,
+      ball,
+      holeId,
+    });
+    this.roomCode = data.roomCode;
+    this.playerId = data.playerId;
+    this.room = data.room;
+    this._openStream();
+    this._syncUrlParam(this.roomCode);
+    this.handlers.onRoomState?.(this.room);
+    if (data.matched && this.room.phase === "playing") {
+      this.handlers.onStartPlay?.({
+        holeId: this.room.holeId,
+        windMph: this.room.windMph,
+        windAngleDeg: this.room.windAngleDeg,
+        turnPlayerId: this.room.turnPlayerId,
+        by: "Quick Match",
+      });
+    }
     return data;
   }
 

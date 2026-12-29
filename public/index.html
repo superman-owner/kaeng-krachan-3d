@@ -7,7 +7,7 @@
   <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=20261229mp23" />
+  <link rel="stylesheet" href="/styles.css?v=20261229mp24" />
   <script type="importmap">
     {
       "imports": {
@@ -629,7 +629,13 @@
           <div class="sp-modal-kicker" id="mp-modal-kicker">KAENG KRACHAN · REAL-TIME MULTIPLAYER</div>
           <h2 class="sp-modal-title" id="mp-modal-title">ห้องเล่นออนไลน์</h2>
         </div>
-        <button class="sp-modal-close" id="btn-close-mp" type="button" aria-label="ปิด">×</button>
+        <div class="sp-mp-head-right">
+          <button class="sp-btn-glass sp-mp-qm-head-btn" id="btn-mp-quick-match" type="button">
+            <svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            <span id="lbl-mp-quick-match">Quick Match · 1v1</span>
+          </button>
+          <button class="sp-modal-close" id="btn-close-mp" type="button" aria-label="ปิด">×</button>
+        </div>
       </div>
 
       <div class="sp-mp-body">
@@ -724,6 +730,42 @@
           </section>
         </div>
 
+        <!-- VIEW 1.5: QUICK MATCH 1v1 QUEUE (AUTO-STARTS INSTANTLY ON MATCH!) -->
+        <div class="sp-mp-quick-view is-hidden" id="mp-quick-view">
+          <div class="sp-mp-qm-radar" aria-hidden="true">
+            <span class="sp-mp-qm-ring"></span>
+            <svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          </div>
+          <div class="sp-mp-qm-head">
+            <h3 id="mp-qm-title">กำลังจับคู่ Quick Match</h3>
+            <p class="sp-mp-qm-meta">
+              <span id="mp-qm-course-meta">1v1 · 3 หลุม · หลุม C3</span>
+              <span class="sp-mp-qm-sep">·</span>
+              <span class="sp-mp-qm-timer" id="mp-qm-timer">00:00</span>
+            </p>
+          </div>
+          <div class="sp-mp-qm-versus">
+            <div class="sp-mp-qm-slot is-ready">
+              <span class="sp-mp-ball-dot" id="mp-qm-p1-dot" style="background:#D2FA28"></span>
+              <strong id="mp-qm-p1-name">คุณ</strong>
+              <span id="mp-qm-p1-state">พร้อมแข่ง</span>
+            </div>
+            <span class="sp-mp-qm-vs">VS</span>
+            <div class="sp-mp-qm-slot is-wait">
+              <span class="sp-mp-ball-dot is-ghost"></span>
+              <strong id="mp-qm-p2-name">กำลังรอคู่แข่ง...</strong>
+              <span id="mp-qm-p2-state">เริ่มทันทีเมื่อเจอคู่</span>
+            </div>
+          </div>
+          <div class="sp-mp-qm-actions">
+            <button class="sp-btn-glass sp-mp-copy-btn" id="btn-mp-qm-copy" type="button">
+              <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span id="lbl-mp-qm-copy">ชวนเพื่อนเข้าคิวนี้</span>
+            </button>
+            <button class="sp-btn-glass sp-btn-danger" id="btn-mp-qm-cancel" type="button">ยกเลิก</button>
+          </div>
+        </div>
+
         <!-- VIEW 2: ACTIVE WAITING ROOM / LIVE LOBBY (CLEAN 2-COLUMN SPATIAL LAYOUT) -->
         <div class="sp-mp-section is-hidden" id="mp-room-view">
           <div class="sp-mp-active-grid">
@@ -812,6 +854,6 @@
     <span id="mp-toast-text"></span>
   </div>
 
-  <script type="module" src="/app.js?v=20261229mp23"></script>
+  <script type="module" src="/app.js?v=20261229mp24"></script>
 </body>
 </html>

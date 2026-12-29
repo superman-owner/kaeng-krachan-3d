@@ -22,7 +22,7 @@ import {
   RemoteGolfers3D,
   buildRoomInviteUrl,
   parseRoomFromUrl,
-} from "./engine/multiplayer.js?v=20261229mp22";
+} from "./engine/multiplayer.js?v=20261229mp24";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -2992,6 +2992,30 @@ const MP_MAXP_OPTS = [2, 3, 4];
 const mpHostCfg = { courseIdx: 0, holeIdx: 1, maxpIdx: 2, isPublic: true };
 let mpPublicRooms = [];
 let mpLobbyPollTimer = null;
+let mpQmTimer = null;
+let mpQmStartedAt = 0;
+
+function stopQuickMatchTimer() {
+  if (mpQmTimer) {
+    clearInterval(mpQmTimer);
+    mpQmTimer = null;
+  }
+}
+
+function startQuickMatchTimer() {
+  stopQuickMatchTimer();
+  mpQmStartedAt = Date.now();
+  const tick = () => {
+    const el = document.getElementById("mp-qm-timer");
+    if (!el) return;
+    const sec = Math.max(0, Math.floor((Date.now() - mpQmStartedAt) / 1000));
+    const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+    const ss = String(sec % 60).padStart(2, "0");
+    el.textContent = `${mm}:${ss}`;
+  };
+  tick();
+  mpQmTimer = setInterval(tick, 1000);
+}
 
 function renderMpHostConfig() {
   const isTh = lang === "th";
@@ -3021,23 +3045,30 @@ function renderMpServerList() {
       <div class="sp-mp-srv-empty">
         <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         <strong>${isTh ? "ยังไม่มีห้องสาธารณะที่เปิดอยู่" : "No live public rooms yet"}</strong>
-        <span>${isTh ? "สร้างห้องฝั่งขวาเพื่อชวนเพื่อน หรือกรอกรหัส 6 ตัวด้านล่างเพื่อเข้าห้อง" : "Create a room on the right or enter a 6-character room code below."}</span>
+        <span>${isTh ? "กด Quick Match เพื่อจับคู่ด่วน 1v1 หรือสร้างห้องส่วนตัวฝั่งขวา" : "Start a 1v1 Quick Match or create a room on the right."}</span>
+        <button class="sp-mp-qm-inline-btn" data-quick-match type="button">
+          <svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          <span>${isTh ? "จับคู่ด่วน Quick Match (1v1)" : "Quick Match (1v1)"}</span>
+        </button>
       </div>
     `;
+    listEl.querySelector("[data-quick-match]")?.addEventListener("click", (e) => triggerQuickMatch(e.currentTarget));
     return;
   }
 
   listEl.innerHTML = mpPublicRooms.map((r) => {
     const isFull = r.playerCount >= r.maxPlayers;
     const isStarted = r.phase === "playing";
+    const isQuick = r.mode === "quick";
     const cMeta = MP_COURSES.find((c) => c.code === r.courseCode) || MP_COURSES[0];
-    const stTxt = isStarted ? (isTh ? "กำลังแข่ง" : "Started") : (isTh ? "รอเพื่อน" : "Waiting");
-    const joinTxt = isFull ? (isTh ? "เต็ม" : "Full") : (isTh ? "เข้าร่วม" : "Join");
+    const stTxt = isStarted ? (isTh ? "กำลังแข่ง" : "Started") : (isQuick ? (isTh ? "รอจับคู่" : "Queue") : (isTh ? "รอเพื่อน" : "Waiting"));
+    const joinTxt = isFull ? (isTh ? "เต็ม" : "Full") : (isQuick && !isStarted ? (isTh ? "จับคู่" : "Match") : (isTh ? "เข้าร่วม" : "Join"));
+    const subTag = isQuick ? `Quick · ${escapeHtml(r.holeId)} · ${r.holeCount}H` : `${escapeHtml(r.holeId)} · ${r.holeCount}H · ${escapeHtml(r.code)}`;
     return `
       <div class="sp-mp-srv-row">
         <div class="sp-mp-srv-info">
           <span class="sp-mp-srv-name">${escapeHtml(r.roomName)}</span>
-          <span class="sp-mp-srv-sub"><span class="gc-tab-dot ${cMeta.dot}"></span>${escapeHtml(r.holeId)} · ${r.holeCount}H · ${escapeHtml(r.code)}</span>
+          <span class="sp-mp-srv-sub"><span class="gc-tab-dot ${cMeta.dot}"></span>${subTag}</span>
         </div>
         <span class="sp-mp-srv-cnt ${isFull ? "is-full" : ""}">${r.playerCount}/${r.maxPlayers}</span>
         <span class="sp-mp-srv-st ${isStarted ? "is-started" : ""}">${stTxt}</span>
@@ -3099,6 +3130,8 @@ function renderMultiplayerUI() {
   document.getElementById("mp-modal-title").textContent = inRoom
     ? (room.roomName || (isTh ? "ห้องเล่นออนไลน์" : "Online Room"))
     : (isTh ? "ห้องเล่นออนไลน์" : "Online Lobby");
+  document.getElementById("lbl-mp-quick-match").textContent = isTh ? "Quick Match · 1v1" : "Quick Match · 1v1";
+  document.getElementById("btn-mp-quick-match").classList.toggle("is-hidden", inRoom);
   document.getElementById("lbl-mp-srv-title").textContent = isTh ? "ห้องที่เปิดอยู่" : "Live Rooms";
   document.getElementById("lbl-mp-col-room").textContent = isTh ? "ห้อง / คอร์ส" : "Room / Course";
   document.getElementById("lbl-mp-col-players").textContent = isTh ? "ผู้เล่น" : "#/#";
@@ -3126,8 +3159,30 @@ function renderMultiplayerUI() {
   const livePill = document.getElementById("mp-live-pill");
   const holedBox = document.getElementById("mp-holed-summary");
 
+  const isQuickQueue = inRoom && room.mode === "quick" && room.phase === "lobby";
   document.getElementById("mp-lobby-view").classList.toggle("is-hidden", inRoom);
-  document.getElementById("mp-room-view").classList.toggle("is-hidden", !inRoom);
+  document.getElementById("mp-quick-view").classList.toggle("is-hidden", !isQuickQueue);
+  document.getElementById("mp-room-view").classList.toggle("is-hidden", !inRoom || isQuickQueue);
+
+  if (isQuickQueue) {
+    if (!mpQmTimer) startQuickMatchTimer();
+    const holeObj = HOLES_27.find((h) => h.id === room.holeId) || getHole();
+    const cMeta = MP_COURSES.find((c) => c.code === (holeObj.course || room.courseCode)) || MP_COURSES[0];
+    document.getElementById("mp-qm-title").textContent = isTh ? "กำลังจับคู่ Quick Match" : "Finding Quick Match Opponent";
+    document.getElementById("mp-qm-course-meta").textContent = isTh
+      ? `1v1 · ${room.holeCount || 3} หลุม · ${cMeta.th.split(" · ")[0]} (${holeObj.id})`
+      : `1v1 · ${room.holeCount || 3}H · ${cMeta.en.split(" · ")[0]} (${holeObj.id})`;
+    const meP = mp.me;
+    document.getElementById("mp-qm-p1-name").textContent = meP?.name || playerName || (isTh ? "คุณ" : "You");
+    document.getElementById("mp-qm-p1-dot").style.background = meP?.colorHex || "#D2FA28";
+    document.getElementById("mp-qm-p1-state").textContent = isTh ? "พร้อมแข่ง" : "Ready";
+    document.getElementById("mp-qm-p2-name").textContent = isTh ? "กำลังรอคู่แข่ง..." : "Searching opponent...";
+    document.getElementById("mp-qm-p2-state").textContent = isTh ? "เริ่มอัตโนมัติเมื่อเจอคู่" : "Auto-starts on match";
+    document.getElementById("lbl-mp-qm-copy").textContent = isTh ? "ชวนเพื่อนเข้าคิวนี้" : "Invite Friend";
+    document.getElementById("btn-mp-qm-cancel").textContent = isTh ? "ยกเลิก" : "Cancel";
+  } else {
+    stopQuickMatchTimer();
+  }
 
   if (!inRoom) {
     navBadge.classList.add("is-hidden");
@@ -3296,22 +3351,39 @@ function renderMultiplayerUI() {
   if (room.phase === "playing" && room.holeSummaryOpen && isInPlayScreen) {
     const hole = getHole();
     const nextHole = HOLES_27[(currentHoleIdx + 1) % HOLES_27.length];
+    const targetHoles = room.holeCount || 9;
+    const matchComplete = players.length > 0 && players.every((p) => (p.holesDone || 0) >= targetHoles);
     document.getElementById("sling-stage").classList.add("is-hidden");
     document.getElementById("mp-turn-bar").classList.add("is-hidden");
     holedBar.classList.remove("is-hidden");
-    document.getElementById("hb-badge").textContent = isTh
-      ? `สรุปหลุม ${hole.id}`
-      : `HOLE ${hole.id} SUMMARY`;
-    document.getElementById("hb-meta").textContent = isTh
-      ? `Par ${hole.par} · ครบ ${players.length}/${players.length} คน`
-      : `Par ${hole.par} · ${players.length}/${players.length} finished`;
 
     const ranked = [...players].sort((a, b) => {
+      if (matchComplete) {
+        if ((a.totalDiff || 0) !== (b.totalDiff || 0)) return (a.totalDiff || 0) - (b.totalDiff || 0);
+      }
       const aFin = a.strokes > 0 ? a.strokes : 999;
       const bFin = b.strokes > 0 ? b.strokes : 999;
       if (aFin !== bFin) return aFin - bFin;
       return (a.totalDiff || 0) - (b.totalDiff || 0);
     });
+
+    if (matchComplete) {
+      const top = ranked[0];
+      const tied = ranked.length > 1 && ranked[1].totalDiff === top.totalDiff;
+      document.getElementById("hb-badge").textContent = isTh
+        ? `จบแมตช์ ${targetHoles} หลุม`
+        : `${targetHoles}-HOLE MATCH COMPLETE`;
+      document.getElementById("hb-meta").textContent = tied
+        ? (isTh ? `เสมอกัน · ${formatToPar(top.totalDiff)}` : `Draw · ${formatToPar(top.totalDiff)}`)
+        : (isTh ? `ผู้ชนะ: ${top.name} (${formatToPar(top.totalDiff)})` : `Winner: ${top.name} (${formatToPar(top.totalDiff)})`);
+    } else {
+      document.getElementById("hb-badge").textContent = isTh
+        ? `สรุปหลุม ${hole.id}`
+        : `HOLE ${hole.id} SUMMARY`;
+      document.getElementById("hb-meta").textContent = isTh
+        ? `Par ${hole.par} · ครบ ${players.length}/${players.length} คน`
+        : `Par ${hole.par} · ${players.length}/${players.length} finished`;
+    }
     const bestHoleStrokes = ranked.find((p) => p.strokes > 0)?.strokes ?? null;
     holedBox.classList.remove("is-hidden");
     holedBox.innerHTML = ranked.map((p, idx) => {
@@ -3568,6 +3640,53 @@ document.getElementById("btn-mp-maxp-opt").addEventListener("click", () => {
 document.getElementById("btn-mp-vis-opt").addEventListener("click", () => {
   mpHostCfg.isPublic = !mpHostCfg.isPublic;
   renderMpHostConfig();
+});
+
+async function triggerQuickMatch(triggerBtn = null) {
+  const rawName = document.getElementById("mp-name-input").value.trim() || playerName || "Golfer";
+  playerName = rawName;
+  saveJson(PLAYER_NAME_KEY, playerName);
+  setMpStatus("");
+  if (triggerBtn) triggerBtn.disabled = true;
+  try {
+    const res = await mp.quickMatch({
+      name: playerName,
+      windMph,
+      windAngleDeg,
+      ball: { x: physics.pos.x, y: physics.pos.y, z: physics.pos.z },
+    });
+    stopMpLobbyPolling();
+    if (!res?.matched) {
+      startQuickMatchTimer();
+      renderMultiplayerUI();
+    }
+  } catch (err) {
+    setMpStatus(getMpErrorMessage(err), false);
+  } finally {
+    if (triggerBtn) triggerBtn.disabled = false;
+  }
+}
+
+document.getElementById("btn-mp-quick-match").addEventListener("click", (e) => triggerQuickMatch(e.currentTarget));
+document.getElementById("btn-mp-qm-cancel").addEventListener("click", async () => {
+  stopQuickMatchTimer();
+  await mp.leaveRoom();
+  renderMultiplayerUI();
+  startMpLobbyPolling();
+  renderHUD();
+});
+document.getElementById("btn-mp-qm-copy").addEventListener("click", async () => {
+  if (!mp.roomCode) return;
+  const inviteUrl = buildRoomInviteUrl(mp.roomCode);
+  try { await navigator.clipboard.writeText(inviteUrl); } catch { window.prompt("Copy Invite URL:", inviteUrl); }
+  const btn = document.getElementById("btn-mp-qm-copy");
+  const lbl = document.getElementById("lbl-mp-qm-copy");
+  btn.classList.add("is-copied");
+  lbl.textContent = lang === "th" ? "คัดลอกแล้ว ✓" : "Copied ✓";
+  setTimeout(() => {
+    btn.classList.remove("is-copied");
+    lbl.textContent = lang === "th" ? "ชวนเพื่อนเข้าคิวนี้" : "Invite Friend";
+  }, 1600);
 });
 
 async function joinRoomByCode(code, triggerBtn = null) {

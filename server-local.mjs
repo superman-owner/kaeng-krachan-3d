@@ -104,6 +104,7 @@ function serializeRoom(room) {
 
   return {
     code: room.code,
+    mode: room.mode === "quick" ? "quick" : "custom",
     roomName: room.roomName,
     hostId: room.hostId,
     courseCode: room.courseCode,
@@ -361,6 +362,7 @@ async function handleApi(req, res, url) {
       const host = r.players.get(r.hostId);
       list.push({
         code: r.code,
+        mode: r.mode === "quick" ? "quick" : "custom",
         roomName: r.roomName,
         hostName: host?.name || "Host",
         courseCode: r.courseCode,
@@ -407,6 +409,7 @@ async function handleApi(req, res, url) {
 
     const room = {
       code,
+      mode: "custom",
       roomName,
       hostId: playerId,
       courseCode,
@@ -445,6 +448,83 @@ async function handleApi(req, res, url) {
     return;
   }
 
+  // Quick Match 1v1 3-Hole Matchmaking (FIFO join + auto-start or open waiting queue)
+  if (req.method === "POST" && url.pathname === "/api/mp/quick-match") {
+    let body;
+    try { body = await readJsonBody(req); } catch { sendJson(res, 400, { ok: false, error: "INVALID_JSON" }); return; }
+
+    const name = sanitizeName(body.name, "Golfer");
+    const windMph = Number.isFinite(Number(body.windMph)) ? Math.max(0, Math.min(45, Number(body.windMph))) : 0;
+    const windAngleDeg = Number.isFinite(Number(body.windAngleDeg)) ? ((Number(body.windAngleDeg) % 360) + 360) % 360 : 0;
+
+    const waiting = [...rooms.values()]
+      .filter((r) => r.mode === "quick" && r.phase === "lobby" && r.players.size > 0 && r.players.size < (r.maxPlayers || 2))
+      .sort((a, b) => a.createdAt - b.createdAt)[0];
+
+    if (waiting) {
+      const playerId = generatePlayerId();
+      const slot = allocSlot(waiting);
+      const joiner = createPlayerObj(playerId, name, slot, waiting.holeId, false);
+      waiting.players.set(playerId, joiner);
+      waiting.phase = "playing";
+      waiting.holeSummaryOpen = false;
+      for (const pl of waiting.players.values()) {
+        pl.holeId = waiting.holeId;
+        pl.ready = true;
+        pl.strokes = 0;
+        pl.holed = false;
+        pl.ball = null;
+        pl.distToPinM = null;
+        pl.state = "aiming";
+      }
+      advanceLocalTurn(waiting, null);
+      broadcast(waiting, "player_event", { kind: "join", playerId, name: joiner.name, colorHex: joiner.colorHex, ts: Date.now() }, playerId);
+      broadcast(waiting, "start_play", {
+        holeId: waiting.holeId,
+        windMph: waiting.windMph,
+        windAngleDeg: waiting.windAngleDeg,
+        turnPlayerId: waiting.turnPlayerId,
+        by: "Quick Match",
+        ts: Date.now(),
+      });
+      broadcastRoomState(waiting);
+      sendJson(res, 200, { ok: true, matched: true, roomCode: waiting.code, playerId, room: serializeRoom(waiting) });
+      return;
+    }
+
+    const qmHoles = ["C3", "A1", "B1", "C7", "A4", "B3"];
+    const holeId = typeof body.holeId === "string" && /^[CAB][1-9]$/.test(body.holeId)
+      ? body.holeId
+      : qmHoles[Math.floor(Math.random() * qmHoles.length)];
+    const code = generateRoomCode();
+    const playerId = generatePlayerId();
+    const room = {
+      code,
+      mode: "quick",
+      roomName: `Quick Match · ${holeId}`,
+      hostId: playerId,
+      courseCode: holeId[0],
+      holeId,
+      holeCount: 3,
+      maxPlayers: 2,
+      isPublic: true,
+      windMph,
+      windAngleDeg,
+      phase: "lobby",
+      turnPlayerId: playerId,
+      holeSummaryOpen: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      players: new Map(),
+      clients: new Map(),
+    };
+    const hostPlayer = createPlayerObj(playerId, name, 0, holeId, true);
+    room.players.set(playerId, hostPlayer);
+    rooms.set(code, room);
+    sendJson(res, 200, { ok: true, matched: false, roomCode: code, playerId, room: serializeRoom(room) });
+    return;
+  }
+
   // Join existing room
   if (req.method === "POST" && url.pathname === "/api/mp/join") {
     let body;
@@ -475,7 +555,21 @@ async function handleApi(req, res, url) {
       }
     }
     room.players.set(playerId, player);
-    if (room.phase === "playing" && !room.holeSummaryOpen) {
+    const autoStartQuick = room.mode === "quick" && room.phase === "lobby" && room.players.size >= (room.maxPlayers || 2);
+    if (autoStartQuick) {
+      room.phase = "playing";
+      room.holeSummaryOpen = false;
+      for (const pl of room.players.values()) {
+        pl.holeId = room.holeId;
+        pl.ready = true;
+        pl.strokes = 0;
+        pl.holed = false;
+        pl.ball = null;
+        pl.distToPinM = null;
+        pl.state = "aiming";
+      }
+      advanceLocalTurn(room, null);
+    } else if (room.phase === "playing" && !room.holeSummaryOpen) {
       ensureLocalTurn(room);
     }
     console.log(`[mp] JOIN ${code} player="${name}" (${room.players.size}/${room.maxPlayers})`);
@@ -487,10 +581,21 @@ async function handleApi(req, res, url) {
       colorHex: player.colorHex,
       ts: Date.now(),
     }, playerId);
+    if (autoStartQuick) {
+      broadcast(room, "start_play", {
+        holeId: room.holeId,
+        windMph: room.windMph,
+        windAngleDeg: room.windAngleDeg,
+        turnPlayerId: room.turnPlayerId,
+        by: "Quick Match",
+        ts: Date.now(),
+      });
+    }
     broadcastRoomState(room);
 
     sendJson(res, 200, {
       ok: true,
+      matched: autoStartQuick,
       roomCode: code,
       playerId,
       room: serializeRoom(room),
