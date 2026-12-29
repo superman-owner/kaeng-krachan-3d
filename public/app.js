@@ -1754,8 +1754,7 @@ function renderHUD() {
   document.getElementById("lbl-nav-tactics").textContent = lang === "th" ? "วางแผน" : "Tactics";
   document.getElementById("lbl-nav-map").textContent = lang === "th" ? "27 หลุม" : "27H Map";
   document.getElementById("lbl-nav-mp").textContent = lang === "th" ? "ออนไลน์" : "Online";
-  document.getElementById("lbl-nav-score").textContent = lang === "th" ? "อันดับ" : "Rank";
-  document.getElementById("hud-total-score").textContent = `${playedCount}/27`;
+  document.getElementById("lbl-nav-score").textContent = "Event";
   document.getElementById("btn-lang").textContent = lang === "th" ? "EN" : "TH";
   document.getElementById("lbl-book-short").textContent = lang === "th" ? "จองออกรอบ" : "Book Tee";
 
@@ -2744,6 +2743,7 @@ const goToMainHome = () => {
   document.getElementById("map-modal").classList.add("is-hidden");
   document.getElementById("share-modal").classList.add("is-hidden");
   document.getElementById("olympic-modal").classList.add("is-hidden");
+  document.getElementById("event-modal").classList.add("is-hidden");
   document.getElementById("book-modal").classList.add("is-hidden");
   document.getElementById("mp-modal").classList.add("is-hidden");
   document.getElementById("club-drawer").classList.add("is-hidden");
@@ -2768,7 +2768,7 @@ document.getElementById("btn-hub-hole").addEventListener("click", openMapModal);
 document.getElementById("btn-close-map").addEventListener("click", () => document.getElementById("map-modal").classList.add("is-hidden"));
 
 document.getElementById("nav-tactics").addEventListener("click", goToMainHome);
-document.getElementById("nav-score").addEventListener("click", () => openOlympicModal());
+document.getElementById("nav-score").addEventListener("click", () => openEventModal());
 
 document.getElementById("btn-enter-play").addEventListener("click", () => {
   setMode("sling");
@@ -2830,6 +2830,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     document.getElementById("club-drawer")?.classList.add("is-hidden");
     document.getElementById("olympic-modal")?.classList.add("is-hidden");
+    document.getElementById("event-modal")?.classList.add("is-hidden");
   }
 });
 
@@ -2874,6 +2875,20 @@ document.getElementById("btn-close-olympic").addEventListener("click", closeOlym
 document.getElementById("olympic-modal").addEventListener("click", (e) => {
   if (e.target === e.currentTarget) closeOlympicModal();
 });
+document.getElementById("btn-close-event").addEventListener("click", closeEventModal);
+document.getElementById("event-modal").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) closeEventModal();
+});
+document.getElementById("btn-ev-to-scorecard").addEventListener("click", () => {
+  closeEventModal();
+  openOlympicModal();
+});
+document.querySelectorAll("[data-evtab]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    eventFilterTab = btn.dataset.evtab;
+    renderEventModal();
+  });
+});
 document.getElementById("btn-oly-to-rank").addEventListener("click", () => {
   closeOlympicModal();
   openShareModal();
@@ -2903,6 +2918,9 @@ document.getElementById("btn-lang").addEventListener("click", () => {
   }
   if (!document.getElementById("share-modal").classList.contains("is-hidden")) {
     renderRankModal();
+  }
+  if (!document.getElementById("event-modal").classList.contains("is-hidden")) {
+    renderEventModal();
   }
 });
 
@@ -3876,6 +3894,155 @@ function renderOlympicModal() {
       const id = btn.dataset.olyAcc;
       olympicExpandedPlayerId = olympicExpandedPlayerId === id ? null : id;
       renderOlympicModal();
+    });
+  });
+}
+
+// ============================================================================
+// KAENG KRACHAN EVENTS, TOURNAMENTS & PROMOTIONS HUB (#event-modal)
+// ============================================================================
+let eventFilterTab = "all"; // 'all' | 'tournament' | 'promo'
+
+function openEventModal(tab = "all") {
+  eventFilterTab = tab;
+  document.getElementById("event-modal").classList.remove("is-hidden");
+  renderEventModal();
+}
+
+function closeEventModal() {
+  document.getElementById("event-modal").classList.add("is-hidden");
+}
+
+function renderEventModal() {
+  const isTh = lang === "th";
+  document.getElementById("event-modal-title").textContent = isTh ? "กิจกรรมและโปรโมชั่นสนาม" : "Kaeng Krachan Events";
+  document.getElementById("event-modal-sub").textContent = isTh
+    ? "แก่งกระจาน คันทรี่ คลับ · 27 หลุม เพชรบุรี"
+    : "Kaeng Krachan Country Club · 27 Holes, Phetchaburi";
+  document.getElementById("ev-tab-all").textContent = isTh ? "ทั้งหมด" : "All";
+  document.getElementById("ev-tab-tourn").textContent = isTh ? "ทัวร์นาเมนต์" : "Tournaments";
+  document.getElementById("ev-tab-promo").textContent = isTh ? "โปรโมชั่น" : "Promotions";
+  document.getElementById("btn-ev-to-scorecard").textContent = isTh ? "ใบสกอร์ 27 หลุม" : "27H Scorecard";
+  document.getElementById("btn-ev-call").textContent = isTh
+    ? `โทรจอง ${CLUB_INFO.phone}`
+    : `Call ${CLUB_INFO.phone}`;
+
+  document.querySelectorAll("[data-evtab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.evtab === eventFilterTab);
+  });
+
+  const c3Best = scoreMap["C3"];
+  const c3StatHtml = c3Best
+    ? (isTh
+        ? `สถิติ 3D ของคุณบน C3: <strong>${c3Best.strokes} (${formatToPar(c3Best.strokes - 5)})</strong>`
+        : `Your 3D Best on C3: <strong>${c3Best.strokes} (${formatToPar(c3Best.strokes - 5)})</strong>`)
+    : (isTh
+        ? "ลองซ้อมตีหลุมซิกเนเจอร์ Par 5 (538y) ก่อนลงสนามจริง"
+        : "Practice the signature Par 5 (538y) before playing on-site");
+
+  const items = [
+    {
+      cat: "tournament",
+      hero: true,
+      meta: isTh ? "ทัวร์นาเมนต์ประจำปี" : "ANNUAL TOURNAMENT",
+      date: isTh ? "ส.ค. – ก.ย. · หัวหิน–ชะอำ" : "Aug – Sep · Hua Hin Festival",
+      title: isTh ? "Hua Hin & Cha-Am Golf Festival · แก่งกระจาน" : "Hua Hin & Cha-Am Golf Festival · Kaeng Krachan",
+      price: isTh ? "~฿2,026 <small>/ ท่าน (อ้างอิงทัวร์นาเมนต์*)</small>" : "~฿2,026 <small>/ player (festival ref*)</small>",
+      desc: isTh
+        ? "รายการแข่งขันประจำเทศกาลกอล์ฟโซนหัวหิน–ชะอำ บนคอร์สภูเขา Jack Nicklaus และคอร์สทะเลสาบ รวมกรีนฟี แคดดี้ และงานเลี้ยงรางวัล*"
+        : "Regional tournament stop across the Jack Nicklaus Mountain and Lake loops — includes tournament green fee, caddie, and prize dinner.*",
+      priLabel: isTh ? "ซ้อมหลุม C3 ก่อนแข่ง →" : "Practice Hole C3 →",
+      priAction: "play-c3",
+      secLabel: isTh ? "สอบถาม / จองรอบ" : "Book / Inquire",
+      secAction: "book",
+    },
+    {
+      cat: "promo",
+      hero: false,
+      meta: isTh ? "โปรโมชั่นกรีนฟี" : "GREEN FEE PACKAGE",
+      date: isTh ? "จันทร์ – ศุกร์ / วันหยุด" : "Weekday / Weekend",
+      title: isTh ? "แพ็กเกจออกรอบครบจบ All-In (18 หลุม)" : "All-Inclusive 18-Hole Green Fee",
+      price: isTh ? "เริ่ม ~฿1,199 <small>วันธรรมดา · วันหยุด ~฿1,399+*</small>" : "From ~฿1,199 <small>Weekday · Weekend ~฿1,399+*</small>",
+      desc: isTh
+        ? "รวมกรีนฟี 18 หลุม แคดดี้ และรถกอล์ฟนั่งร่วม สัมผัสวิวหุบเขาและอ่างเก็บน้ำขอบอุทยานแห่งชาติแก่งกระจาน"
+        : "All-in rate covering 18-hole green fee, caddie, and shared golf cart along the edge of Kaeng Krachan National Park.",
+      priLabel: isTh ? "จองออกรอบสนามจริง" : "Book Tee Time",
+      priAction: "book",
+      secLabel: isTh ? "ส่องคอร์สทะเลสาบ A" : "Preview Lake A",
+      secAction: "preview-a1",
+    },
+    {
+      cat: "promo",
+      hero: false,
+      meta: isTh ? "STAY & PLAY · ก๊วน & องค์กร" : "STAY & PLAY · GROUP OUTING",
+      date: isTh ? "ห่างหัวหิน 45 นาที" : "45 Min from Hua Hin",
+      title: isTh ? "Stay & Play พักรีสอร์ท + ออกรอบ 27 หลุม" : "Resort Stay & Play · Full 27 Holes",
+      price: "",
+      desc: isTh
+        ? "แพ็กเกจที่พักพร้อมออกรอบครบ 3 คอร์ส (Mountain C · Lake A · Valley B) รองรับจัดทริปก๊วนเพื่อนและกอล์ฟเอ้าท์ติ้งบริษัท"
+        : "Overnight resort package across all 3 championship loops (Mountain C · Lake A · Valley B) tailored for friend trips and corporate outings.",
+      priLabel: isTh ? "เช็กแพ็กเกจกับสนาม" : "Check Package",
+      priAction: "book",
+      secLabel: isTh ? "เปิดผัง 27 หลุม" : "Open 27H Map",
+      secAction: "map",
+    },
+    {
+      cat: "tournament",
+      hero: false,
+      meta: isTh ? "3D COURSE CHALLENGE" : "3D COURSE CHALLENGE",
+      date: isTh ? "หลุม C3 · Par 5 · HCP 1" : "Hole C3 · Par 5 · HCP 1",
+      title: isTh ? "ท้าพิชิตหลุมซิกเนเจอร์ Jack Nicklaus (C3)" : "Jack Nicklaus Signature Hole C3 Challenge",
+      price: "",
+      desc: isTh
+        ? "ซ้อมวางแผนลมจริงและทำ Birdie บนหลุมที่ยากที่สุดของสนาม (538 หลา) แล้วส่งลิงก์ชวนเพื่อนมาดวลก่อนออกรอบจริง"
+        : "Dial in live crosswind and birdie the club's #1 handicap 538-yard Par 5, then share a live challenge link with your group.",
+      liveStat: c3StatHtml,
+      priLabel: isTh ? "ลงตีหลุม C3 ทันที" : "Play Hole C3 Now",
+      priAction: "play-c3",
+      secLabel: isTh ? "ชวนเพื่อนดวลออนไลน์" : "Play With Friends",
+      secAction: "mp",
+    },
+  ];
+
+  const visible = eventFilterTab === "all" ? items : items.filter((it) => it.cat === eventFilterTab);
+  const listEl = document.getElementById("event-list");
+  listEl.innerHTML = `
+    ${visible.map((it) => `
+      <article class="ev-card ${it.hero ? "is-hero" : ""}">
+        <div class="ev-card-top">
+          <span class="ev-meta ${it.cat === "promo" ? "is-promo" : ""}">${it.meta}</span>
+          <span class="ev-date">${it.date}</span>
+        </div>
+        <h3 class="ev-title">${it.title}</h3>
+        ${it.price ? `<div class="ev-price">${it.price}</div>` : ""}
+        <p class="ev-desc">${it.desc}</p>
+        ${it.liveStat ? `<div class="ev-live-stat">${it.liveStat}</div>` : ""}
+        <div class="ev-actions">
+          <button type="button" class="ev-btn-pri" data-evact="${it.priAction}">${it.priLabel}</button>
+          <button type="button" class="ev-btn-sec" data-evact="${it.secAction}">${it.secLabel}</button>
+        </div>
+      </article>
+    `).join("")}
+    <p class="ev-footnote">${isTh ? CLUB_INFO.rateDisclaimerTh : CLUB_INFO.rateDisclaimerEn}</p>
+  `;
+
+  listEl.querySelectorAll("[data-evact]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const act = btn.dataset.evact;
+      closeEventModal();
+      if (act === "book") {
+        document.getElementById("book-modal").classList.remove("is-hidden");
+      } else if (act === "map") {
+        openMapModal();
+      } else if (act === "mp") {
+        openMpModal();
+      } else if (act === "play-c3") {
+        const idx = HOLES_27.findIndex((h) => h.id === "C3");
+        if (idx >= 0) loadHole(idx, "sling");
+      } else if (act === "preview-a1") {
+        const idx = HOLES_27.findIndex((h) => h.id === "A1");
+        if (idx >= 0) loadHole(idx, "drone");
+      }
     });
   });
 }

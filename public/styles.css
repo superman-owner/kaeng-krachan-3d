@@ -215,6 +215,11 @@ body[data-mode="flight"] .sp-edge-vignette { opacity: 0.22; }
   font-variant-numeric: tabular-nums;
 }
 .sp-nav-btn.active .sp-nav-count { background: rgba(10, 20, 13, 0.16); color: var(--volt-ink); }
+.sp-nav-ev-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--volt); flex-shrink: 0;
+}
+.sp-nav-btn.active .sp-nav-ev-dot { background: var(--volt-ink); }
 
 .sp-top-right { display: flex; align-items: center; gap: 8px; }
 .sp-play-sc-pill {
@@ -1178,7 +1183,101 @@ body[data-mode="green"] .sp-holed-bar {
 }
 .oly-foot-link:hover { text-decoration: underline; }
 
+/* ============================================================================
+   KAENG KRACHAN EVENTS & PROMOTIONS HUB (#event-modal — INSET, ZERO SLOP)
+   ============================================================================ */
+.sp-modal-event {
+  width: min(540px, 100%); max-height: 90vh;
+  display: flex; flex-direction: column; overflow: hidden;
+  border: none; background: rgba(9, 19, 12, 0.92);
+}
+.ev-modal-body {
+  overflow-y: auto; overflow-x: hidden; flex: 1;
+  padding: 12px 18px 14px;
+  display: flex; flex-direction: column; gap: 10px;
+  touch-action: pan-y; overscroll-behavior: contain;
+}
+
+.ev-card {
+  position: relative; border-radius: 16px; padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.045); border: none;
+  display: flex; flex-direction: column; gap: 8px;
+  overflow: hidden;
+}
+.ev-card.is-hero {
+  background:
+    linear-gradient(155deg, rgba(9, 22, 13, 0.72) 0%, rgba(7, 16, 10, 0.92) 72%),
+    url("/assets/maps/overworld_27h.webp?v=20261229d") 24% 34% / 220% no-repeat;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.ev-card-top {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+}
+.ev-meta {
+  font-size: 11px; font-weight: 600; color: var(--volt);
+  letter-spacing: 0.02em;
+}
+.ev-meta.is-promo { color: #8ad6ff; }
+.ev-date {
+  font-family: var(--font-apple-num); font-size: 11px; font-weight: 600;
+  color: var(--text-mut); white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.ev-title {
+  font-family: var(--font-apple-num); font-size: 16px; font-weight: 700;
+  color: var(--text-pri); line-height: 1.25; letter-spacing: -0.01em;
+}
+.ev-price {
+  font-family: var(--font-apple-num); font-size: 20px; font-weight: 800;
+  color: var(--volt); font-variant-numeric: tabular-nums; line-height: 1.15;
+}
+.ev-price small {
+  font-size: 11.5px; font-weight: 500; color: var(--text-sec); margin-left: 4px;
+}
+.ev-desc {
+  font-size: 12px; line-height: 1.5; color: var(--text-sec);
+}
+.ev-live-stat {
+  font-size: 11.5px; font-weight: 600; color: var(--text-pri);
+  font-variant-numeric: tabular-nums;
+}
+.ev-live-stat strong { color: var(--volt); }
+
+.ev-actions {
+  display: flex; align-items: center; gap: 8px; margin-top: 2px;
+}
+.ev-btn-pri {
+  height: 36px; padding: 0 15px; border-radius: var(--radius-pill); border: none;
+  background: var(--volt); color: var(--volt-ink);
+  font-size: 12px; font-weight: 700; cursor: pointer;
+  transition: filter 0.14s ease, transform 0.12s ease;
+  white-space: nowrap;
+}
+.ev-btn-pri:hover { filter: brightness(1.06); }
+.ev-btn-pri:active { transform: scale(0.98); }
+.ev-btn-sec {
+  height: 36px; padding: 0 14px; border-radius: var(--radius-pill); border: none;
+  background: rgba(255, 255, 255, 0.085); color: var(--text-pri);
+  font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: background 0.14s ease;
+  white-space: nowrap;
+}
+.ev-btn-sec:hover { background: rgba(255, 255, 255, 0.14); }
+
+.ev-footnote {
+  font-size: 10.5px; line-height: 1.45; color: var(--text-mut);
+  padding: 4px 2px 0;
+}
+.ev-foot-sec {
+  border: none; background: transparent; color: var(--text-sec);
+  font-size: 11.5px; font-weight: 600; cursor: pointer; padding: 2px 0;
+}
+.ev-foot-sec:hover { color: var(--text-pri); }
+
 @media (max-width: 600px) {
+  .ev-modal-body { padding: 10px 14px 12px; }
+  .ev-card { padding: 12px 14px; }
+  .ev-actions { flex-wrap: wrap; }
   .sp-psc-lbl { display: none; }
   .sp-play-sc-pill { padding: 0 10px; height: 36px; }
   .oly-hb-head { margin: 0 14px; padding: 13px 0 9px; }

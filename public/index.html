@@ -7,7 +7,7 @@
   <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=20261229mp31" />
+  <link rel="stylesheet" href="/styles.css?v=20261229mp32" />
   <script type="importmap">
     {
       "imports": {
@@ -92,9 +92,9 @@
         <span class="sp-nav-mp-badge is-hidden" id="mp-nav-badge">1/4</span>
       </button>
       <button class="sp-nav-btn" id="nav-score" type="button">
-        <svg viewBox="0 0 24 24"><path d="M7 20h10M12 16v4M5 4h14v5a7 7 0 0 1-14 0V4z"/></svg>
-        <span id="lbl-nav-score">Rank</span>
-        <span class="sp-nav-count" id="hud-total-score">0/27</span>
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <span id="lbl-nav-score">Event</span>
+        <span class="sp-nav-ev-dot" aria-hidden="true"></span>
       </button>
     </nav>
 
@@ -630,6 +630,34 @@
   </div>
 
   <!-- ======================================================================
+       MODAL 2C: KAENG KRACHAN EVENTS, TOURNAMENTS & PROMOTIONS HUB
+       ====================================================================== -->
+  <div class="sp-modal-backdrop is-hidden" id="event-modal" role="dialog" aria-modal="true" aria-labelledby="event-modal-title">
+    <div class="sp-modal sp-modal-event">
+      <div class="oly-modal-head">
+        <div class="oly-mh-titles">
+          <h2 class="oly-mh-title" id="event-modal-title">Kaeng Krachan Events</h2>
+          <div class="oly-mh-sub" id="event-modal-sub">กิจกรรม ทัวร์นาเมนต์ และโปรโมชั่นออกรอบ 27 หลุม</div>
+        </div>
+        <button class="sp-modal-close" id="btn-close-event" type="button" aria-label="ปิด">×</button>
+      </div>
+
+      <div class="oly-course-bar" role="tablist" aria-label="หมวดหมู่กิจกรรม">
+        <button class="oly-ctab active" data-evtab="all" id="ev-tab-all" type="button">ทั้งหมด</button>
+        <button class="oly-ctab" data-evtab="tournament" id="ev-tab-tourn" type="button">ทัวร์นาเมนต์</button>
+        <button class="oly-ctab" data-evtab="promo" id="ev-tab-promo" type="button">โปรโมชั่น</button>
+      </div>
+
+      <div class="ev-modal-body" id="event-list"></div>
+
+      <div class="oly-modal-foot">
+        <button class="ev-foot-sec" id="btn-ev-to-scorecard" type="button">ใบสกอร์ 27 หลุม</button>
+        <a class="oly-foot-link" id="btn-ev-call" href="tel:0815853499">โทรจอง 081-585-3499</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
        MODAL 3: TEE-TIME & STAY & PLAY BOOKING
        ====================================================================== -->
   <div class="sp-modal-backdrop is-hidden" id="book-modal" role="dialog" aria-modal="true" aria-labelledby="book-modal-title">
@@ -894,6 +922,6 @@
     <span id="mp-toast-text"></span>
   </div>
 
-  <script type="module" src="/app.js?v=20261229mp31"></script>
+  <script type="module" src="/app.js?v=20261229mp32"></script>
 </body>
 </html>
