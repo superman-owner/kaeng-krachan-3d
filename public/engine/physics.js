@@ -397,7 +397,7 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
         if (treeHit === "leaves") canopyCd = 0.22;
       }
 
-      if (s % 2 === 0) points.push(p.clone());
+      points.push(p.clone());
 
       const samp = sampleTerrain(hole, p.x, p.z);
       if (p.y <= samp.y + BALL_RADIUS) {

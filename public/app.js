@@ -8,7 +8,7 @@ import {
 } from "./data/holes27.js?v=20261229f";
 import { OVERWORLD_HOLE_SHAPES } from "./data/overworldShapes.js?v=20261229d";
 import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261229d";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229d";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229j";
 import { GolfClashSling } from "./engine/sling.js?v=20261229d";
 import {
   buildChallengeUrl,
@@ -414,15 +414,20 @@ function syncBallVisual() {
 }
 
 // Luminous Volt Ball Guide Arc (visible during Sling / Aim play mode)
+// frustumCulled = false prevents Three.js from culling the dynamic arc using a stale tee-box bounding sphere on Shot 2+!
 const guideGeo = new THREE.BufferGeometry();
-const guideMat = new THREE.LineBasicMaterial({ color: 0xd2fa28, transparent: true, opacity: 0.92 });
+const guideMat = new THREE.LineBasicMaterial({ color: 0xd2fa28, transparent: true, opacity: 0.94 });
 const guideLine = new THREE.Line(guideGeo, guideMat);
+guideLine.frustumCulled = false;
+guideLine.renderOrder = 12;
 scene.add(guideLine);
 
 // Broadcast Volt Shot Tracer Ribbon + Luminous Comet Trail Beads
 const tracerGeo = new THREE.BufferGeometry();
 const tracerMat = new THREE.LineBasicMaterial({ color: 0xd2fa28, transparent: true, opacity: 0.96 });
 const tracerLine = new THREE.Line(tracerGeo, tracerMat);
+tracerLine.frustumCulled = false;
+tracerLine.renderOrder = 12;
 scene.add(tracerLine);
 
 const TRAIL_DOT_COUNT = 22;
@@ -638,15 +643,41 @@ function placeSmartTarget(hole) {
     targetPos.set(hole.pin.x, sampleTerrain(hole, hole.pin.x, hole.pin.z).y, hole.pin.z);
     selectedClubId = pickSmartClubForDistance(distToPinYds, surf);
   } else {
-    const aimWp = hole.waypoints[Math.min(2, hole.waypoints.length - 1)];
-    const vx = aimWp.x - from.x;
-    const vz = aimWp.z - from.z;
-    const vLen = Math.hypot(vx, vz) || 1;
-    const stepM = Math.min(235, distToPinM - 15);
-    const tx = from.x + (vx / vLen) * stepM;
-    const tz = from.z + (vz / vLen) * stepM;
+    // Advance strictly forward along the hole's fairway centerline polyline (never backward toward Tee on Shot 2+!)
+    const wps = hole.waypoints;
+    let bestSeg = 0;
+    let bestT = 0;
+    let bestD2 = Infinity;
+    for (let i = 0; i < wps.length - 1; i++) {
+      const a = wps[i], b = wps[i + 1];
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const len2 = dx * dx + dz * dz || 1;
+      const t = THREE.MathUtils.clamp(((from.x - a.x) * dx + (from.z - a.z) * dz) / len2, 0, 1);
+      const px = a.x + dx * t, pz = a.z + dz * t;
+      const d2 = (from.x - px) ** 2 + (from.z - pz) ** 2;
+      if (d2 < bestD2) { bestD2 = d2; bestSeg = i; bestT = t; }
+    }
+
+    let rem = Math.min(235, distToPinM - 15);
+    let tx = hole.pin.x;
+    let tz = hole.pin.z;
+    for (let i = bestSeg; i < wps.length - 1; i++) {
+      const a = wps[i], b = wps[i + 1];
+      const t0 = i === bestSeg ? bestT : 0;
+      const sx = a.x + (b.x - a.x) * t0;
+      const sz = a.z + (b.z - a.z) * t0;
+      const segRem = Math.hypot(b.x - sx, b.z - sz);
+      if (segRem >= rem && segRem > 0.01) {
+        const u = rem / segRem;
+        tx = sx + (b.x - sx) * u;
+        tz = sz + (b.z - sz) * u;
+        rem = 0;
+        break;
+      }
+      rem -= segRem;
+    }
     targetPos.set(tx, sampleTerrain(hole, tx, tz).y, tz);
-    selectedClubId = "dr";
+    selectedClubId = pickSmartClubForDistance(Math.hypot(tx - from.x, tz - from.z) * YARDS_PER_M, surf);
   }
 }
 
@@ -727,13 +758,15 @@ function updateBallGuide() {
     spinAdjust,
     puttBaseSpeed
   );
+  const minClear = club.isPutter ? 0.07 : 0.14;
   for (const pt of sim.points) {
-    const gy = activeWorld.getExactMeshY(pt.x, pt.z) + 0.04;
+    const gy = activeWorld.getExactMeshY(pt.x, pt.z) + minClear;
     if (pt.y < gy) pt.y = gy;
   }
   guideGeo.setFromPoints(sim.points);
+  guideGeo.computeBoundingSphere();
   guideMat.color.setHex(sim.willHole ? 0xffffff : 0xd2fa28);
-  guideLine.visible = true;
+  guideLine.visible = sim.points.length >= 2;
 
   const tSamp = sampleTerrain(hole, targetPos.x, targetPos.z);
   const ty = activeWorld.getExactMeshY(targetPos.x, targetPos.z);
@@ -2351,6 +2384,7 @@ function animate() {
     syncBallVisual();
     if (physics.trailPoints.length >= 2) {
       tracerGeo.setFromPoints(physics.trailPoints);
+      tracerGeo.computeBoundingSphere();
       updateFlightComet(physics.trailPoints);
     }
     if (ev) onBallEvent(ev);
