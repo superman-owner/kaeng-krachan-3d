@@ -698,15 +698,15 @@ function syncSlingConfig() {
       document.getElementById("mp-turn-dot").style.background = tp.colorHex || "#38D9FF";
       const isFly = tp.state === "flight";
       document.getElementById("mp-turn-text").textContent = lang === "th"
-        ? (isFly ? `${tp.name} · ลูกลอยช็อต ${tp.strokes}` : `ตาของ ${tp.name} · ช็อต ${tp.strokes + 1}`)
-        : (isFly ? `${tp.name} · Shot ${tp.strokes}` : `${tp.name}'s turn · Shot ${tp.strokes + 1}`);
+        ? `${tp.name} · ช็อต ${isFly ? Math.max(1, tp.strokes) : tp.strokes + 1}`
+        : `${tp.name} · Shot ${isFly ? Math.max(1, tp.strokes) : tp.strokes + 1}`;
       const subEl = document.getElementById("mp-turn-sub");
       if (isHoledOut) {
         turnBar.classList.add("has-sub");
         subEl.classList.remove("is-hidden");
         subEl.textContent = lang === "th"
-          ? `คุณจบหลุมแล้ว (${strokesOnHole}) · รอสรุปพร้อมกัน`
-          : `Holed (${strokesOnHole}) · Waiting for summary`;
+          ? `จบหลุมแล้ว (${strokesOnHole}) · รอสรุปผล`
+          : `Finished (${strokesOnHole}) · Waiting`;
       } else {
         turnBar.classList.remove("has-sub");
         subEl.classList.add("is-hidden");
@@ -2822,11 +2822,11 @@ function mpPlayerStateLabel(p) {
       ? (p.distToPinM < 25 ? ` · ${p.distToPinM.toFixed(1)}m` : ` · ${Math.round(p.distToPinM * YARDS_PER_M)}y`)
       : "";
     if (isTurnNow) {
-      return lang === "th" ? `ถึงตาตี · ช็อต #${p.strokes + 1}${d}` : `Up Now · Shot #${p.strokes + 1}${d}`;
+      return lang === "th" ? `กำลังเล่น · ช็อต ${p.strokes + 1}${d}` : `Playing · Shot ${p.strokes + 1}${d}`;
     }
     return lang === "th"
-      ? (p.strokes > 0 ? `รอสลับตา · ตีแล้ว ${p.strokes}${d}` : "รอสลับตา")
-      : (p.strokes > 0 ? `Waiting Turn · #${p.strokes}${d}` : "Waiting Turn");
+      ? (p.strokes > 0 ? `รอคิว · ช็อต ${p.strokes}${d}` : "รอคิว")
+      : (p.strokes > 0 ? `On deck · Shot ${p.strokes}${d}` : "On deck");
   }
   return lang === "th" ? "พร้อมออกรอบ" : "Ready";
 }
@@ -3022,9 +3022,7 @@ function renderMultiplayerUI() {
     if (p.holed) {
       stTxt = p.strokes > 0 ? `✓${p.strokes}` : "";
     } else if (isTurn) {
-      stTxt = p.state === "flight"
-        ? (isTh ? `ช็อต ${p.strokes}` : `#${p.strokes}`)
-        : (isTh ? "ตี" : "UP");
+      stTxt = `#${p.state === "flight" ? Math.max(1, p.strokes) : p.strokes + 1}`;
     } else if (p.strokes > 0) {
       stTxt = `#${p.strokes}`;
     } else if (room.phase === "lobby") {
@@ -3234,13 +3232,13 @@ const mp = new MultiplayerClient({
       slingLookBiasY = 0;
       audio.playLobbyChime("ready");
       showCallout(
-        lang === "th" ? "ตาคุณตี!" : "YOUR TURN!",
-        `${lang === "th" ? "ช็อตที่" : "SHOT"} #${strokesOnHole + 1}`,
+        lang === "th" ? (strokesOnHole === 0 ? "ทีออฟ · ช็อตแรก" : "ถึงช็อตคุณ") : (strokesOnHole === 0 ? "ON THE TEE" : "YOUR SHOT"),
+        `${lang === "th" ? "ช็อตที่" : "SHOT"} ${strokesOnHole + 1}`,
         1900
       );
     } else {
       showMpToast(
-        lang === "th" ? `สลับตา · ตาของ ${ev.name}` : `Turn · ${ev.name}`,
+        `${ev.name} · ${lang === "th" ? "ช็อต" : "Shot"} ${(ev.strokes || 0) + 1}`,
         ev.colorHex || "#38D9FF",
         2200
       );
@@ -3280,11 +3278,11 @@ const mp = new MultiplayerClient({
       const turnP = mp.turnPlayer;
       const turnNote = turnP
         ? (turnP.id === mp.playerId
-            ? (lang === "th" ? "ตาคุณตีคนแรก!" : "You tee off first!")
-            : (lang === "th" ? `ตาของ ${turnP.name}` : `${turnP.name}'s turn`))
+            ? (lang === "th" ? "ทีออฟ · ช็อต 1" : "On the tee · Shot 1")
+            : (lang === "th" ? `${turnP.name} · ช็อต 1` : `${turnP.name} · Shot 1`))
         : `${ev.by || "HOST"}`;
       showCallout(
-        lang === "th" ? `หลุมถัดไป · ${ev.holeId}` : `NEXT HOLE · ${ev.holeId}`,
+        lang === "th" ? `หลุม ${ev.holeId}` : `HOLE ${ev.holeId}`,
         turnNote,
         2100
       );
@@ -3316,14 +3314,14 @@ const mp = new MultiplayerClient({
     const firstP = mp.turnPlayer;
     if (ev.turnPlayerId === mp.playerId || !firstP) {
       showCallout(
-        lang === "th" ? "เริ่มออกรอบ · ตาคุณตีคนแรก!" : "TEE OFF · YOUR TURN FIRST!",
-        `HOLE ${hole.id}`,
+        `TEE OFF · ${hole.id}`,
+        lang === "th" ? "ถึงช็อตคุณ · ช็อต 1" : "On the tee · Shot 1",
         2000
       );
     } else {
       showCallout(
-        lang === "th" ? `เริ่มออกรอบ · ตาของ ${firstP.name}` : `TEE OFF · ${firstP.name}'S TURN`,
-        `HOLE ${hole.id}`,
+        `TEE OFF · ${hole.id}`,
+        lang === "th" ? `${firstP.name} · ช็อต 1` : `${firstP.name} · Shot 1`,
         2000
       );
     }
