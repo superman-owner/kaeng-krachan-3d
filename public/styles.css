@@ -969,7 +969,7 @@ body[data-mode="green"] .sp-holed-bar {
 /* ============================================================================
    UNIFIED ZERO-SCROLL ACCORDION LEADERBOARD & 9-HOLE SCORECARD (GAMEBOOK × SPATIAL)
    ============================================================================ */
-.sp-modal-olympic {
+.sp-modal.sp-modal-olympic {
   width: min(500px, 100%); max-height: min(88dvh, 720px);
   display: flex; flex-direction: column; overflow: hidden;
   border: none; background: rgba(9, 19, 12, 0.92);
@@ -1191,7 +1191,7 @@ body[data-mode="green"] .sp-holed-bar {
 /* ============================================================================
    KAENG KRACHAN EVENTS & PROMOTIONS HUB (#event-modal — EDITORIAL, ZERO SLOP)
    ============================================================================ */
-.sp-modal-event {
+.sp-modal.sp-modal-event {
   width: min(520px, 100%); max-height: min(88dvh, 720px);
   display: flex; flex-direction: column; overflow: hidden;
   border: none; background: rgba(9, 19, 12, 0.92);
