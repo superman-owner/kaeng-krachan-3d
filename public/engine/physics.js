@@ -424,13 +424,13 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
           backspin *= 0.3;
           bounces++;
         }
-        // Clean concise guide: landing + at most 1 short hop (max 12m post-landing)
+        // Golf Clash Ball Guide: landing + 2 crisp bounce arcs (capped cleanly at 22m post-landing)
         const postLandDist = Math.hypot(p.x - landingPos.x, p.z - landingPos.z);
-        if (bounces >= 1 && (bounces >= 2 || v.y < 1.1 || postLandDist >= 12)) {
+        if (bounces >= 2 || v.y < 1.1 || postLandDist >= 22) {
           state = "rolling";
           if (!club.isPutter) break;
         }
-      } else if (hasLanded && Math.hypot(p.x - landingPos.x, p.z - landingPos.z) >= 12) {
+      } else if (hasLanded && Math.hypot(p.x - landingPos.x, p.z - landingPos.z) >= 22) {
         break;
       }
     } else {

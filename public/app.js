@@ -8,7 +8,7 @@ import {
 } from "./data/holes27.js?v=20261229f";
 import { OVERWORLD_HOLE_SHAPES } from "./data/overworldShapes.js?v=20261229d";
 import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261229d";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229m";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229n";
 import { GolfClashSling } from "./engine/sling.js?v=20261229d";
 import {
   buildChallengeUrl,
@@ -733,6 +733,14 @@ function loadHole(idx, targetMode = "drone") {
   snapCamera(true);
 }
 
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+const aimLandingPos = new THREE.Vector3();
+
+function computeShotBasePower(distToTargetM, maxClubM, deltaY = 0) {
+  const effDistM = Math.max(4, distToTargetM + deltaY * 0.9);
+  return Math.min(1.0, Math.max(0.06, effDistM / Math.max(10, maxClubM)));
+}
+
 function updateBallGuide() {
   if (physics.state !== "idle" || isHoledOut || !activeWorld || camMode === "drone" || camMode === "green") {
     guideLine.visible = false;
@@ -750,12 +758,20 @@ function updateBallGuide() {
     syncSlingConfig();
   }
   const club = getClub();
+  activeWorld.slopeGrid.visible = lie === "green" || (lie === "fringe" && club.isPutter);
+
+  // Putting mode: keep the green completely clean (NO long guide line, read slope via green grid)
+  if (club.isPutter) {
+    guideLine.visible = false;
+    activeWorld.bullseye.visible = false;
+    aimLandingPos.copy(targetPos);
+    return;
+  }
+
   const distToTargetM = Math.hypot(targetPos.x - physics.pos.x, targetPos.z - physics.pos.z);
   const maxClubM = club.carryYds * M_PER_YARD;
-  const puttBaseSpeed = club.isPutter ? computePuttBaseSpeed(hole, physics.pos, targetPos, lie) : null;
-  const basePower = club.isPutter
-    ? 1.0
-    : Math.min(1.0, Math.max(0.06, distToTargetM / Math.max(10, maxClubM)));
+  const dY = targetPos.y - physics.pos.y;
+  const basePower = computeShotBasePower(distToTargetM, maxClubM, dY);
 
   const sim = simulateBallGuide(
     hole,
@@ -766,52 +782,34 @@ function updateBallGuide() {
     liveCurlRatio,
     lie,
     spinAdjust,
-    puttBaseSpeed
+    null
   );
 
-  let renderPts = sim.points;
-  if (!club.isPutter && camMode === "sling" && sim.points.length >= 2) {
-    // In behind-the-ball Sling view, project a clean, restrained ground-hugging aim & curl guide
-    // (16–24m max) so the trajectory never shoots vertically off the top of the screen!
-    const capM = Math.min(24, Math.max(7, distToTargetM * 0.85));
-    const grounded = [];
-    let accM = 0;
-    let prev = sim.points[0];
-    grounded.push(new THREE.Vector3(prev.x, activeWorld.getExactMeshY(prev.x, prev.z) + 0.11, prev.z));
-    for (let i = 1; i < sim.points.length; i++) {
-      const cur = sim.points[i];
-      const segM = Math.hypot(cur.x - prev.x, cur.z - prev.z);
-      if (accM + segM >= capM && segM > 0.001) {
-        const u = (capM - accM) / segM;
-        const ix = prev.x + (cur.x - prev.x) * u;
-        const iz = prev.z + (cur.z - prev.z) * u;
-        grounded.push(new THREE.Vector3(ix, activeWorld.getExactMeshY(ix, iz) + 0.11, iz));
-        break;
-      }
-      accM += segM;
-      grounded.push(new THREE.Vector3(cur.x, activeWorld.getExactMeshY(cur.x, cur.z) + 0.11, cur.z));
-      prev = cur;
-    }
-    renderPts = grounded;
-  } else {
-    const minClear = club.isPutter ? 0.06 : 0.14;
-    for (const pt of renderPts) {
-      const gy = activeWorld.getExactMeshY(pt.x, pt.z) + minClear;
-      if (pt.y < gy) pt.y = gy;
-    }
+  for (const pt of sim.points) {
+    const gy = activeWorld.getExactMeshY(pt.x, pt.z) + 0.14;
+    if (pt.y < gy) pt.y = gy;
   }
 
-  guideGeo.setFromPoints(renderPts);
+  guideGeo.setFromPoints(sim.points);
   guideGeo.computeBoundingSphere();
-  guideMat.color.setHex(sim.willHole ? 0xffffff : 0xd2fa28);
-  guideLine.visible = renderPts.length >= 2;
+  guideMat.color.setHex(0xd2fa28);
+  guideLine.visible = sim.points.length >= 2;
 
-  const tSamp = sampleTerrain(hole, targetPos.x, targetPos.z);
-  const ty = activeWorld.getExactMeshY(targetPos.x, targetPos.z);
-  const bullY = tSamp.surface === "water" && tSamp.waterY !== null ? Math.max(ty, tSamp.waterY) : ty;
-  activeWorld.bullseye.position.set(targetPos.x, bullY + 0.14, targetPos.z);
-  activeWorld.bullseye.visible = !club.isPutter;
-  activeWorld.slopeGrid.visible = lie === "green" || (lie === "fringe" && club.isPutter);
+  // AIM Bullseye sits DEAD CENTER at the exact touchdown coordinate where the flight arc lands!
+  const lx = sim.landingPos.x;
+  const lz = sim.landingPos.z;
+  const lSamp = sampleTerrain(hole, lx, lz);
+  const ly = activeWorld.getExactMeshY(lx, lz);
+  const bullY = lSamp.surface === "water" && lSamp.waterY !== null ? Math.max(ly, lSamp.waterY) : ly;
+  aimLandingPos.set(lx, bullY, lz);
+  activeWorld.bullseye.position.set(lx, bullY + 0.16, lz);
+  if (lSamp.surface === "water") {
+    activeWorld.bullseye.quaternion.identity();
+  } else {
+    const nrm = activeWorld.getExactMeshNormal(lx, lz);
+    activeWorld.bullseye.quaternion.setFromUnitVectors(WORLD_UP, nrm);
+  }
+  activeWorld.bullseye.visible = true;
 }
 
 // ============================================================================
@@ -828,7 +826,7 @@ function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerf
   const puttBaseSpeed = club.isPutter ? computePuttBaseSpeed(hole, physics.pos, targetPos, lie) : null;
   const basePower = club.isPutter
     ? 1.0
-    : Math.min(1.0, Math.max(0.06, distToTargetM / Math.max(10, maxClubM)));
+    : computeShotBasePower(distToTargetM, maxClubM, targetPos.y - physics.pos.y);
 
   strokesOnHole += 1;
   const launchYaw = getAimYaw() + aimOffsetRad;
@@ -1148,16 +1146,20 @@ function computeCameraTargets(dt = 0.016) {
     return;
   }
 
-  // 4. ELEVATED AIM DRAG CAMERA (WITH LIVE ZOOM IN / OUT!)
+  // 4. ELEVATED 3/4 AIM LANDING CAMERA (FRAMED ON EXACT TOUCHDOWN BULLSEYE SO FULL ARC + 2 HOPS ARE CLEAR!)
   if (camMode === "aim") {
     const isPutt = surf === "green";
-    const back = (isPutt ? 12 : 44) * playZoomScale;
-    const up = (isPutt ? 14 : 46) * playZoomScale;
-    const cx = targetPos.x - dirX * back;
-    const cz = targetPos.z - dirZ * back;
-    const ty = sampleTerrain(hole, targetPos.x, targetPos.z).y;
-    desiredCamPos.set(cx, Math.max(ty + up, sampleTerrain(hole, cx, cz).y + 10), cz);
-    desiredCamLook.set(targetPos.x, ty, targetPos.z);
+    const focusX = isPutt ? targetPos.x : aimLandingPos.x;
+    const focusZ = isPutt ? targetPos.z : aimLandingPos.z;
+    const focusY = sampleTerrain(hole, focusX, focusZ).y;
+    const rightX = Math.cos(yaw), rightZ = Math.sin(yaw);
+    const back = (isPutt ? 10 : 34) * playZoomScale;
+    const side = (isPutt ? 0 : 13) * playZoomScale;
+    const up = (isPutt ? 12 : 28) * playZoomScale;
+    const cx = focusX - dirX * back + rightX * side;
+    const cz = focusZ - dirZ * back + rightZ * side;
+    desiredCamPos.set(cx, Math.max(focusY + up, sampleTerrain(hole, cx, cz).y + 10), cz);
+    desiredCamLook.set(focusX, focusY + 0.5, focusZ);
     return;
   }
 
