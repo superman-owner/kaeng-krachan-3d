@@ -22,7 +22,7 @@ import {
   RemoteGolfers3D,
   buildRoomInviteUrl,
   parseRoomFromUrl,
-} from "./engine/multiplayer.js?v=20261229mp3";
+} from "./engine/multiplayer.js?v=20261229mp7";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;

@@ -396,6 +396,11 @@ export class RemoteGolfers3D {
         activeIds.add(p.id);
         const entry = this._ensurePeer(p);
         entry.badgeEl.querySelector(".sp-mp-tag-dot").style.background = p.colorHex || "#38D9FF";
+        if (p.state !== "flight") {
+          entry.trailPts = [];
+          entry.trailGeo.setFromPoints([]);
+          entry.trailLine.visible = false;
+        }
         if (p.ball && Number.isFinite(p.ball.x) && Number.isFinite(p.ball.z)) {
           entry.targetPos.set(p.ball.x, p.ball.y || 0, p.ball.z);
           if (!entry.hasPos) {

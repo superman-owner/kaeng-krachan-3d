@@ -52,6 +52,10 @@ export async function POST(request) {
         outcome = "not_found";
         return jsonResponse({ ok: false, error: "PLAYER_NOT_FOUND" }, 404);
       }
+      // Guard against out-of-order late flight packets arriving after shot_settled / holed!
+      if (payload.state === "flight" && player.state !== "flight") {
+        return jsonResponse({ ok: true, ignored: "stale_flight" });
+      }
       if (Number.isFinite(payload.x) && Number.isFinite(payload.z)) {
         player.lastSeen = Date.now();
         player.connected = true;
