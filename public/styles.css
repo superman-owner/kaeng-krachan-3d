@@ -2111,18 +2111,6 @@ body[data-mode="flight"] .sp-mp-lp-cnt { display: none; }
   stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0;
 }
 .sp-mp-qm-head-btn:hover { background: rgba(210, 250, 40, 0.14); color: var(--volt); }
-.sp-mp-qm-inline-btn {
-  margin-top: 6px; height: 34px; padding: 0 14px; border-radius: 99px; border: none;
-  background: rgba(255, 255, 255, 0.09); color: var(--text-pri);
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 12px; font-weight: 600; cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.sp-mp-qm-inline-btn svg {
-  width: 13px; height: 13px; stroke: var(--volt); fill: none;
-  stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round;
-}
-.sp-mp-qm-inline-btn:hover { background: rgba(210, 250, 40, 0.16); color: var(--volt); }
 
 /* Quick Match 1v1 Queue View */
 .sp-mp-quick-view {

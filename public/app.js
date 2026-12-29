@@ -3112,14 +3112,8 @@ function renderMpServerList() {
       <div class="sp-mp-srv-empty">
         <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         <strong>${isTh ? "ยังไม่มีห้องสาธารณะที่เปิดอยู่" : "No live public rooms yet"}</strong>
-        <span>${isTh ? "กด Quick Match เพื่อจับคู่ด่วน 1v1 หรือสร้างห้องส่วนตัวฝั่งขวา" : "Start a 1v1 Quick Match or create a room on the right."}</span>
-        <button class="sp-mp-qm-inline-btn" data-quick-match type="button">
-          <svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-          <span>${isTh ? "จับคู่ด่วน Quick Match (1v1)" : "Quick Match (1v1)"}</span>
-        </button>
       </div>
     `;
-    listEl.querySelector("[data-quick-match]")?.addEventListener("click", (e) => triggerQuickMatch(e.currentTarget));
     return;
   }
 
