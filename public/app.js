@@ -2411,8 +2411,6 @@ document.getElementById("btn-zoom-in").addEventListener("click", () => adjustCam
 document.getElementById("btn-zoom-out").addEventListener("click", () => adjustCameraZoom(1.18));
 document.getElementById("btn-play-zin").addEventListener("click", () => adjustCameraZoom(0.82));
 document.getElementById("btn-play-zout").addEventListener("click", () => adjustCameraZoom(1.20));
-document.getElementById("btn-mob-zin").addEventListener("click", () => adjustCameraZoom(0.84));
-document.getElementById("btn-mob-zout").addEventListener("click", () => adjustCameraZoom(1.18));
 
 document.getElementById("btn-apply-tip").addEventListener("click", (e) => {
   const rec = e.currentTarget.dataset.recClub;
