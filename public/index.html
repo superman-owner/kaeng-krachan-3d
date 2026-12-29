@@ -7,7 +7,7 @@
   <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=20261229mp12" />
+  <link rel="stylesheet" href="/styles.css?v=20261229mp14" />
   <script type="importmap">
     {
       "imports": {
@@ -774,12 +774,34 @@
                     <span id="lbl-mp-copy-code">คัดลอกรหัส</span>
                   </button>
                 </div>
+
+                <!-- ACTIVE ROOM COURSE / HOLE SELECTOR (REAL SATELLITE PREVIEW) -->
+                <div class="sp-mp-course-box">
+                  <div class="sp-mp-room-course-head">
+                    <span class="sp-mp-course-kicker" id="lbl-mp-room-course">เลือกสนาม</span>
+                    <button class="sp-mp-course-map-link is-hidden" id="btn-mp-pick-hole" type="button">ผัง 27 หลุม ↗</button>
+                  </div>
+                  <div class="sp-mp-course-card sp-mp-room-course-card course-C" id="mp-room-course-card">
+                    <button class="sp-mp-cnav is-hidden" id="btn-mp-room-prev" type="button" aria-label="สนามก่อนหน้า">
+                      <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+                    </button>
+                    <div class="sp-mp-course-info">
+                      <div class="sp-mp-course-title">
+                        <span class="gc-tab-dot c" id="mp-room-course-dot"></span>
+                        <strong id="mp-room-course-name">ภูเขา C · หลุม C3</strong>
+                      </div>
+                      <span id="mp-room-course-sub">Par 5 · 538y · HCP 1</span>
+                    </div>
+                    <button class="sp-mp-cnav is-hidden" id="btn-mp-room-next" type="button" aria-label="สนามถัดไป">
+                      <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <div class="sp-mp-ctrl-actions">
                 <button class="sp-btn-volt sp-mp-act-pri" id="btn-mp-ready" type="button">กดพร้อม</button>
                 <button class="sp-btn-volt sp-mp-act-pri" id="btn-mp-start-play" type="button">เริ่มออกรอบ</button>
-                <button class="sp-btn-glass sp-mp-act-sec" id="btn-mp-pick-hole" type="button">เปลี่ยนหลุม</button>
                 <button class="sp-btn-glass sp-btn-danger sp-mp-act-sec" id="btn-mp-leave" type="button">ออกจากห้อง</button>
               </div>
             </div>
@@ -797,6 +819,6 @@
     <span id="mp-toast-text"></span>
   </div>
 
-  <script type="module" src="/app.js?v=20261229mp13"></script>
+  <script type="module" src="/app.js?v=20261229mp14"></script>
 </body>
 </html>

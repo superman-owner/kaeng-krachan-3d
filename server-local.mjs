@@ -674,6 +674,7 @@ async function handleApi(req, res, url) {
         }
         const nextHoleId = typeof payload.holeId === "string" && /^[CAB][1-9]$/.test(payload.holeId) ? payload.holeId : room.holeId;
         room.holeId = nextHoleId;
+        room.courseCode = nextHoleId[0];
         room.holeSummaryOpen = false;
         if (Number.isFinite(Number(payload.windMph))) room.windMph = Math.max(0, Math.min(45, Number(payload.windMph)));
         if (Number.isFinite(Number(payload.windAngleDeg))) room.windAngleDeg = ((Number(payload.windAngleDeg) % 360) + 360) % 360;

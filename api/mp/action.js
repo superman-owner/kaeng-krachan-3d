@@ -216,6 +216,7 @@ export async function POST(request) {
         }
         const nextHoleId = typeof payload.holeId === "string" && /^[CAB][1-9]$/.test(payload.holeId) ? payload.holeId : meta.holeId;
         meta.holeId = nextHoleId;
+        meta.courseCode = nextHoleId[0];
         meta.holeSummaryOpen = false;
         if (Number.isFinite(Number(payload.windMph))) meta.windMph = Math.max(0, Math.min(45, Number(payload.windMph)));
         if (Number.isFinite(Number(payload.windAngleDeg))) meta.windAngleDeg = ((Number(payload.windAngleDeg) % 360) + 360) % 360;

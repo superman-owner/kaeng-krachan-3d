@@ -2974,8 +2974,11 @@ function renderMultiplayerUI() {
   document.getElementById("lbl-mp-your-name").textContent = isTh ? "ชื่อในห้อง" : "Your Name";
   document.getElementById("lbl-mp-copy-link").textContent = isTh ? "คัดลอกลิงก์" : "Copy Link";
   document.getElementById("lbl-mp-copy-code").textContent = isTh ? "คัดลอกรหัส" : "Copy Code";
-  document.getElementById("btn-mp-pick-hole").textContent = isTh ? "เปลี่ยนหลุม" : "Hole";
+  document.getElementById("btn-mp-pick-hole").textContent = isTh ? "ผัง 27 หลุม ↗" : "27H Map ↗";
   document.getElementById("btn-mp-leave").textContent = isTh ? "ออกจากห้อง" : "Leave";
+  document.getElementById("lbl-mp-room-course").textContent = mp.isHost
+    ? (isTh ? "เลือกสนาม" : "Select Course")
+    : (isTh ? "สนามที่เล่น" : "Active Course");
   renderMpHostConfig();
   renderMpServerList();
 
@@ -3128,6 +3131,21 @@ function renderMultiplayerUI() {
   const pickHoleBtn = document.getElementById("btn-mp-pick-hole");
   pickHoleBtn.classList.toggle("is-hidden", !mp.isHost);
 
+  // Sync Active Room Satellite Course / Hole Card (replaces dead void in right panel!)
+  const activeHoleObj = HOLES_27.find((h) => h.id === room.holeId) || getHole();
+  const activeCourseCode = activeHoleObj.course || room.courseCode || "C";
+  const activeCourseMeta = MP_COURSES.find((c) => c.code === activeCourseCode) || MP_COURSES[0];
+  const roomCourseCard = document.getElementById("mp-room-course-card");
+  roomCourseCard.className = `sp-mp-course-card sp-mp-room-course-card course-${activeCourseCode}${mp.isHost ? "" : " is-readonly"}`;
+  document.getElementById("mp-room-course-dot").className = `gc-tab-dot ${activeCourseMeta.dot}`;
+  document.getElementById("mp-room-course-name").textContent = isTh
+    ? `${activeCourseMeta.th.split(" · ")[0]} · หลุม ${activeHoleObj.id}`
+    : `${activeCourseMeta.en.split(" · ")[0]} · Hole ${activeHoleObj.id}`;
+  document.getElementById("mp-room-course-sub").textContent =
+    `Par ${activeHoleObj.par} · ${activeHoleObj.blue}y · HCP ${activeHoleObj.hcp}`;
+  document.getElementById("btn-mp-room-prev").classList.toggle("is-hidden", !mp.isHost);
+  document.getElementById("btn-mp-room-next").classList.toggle("is-hidden", !mp.isHost);
+
   // Synchronized Hole Summary: ONLY opens when ALL players in the room have finished the hole!
   const holedBar = document.getElementById("holed-bar");
   const nextHoleBtn = document.getElementById("btn-next-hole");
@@ -3278,7 +3296,9 @@ const mp = new MultiplayerClient({
         mp.room.holeSummaryOpen = false;
         if (ev.turnPlayerId) mp.room.turnPlayerId = ev.turnPlayerId;
       }
-      document.getElementById("mp-modal").classList.add("is-hidden");
+      if (ev.targetMode === "sling") {
+        document.getElementById("mp-modal").classList.add("is-hidden");
+      }
       document.getElementById("map-modal").classList.add("is-hidden");
       const wantMode = ev.targetMode === "sling" ? "sling" : "drone";
       if (getHole().id !== ev.holeId || camMode !== wantMode || strokesOnHole > 0 || isHoledOut) {
@@ -3520,6 +3540,21 @@ document.getElementById("btn-mp-pick-hole").addEventListener("click", () => {
   document.getElementById("mp-modal").classList.add("is-hidden");
   openMapModal();
 });
+
+const cycleActiveRoomCourse = (dir) => {
+  if (!mp.inRoom || !mp.isHost) return;
+  const courseList = MP_COURSES.slice(0, 3); // C (Mountain), A (Lake), B (Valley)
+  const curHole = HOLES_27.find((h) => h.id === mp.room?.holeId) || getHole();
+  const curIdx = Math.max(0, courseList.findIndex((c) => c.code === curHole.course));
+  const nextCourse = courseList[(curIdx + dir + courseList.length) % courseList.length];
+  const nextHoleIdx = HOLES_27.findIndex((h) => h.id === nextCourse.startHole);
+  if (nextHoleIdx >= 0) {
+    loadHole(nextHoleIdx, "drone");
+    renderMultiplayerUI();
+  }
+};
+document.getElementById("btn-mp-room-prev").addEventListener("click", () => cycleActiveRoomCourse(-1));
+document.getElementById("btn-mp-room-next").addEventListener("click", () => cycleActiveRoomCourse(1));
 
 document.getElementById("btn-mp-leave").addEventListener("click", async () => {
   await mp.leaveRoom();

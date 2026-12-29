@@ -1907,10 +1907,21 @@ body[data-mode="flight"] .sp-mp-lp-cnt { display: none; }
 }
 .sp-mp-playing-as span { font-size: 11.5px; font-weight: 600; color: var(--text-sec); white-space: nowrap; }
 
-.sp-mp-course-box { display: flex; flex-direction: column; gap: 8px; }
+.sp-mp-course-box { display: flex; flex-direction: column; gap: 7px; }
 .sp-mp-course-kicker {
   font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; color: var(--text-sec);
 }
+.sp-mp-room-course-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.sp-mp-course-map-link {
+  padding: 0; border: none; background: transparent;
+  color: var(--volt); font-size: 11px; font-weight: 600; cursor: pointer;
+  transition: opacity 0.14s ease;
+}
+.sp-mp-course-map-link:hover { opacity: 0.8; }
+.sp-mp-room-course-card { height: 88px; }
+.sp-mp-room-course-card.is-readonly { justify-content: center; }
 .sp-mp-course-card {
   position: relative; height: 96px; border-radius: 15px; overflow: hidden;
   display: flex; align-items: center; justify-content: space-between; padding: 10px;
