@@ -8,7 +8,7 @@ import {
 } from "./data/holes27.js?v=20261229f";
 import { OVERWORLD_HOLE_SHAPES } from "./data/overworldShapes.js?v=20261229d";
 import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261229d";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229n";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229mp2";
 import { GolfClashSling } from "./engine/sling.js?v=20261229d";
 import {
   buildChallengeUrl,
@@ -17,6 +17,12 @@ import {
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
 } from "./engine/sharecard.js?v=20261229d";
+import {
+  MultiplayerClient,
+  RemoteGolfers3D,
+  buildRoomInviteUrl,
+  parseRoomFromUrl,
+} from "./engine/multiplayer.js?v=20261229mp3";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -234,6 +240,11 @@ function computeHoleLocalWindDeg(hole, windFromDeg) {
 }
 
 function syncHoleWindFromLiveWeather() {
+  if (typeof mp !== "undefined" && mp?.inRoom && Number.isFinite(mp.room?.windMph)) {
+    windMph = mp.room.windMph;
+    windAngleDeg = mp.room.windAngleDeg ?? 0;
+    return;
+  }
   if (liveWeather.windMph === null) return;
   windMph = liveWeather.windMph;
   windAngleDeg = computeHoleLocalWindDeg(getHole(), liveWeather.windFromDeg);
@@ -292,7 +303,15 @@ async function fetchKaengKrachanWeather(manual = false) {
     const data = await res.json();
     if (!applyOpenMeteoPayload(data, true)) throw new Error("Empty payload");
     saveJson(WEATHER_CACHE_KEY, { data, savedAt: Date.now() });
-    if (physics.state === "idle") syncHoleWindFromLiveWeather();
+    if (physics.state === "idle") {
+      if (typeof mp !== "undefined" && mp?.inRoom && mp.isHost) {
+        const hole = getHole();
+        const nextMph = liveWeather.windMph ?? 0;
+        const nextDeg = computeHoleLocalWindDeg(hole, liveWeather.windFromDeg);
+        mp.sendAction("sync_wind", { windMph: nextMph, windAngleDeg: nextDeg });
+      }
+      syncHoleWindFromLiveWeather();
+    }
     renderHUD();
   } catch {
     // Honest offline disclosure: only use last real observation if cached; never fabricate live values
@@ -726,7 +745,8 @@ function placeSmartTarget(hole) {
   }
 }
 
-function loadHole(idx, targetMode = "drone") {
+function loadHole(idx, targetMode = "drone", opts = {}) {
+  const fromSync = Boolean(opts.fromSync);
   currentHoleIdx = ((idx % HOLES_27.length) + HOLES_27.length) % HOLES_27.length;
   const hole = getHole();
 
@@ -737,7 +757,14 @@ function loadHole(idx, targetMode = "drone") {
   sunLight.color.setHex(0xfff0cc);
   sunLight.position.set(145, 96, -85);
 
-  if (liveWeather.windMph !== null) {
+  if (mp?.inRoom && !fromSync && mp.isHost && liveWeather.windMph !== null) {
+    // Host computes live wind for the new hole, then pushes it so all friends play identical fair wind
+    windMph = liveWeather.windMph;
+    windAngleDeg = computeHoleLocalWindDeg(hole, liveWeather.windFromDeg);
+  } else if (mp?.inRoom && Number.isFinite(mp.room?.windMph)) {
+    windMph = mp.room.windMph;
+    windAngleDeg = mp.room.windAngleDeg ?? 0;
+  } else if (liveWeather.windMph !== null) {
     syncHoleWindFromLiveWeather();
   } else {
     windMph = 0;
@@ -767,6 +794,26 @@ function loadHole(idx, targetMode = "drone") {
   document.getElementById("holed-bar").classList.add("is-hidden");
   document.getElementById("club-drawer").classList.add("is-hidden");
   hideCallout();
+
+  if (typeof remoteGolfers !== "undefined" && remoteGolfers) {
+    remoteGolfers.clearAllTrails();
+    if (mp?.inRoom) remoteGolfers.syncRoomPlayers(mp.room, mp.playerId, hole);
+  }
+
+  if (mp?.inRoom && !fromSync) {
+    if (mp.isHost) {
+      mp.sendAction("change_hole", {
+        holeId: hole.id,
+        windMph,
+        windAngleDeg,
+        targetMode,
+      });
+    } else if (opts.isRetry) {
+      mp.sendAction("reset_hole", {
+        ball: { x: physics.pos.x, y: physics.pos.y, z: physics.pos.z },
+      });
+    }
+  }
 
   setMode(targetMode);
   snapCamera(true);
@@ -884,6 +931,15 @@ function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerf
   showCallout(tagTxt, `${club.name}${curlTxt}`, 1800);
 
   physics.launch(hole, club, launchYaw, basePower * pullPower, curlRatio, needleErr, lie, isPerfect, spinAdjust, puttBaseSpeed);
+  if (mp?.inRoom) {
+    mp.sendAction("shot_start", {
+      holeId: hole.id,
+      strokes: strokesOnHole,
+      clubId: club.id,
+      clubName: club.name,
+      ball: { x: physics.pos.x, y: physics.pos.y, z: physics.pos.z },
+    });
+  }
   renderHUD();
 }
 
@@ -920,6 +976,12 @@ function onBallEvent(ev) {
     strokesOnHole += 1;
     clearShotVisuals();
     recordRealShotDispersion(hole, "water", physics.getCarryYds());
+    if (mp?.inRoom) {
+      mp.sendAction("water", {
+        strokes: strokesOnHole,
+        ball: { x: physics.lastSafePos.x, y: physics.lastSafePos.y, z: physics.lastSafePos.z },
+      });
+    }
     showCallout(t.waterHazard, `SHOT ${strokesOnHole}`, 1800);
     setTimeout(() => {
       physics.placeBall(hole, physics.lastSafePos.x, physics.lastSafePos.z);
@@ -943,6 +1005,16 @@ function onBallEvent(ev) {
       saveJson(STORAGE_KEY, scoreMap);
     }
 
+    if (mp?.inRoom) {
+      mp.sendAction("holed", {
+        holeId: hole.id,
+        strokes: strokesOnHole,
+        par: hole.par,
+        badge,
+        ball: { x: hole.pin.x, y: hole.pin.y || 0, z: hole.pin.z },
+      });
+    }
+
     renderer.render(scene, camera);
     try { latestSnapshotDataUrl = renderer.domElement.toDataURL("image/jpeg", 0.86); } catch {}
 
@@ -950,6 +1022,7 @@ function onBallEvent(ev) {
     document.getElementById("holed-bar").classList.remove("is-hidden");
     document.getElementById("hb-badge").textContent = badge;
     document.getElementById("hb-meta").textContent = `HOLE ${hole.id} · ${strokesOnHole} STROKES (PAR ${hole.par})`;
+    renderMultiplayerUI();
     renderHUD();
     return;
   }
@@ -964,6 +1037,14 @@ function onBallEvent(ev) {
       strokesOnHole += 1;
       onBallEvent("holed");
       return;
+    }
+
+    if (mp?.inRoom) {
+      mp.sendAction("shot_settled", {
+        strokes: strokesOnHole,
+        distToPinM: Number(distM.toFixed(2)),
+        ball: { x: physics.pos.x, y: physics.pos.y, z: physics.pos.z },
+      });
     }
 
     const carryTxt = physics.carryM > 4 ? `${physics.getCarryYds()} YDS CARRY · ` : "";
@@ -1397,6 +1478,7 @@ function renderHUD() {
   // Top nav localized labels
   document.getElementById("lbl-nav-tactics").textContent = lang === "th" ? "วางแผน" : "Tactics";
   document.getElementById("lbl-nav-map").textContent = lang === "th" ? "27 หลุม" : "27H Map";
+  document.getElementById("lbl-nav-mp").textContent = lang === "th" ? "ออนไลน์" : "Online";
   document.getElementById("lbl-nav-score").textContent = lang === "th" ? "อันดับ" : "Rank";
   document.getElementById("hud-total-score").textContent = `${playedCount}/27`;
   document.getElementById("btn-lang").textContent = lang === "th" ? "EN" : "TH";
@@ -2362,6 +2444,7 @@ const goToMainHome = () => {
   document.getElementById("map-modal").classList.add("is-hidden");
   document.getElementById("share-modal").classList.add("is-hidden");
   document.getElementById("book-modal").classList.add("is-hidden");
+  document.getElementById("mp-modal").classList.add("is-hidden");
   document.getElementById("club-drawer").classList.add("is-hidden");
   toggleMobileSheet(false);
   droneOrbitOffset = 0;
@@ -2384,7 +2467,13 @@ document.getElementById("btn-close-map").addEventListener("click", () => documen
 document.getElementById("nav-tactics").addEventListener("click", goToMainHome);
 document.getElementById("nav-score").addEventListener("click", openShareModal);
 
-document.getElementById("btn-enter-play").addEventListener("click", () => setMode("sling"));
+document.getElementById("btn-enter-play").addEventListener("click", () => {
+  setMode("sling");
+  if (mp?.inRoom) {
+    const hole = getHole();
+    mp.sendBallPosThrottled(hole.id, physics.pos, physics.getDistanceToPinM(hole), "aiming", true);
+  }
+});
 document.getElementById("btn-exit-course").addEventListener("click", () => {
   if (physics.state !== "idle") {
     const hole = getHole();
@@ -2403,7 +2492,7 @@ document.getElementById("btn-cam-toggle").addEventListener("click", () => setMod
 document.getElementById("btn-prev-hole").addEventListener("click", () => loadHole(currentHoleIdx - 1, "drone"));
 document.getElementById("btn-next-hole-dock").addEventListener("click", () => loadHole(currentHoleIdx + 1, "drone"));
 document.getElementById("btn-next-hole").addEventListener("click", () => loadHole(currentHoleIdx + 1, "sling"));
-document.getElementById("btn-retry").addEventListener("click", () => loadHole(currentHoleIdx, "sling"));
+document.getElementById("btn-retry").addEventListener("click", () => loadHole(currentHoleIdx, "sling", { isRetry: true }));
 
 document.getElementById("btn-zoom-in").addEventListener("click", () => adjustCameraZoom(0.84));
 document.getElementById("btn-zoom-out").addEventListener("click", () => adjustCameraZoom(1.18));
@@ -2473,6 +2562,7 @@ document.getElementById("btn-lang").addEventListener("click", () => {
   lang = lang === "th" ? "en" : "th";
   document.documentElement.lang = lang;
   renderHUD();
+  renderMultiplayerUI();
   if (!document.getElementById("share-modal").classList.contains("is-hidden")) {
     renderRankModal();
   }
@@ -2494,6 +2584,7 @@ window.addEventListener("keydown", (e) => {
     document.getElementById("map-modal").classList.add("is-hidden");
     document.getElementById("share-modal").classList.add("is-hidden");
     document.getElementById("book-modal").classList.add("is-hidden");
+    document.getElementById("mp-modal").classList.add("is-hidden");
     document.getElementById("club-drawer").classList.add("is-hidden");
     toggleMobileSheet(false);
   }
@@ -2539,6 +2630,9 @@ function animate() {
   if (camMode === "flight") {
     const ev = physics.step(hole, dt, getWindVecMps(), (kind, pos) => spawnBurst(kind, pos));
     syncBallVisual();
+    if (mp?.inRoom) {
+      mp.sendBallPosThrottled(hole.id, physics.pos, physics.getDistanceToPinM(hole), "flight");
+    }
     if (physics.trailPoints.length >= 2) {
       tracerGeo.setFromPoints(physics.trailPoints);
       tracerGeo.computeBoundingSphere();
@@ -2547,6 +2641,10 @@ function animate() {
     if (ev) onBallEvent(ev);
   } else {
     syncBallVisual();
+  }
+
+  if (typeof remoteGolfers !== "undefined" && remoteGolfers) {
+    remoteGolfers.update(dt, camera, activeWorld, hole);
   }
 
   computeCameraTargets(dt);
@@ -2578,13 +2676,646 @@ function animate() {
   sling.render(dt);
 }
 
+// ============================================================================
+// REAL-TIME SIMULTANEOUS MULTIPLAYER CONTROLLER (2-4 FRIENDS, LIVE 3D SYNC)
+// ============================================================================
+function escapeHtml(raw) {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const remoteGolfers = new RemoteGolfers3D(scene, document.getElementById("mp-ar-layer"));
+let mpToastTimer = null;
+
+function showMpToast(text, colorHex = "#D2FA28", ms = 3200) {
+  const el = document.getElementById("mp-toast");
+  document.getElementById("mp-toast-dot").style.background = colorHex || "#D2FA28";
+  document.getElementById("mp-toast-text").textContent = text;
+  el.classList.remove("is-hidden");
+  clearTimeout(mpToastTimer);
+  mpToastTimer = setTimeout(() => el.classList.add("is-hidden"), ms);
+}
+
+function setMpStatus(text, isOk = false) {
+  const el = document.getElementById("mp-status-msg");
+  if (!text) {
+    el.classList.add("is-hidden");
+    el.textContent = "";
+    return;
+  }
+  el.textContent = text;
+  el.classList.toggle("is-ok", Boolean(isOk));
+  el.classList.remove("is-hidden");
+}
+
+function getMpErrorMessage(err) {
+  const code = err?.code || "";
+  if (code === "ROOM_NOT_FOUND") return lang === "th" ? "ไม่พบรหัสห้องนี้ กรุณาตรวจสอบรหัสจากเพื่อนอีกครั้ง" : "Room code not found. Please check the code.";
+  if (code === "ROOM_FULL") return lang === "th" ? "ห้องนี้เต็มแล้ว (สูงสุด 4 คน)" : "This room is full (max 4 players).";
+  if (code === "INVALID_CODE") return lang === "th" ? "กรุณากรอกรหัสห้อง 6 หลักให้ถูกต้อง" : "Please enter a valid 6-character room code.";
+  if (code === "SERVER_UNAVAILABLE" || code === "REDIS_NOT_CONFIGURED") return lang === "th" ? "ยังไม่ได้เชื่อมต่อฐานข้อมูลห้องออนไลน์ (Upstash Redis) บน Vercel" : "Online room storage (Upstash Redis) is not connected yet.";
+  return lang === "th" ? `เชื่อมต่อห้องไม่สำเร็จ (${code || "network"})` : `Connection failed (${code || "network"})`;
+}
+
+function mpPlayerStateLabel(p) {
+  if (!p.connected) return lang === "th" ? "กำลังเชื่อมต่อใหม่..." : "Reconnecting...";
+  if (p.holed) return lang === "th" ? `ลงหลุมแล้ว (${p.strokes})` : `Holed (${p.strokes})`;
+  if (p.state === "flight") return lang === "th" ? `ลูกกำลังลอย · ช็อต #${p.strokes}` : `In Flight · Shot #${p.strokes}`;
+  if (p.state === "aiming") {
+    const d = Number.isFinite(p.distToPinM)
+      ? (p.distToPinM < 25 ? ` · ${p.distToPinM.toFixed(1)}m` : ` · ${Math.round(p.distToPinM * YARDS_PER_M)}y`)
+      : "";
+    return lang === "th" ? `กำลังตีช็อต #${p.strokes + 1}${d}` : `Playing Shot #${p.strokes + 1}${d}`;
+  }
+  return lang === "th" ? "พร้อมออกรอบ" : "Ready";
+}
+
+// Host Room Config & Live Server Browser State
+const MP_COURSES = [
+  { code: "C", startHole: "C3", dot: "c", th: "ภูเขา C · Mountain", en: "Mountain C · Nicklaus", sub: "Jack Nicklaus · C1–C9 · 3,663y" },
+  { code: "A", startHole: "A1", dot: "a", th: "ทะเลสาบ A · Lake", en: "Lake A · Reservoir", sub: "Water Hazards · A1–A9 · 3,663y" },
+  { code: "B", startHole: "B1", dot: "b", th: "หุบเขา B · Valley", en: "Valley B · South Bowl", sub: "Twin Valleys · B1–B9 · 3,668y" },
+  { code: "ALL", startHole: "C1", dot: "b", th: "ครบทั้ง 27 หลุม", en: "Full 27-Hole Tour", sub: "All 3 Courses · 10,994y" },
+];
+const MP_HOLE_OPTS = [3, 9, 18, 27];
+const MP_MAXP_OPTS = [2, 3, 4];
+const mpHostCfg = { courseIdx: 0, holeIdx: 1, maxpIdx: 2, isPublic: true };
+let mpPublicRooms = [];
+let mpLobbyPollTimer = null;
+
+function renderMpHostConfig() {
+  const isTh = lang === "th";
+  const course = MP_COURSES[mpHostCfg.courseIdx];
+  const holes = MP_HOLE_OPTS[mpHostCfg.holeIdx];
+  const maxp = MP_MAXP_OPTS[mpHostCfg.maxpIdx];
+
+  const previewEl = document.getElementById("mp-course-preview");
+  previewEl.className = `sp-mp-course-card course-${course.code}`;
+  document.getElementById("mp-course-dot").className = `gc-tab-dot ${course.dot}`;
+  document.getElementById("mp-course-name").textContent = isTh ? course.th : course.en;
+  document.getElementById("mp-course-sub").textContent = course.sub;
+  document.getElementById("mp-opt-holes-val").textContent = isTh ? `${holes} หลุม` : `${holes}H`;
+  document.getElementById("mp-opt-maxp-val").textContent = isTh ? `${maxp} คน` : `${maxp}P`;
+  document.getElementById("mp-opt-vis-val").textContent = mpHostCfg.isPublic
+    ? (isTh ? "สาธารณะ" : "Public")
+    : (isTh ? "ส่วนตัว" : "Private");
+}
+
+function renderMpServerList() {
+  const isTh = lang === "th";
+  const listEl = document.getElementById("mp-server-list");
+  document.getElementById("mp-srv-count").textContent = String(mpPublicRooms.length);
+
+  if (!mpPublicRooms.length) {
+    listEl.innerHTML = `
+      <div class="sp-mp-srv-empty">
+        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <strong>${isTh ? "ยังไม่มีห้องสาธารณะที่เปิดอยู่" : "No live public rooms yet"}</strong>
+        <span>${isTh ? "สร้างห้องฝั่งขวาเพื่อชวนเพื่อน หรือกรอกรหัส 6 ตัวด้านล่างเพื่อเข้าห้อง" : "Create a room on the right or enter a 6-character room code below."}</span>
+      </div>
+    `;
+    return;
+  }
+
+  listEl.innerHTML = mpPublicRooms.map((r) => {
+    const isFull = r.playerCount >= r.maxPlayers;
+    const isStarted = r.phase === "playing";
+    const cMeta = MP_COURSES.find((c) => c.code === r.courseCode) || MP_COURSES[0];
+    const stTxt = isStarted ? (isTh ? "กำลังแข่ง" : "Started") : (isTh ? "รอเพื่อน" : "Waiting");
+    const joinTxt = isFull ? (isTh ? "เต็ม" : "Full") : (isTh ? "เข้าร่วม" : "Join");
+    return `
+      <div class="sp-mp-srv-row">
+        <div class="sp-mp-srv-info">
+          <span class="sp-mp-srv-name">${escapeHtml(r.roomName)}</span>
+          <span class="sp-mp-srv-sub"><span class="gc-tab-dot ${cMeta.dot}"></span>${escapeHtml(r.holeId)} · ${r.holeCount}H · ${escapeHtml(r.code)}</span>
+        </div>
+        <span class="sp-mp-srv-cnt ${isFull ? "is-full" : ""}">${r.playerCount}/${r.maxPlayers}</span>
+        <span class="sp-mp-srv-st ${isStarted ? "is-started" : ""}">${stTxt}</span>
+        <button class="sp-mp-srv-join ${isStarted ? "is-started" : ""}" data-join-code="${escapeHtml(r.code)}" type="button" ${isFull ? "disabled" : ""}>${joinTxt}</button>
+      </div>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll("[data-join-code]").forEach((btn) => {
+    btn.addEventListener("click", () => joinRoomByCode(btn.dataset.joinCode, btn));
+  });
+}
+
+async function refreshPublicRooms(animateBtn = false) {
+  const btn = document.getElementById("btn-mp-refresh-rooms");
+  if (animateBtn) btn.classList.add("is-spin");
+  try {
+    mpPublicRooms = await mp.listRooms();
+    renderMpServerList();
+  } catch (err) {
+    if (err?.code === "SERVER_UNAVAILABLE") {
+      mpPublicRooms = [];
+      renderMpServerList();
+    }
+  } finally {
+    if (animateBtn) setTimeout(() => btn.classList.remove("is-spin"), 360);
+  }
+}
+
+function stopMpLobbyPolling() {
+  if (mpLobbyPollTimer) {
+    clearInterval(mpLobbyPollTimer);
+    mpLobbyPollTimer = null;
+  }
+}
+
+function startMpLobbyPolling() {
+  stopMpLobbyPolling();
+  refreshPublicRooms(false);
+  mpLobbyPollTimer = setInterval(() => {
+    const modalOpen = !document.getElementById("mp-modal").classList.contains("is-hidden");
+    if (!modalOpen || mp.inRoom) {
+      stopMpLobbyPolling();
+      return;
+    }
+    refreshPublicRooms(false);
+  }, 3000);
+}
+
+function renderMultiplayerUI() {
+  const inRoom = mp.inRoom;
+  const room = mp.room;
+  const isTh = lang === "th";
+
+  // Modal localized static labels
+  document.getElementById("mp-modal-kicker").textContent = inRoom
+    ? (isTh ? `หลุม ${room.holeId} · ${room.holeCount || 9} หลุม` : `HOLE ${room.holeId} · ${room.holeCount || 9}H`)
+    : (isTh ? "KAENG KRACHAN · MULTIPLAYER" : "KAENG KRACHAN · MULTIPLAYER");
+  document.getElementById("mp-modal-title").textContent = inRoom
+    ? (room.roomName || (isTh ? "ห้องเล่นออนไลน์" : "Online Room"))
+    : (isTh ? "ห้องเล่นออนไลน์" : "Online Lobby");
+  document.getElementById("lbl-mp-srv-title").textContent = isTh ? "ห้องที่เปิดอยู่" : "Live Rooms";
+  document.getElementById("lbl-mp-col-room").textContent = isTh ? "ห้อง / คอร์ส" : "Room / Course";
+  document.getElementById("lbl-mp-col-players").textContent = isTh ? "ผู้เล่น" : "#/#";
+  document.getElementById("lbl-mp-col-status").textContent = isTh ? "สถานะ" : "Status";
+  document.getElementById("lbl-mp-auto-sync").textContent = isTh ? "อัปเดตรายการห้องสดอัตโนมัติ" : "Auto-refreshing live rooms";
+  document.getElementById("btn-mp-join").textContent = isTh ? "เข้าด้วยรหัส" : "Join Code";
+  document.getElementById("lbl-mp-host-title").textContent = isTh ? "สร้างห้องใหม่" : "Host A Room";
+  document.getElementById("lbl-mp-name").textContent = isTh ? "เล่นในชื่อ" : "Playing as";
+  document.getElementById("lbl-mp-room-name").textContent = isTh ? "ชื่อห้อง" : "Room Name";
+  document.getElementById("lbl-mp-course").textContent = isTh ? "เลือกคอร์สสนาม" : "Course";
+  document.getElementById("lbl-mp-create").textContent = isTh ? "สร้างห้อง" : "Create Room";
+  document.getElementById("lbl-mp-room-code").textContent = isTh ? "รหัสห้อง" : "ROOM CODE";
+  document.getElementById("lbl-mp-your-name").textContent = isTh ? "ชื่อในห้อง" : "Your Name";
+  document.getElementById("lbl-mp-copy-link").textContent = isTh ? "คัดลอกลิงก์" : "Copy Link";
+  document.getElementById("lbl-mp-copy-code").textContent = isTh ? "คัดลอกรหัส" : "Copy Code";
+  document.getElementById("btn-mp-pick-hole").textContent = isTh ? "เปลี่ยนหลุม" : "Change Hole";
+  document.getElementById("btn-mp-leave").textContent = isTh ? "ออกจากห้อง" : "Leave Room";
+  renderMpHostConfig();
+  renderMpServerList();
+
+  // Nav badge & floating Live Room HUD pill
+  const navBadge = document.getElementById("mp-nav-badge");
+  const livePill = document.getElementById("mp-live-pill");
+  const holedBox = document.getElementById("mp-holed-summary");
+
+  document.getElementById("mp-lobby-view").classList.toggle("is-hidden", inRoom);
+  document.getElementById("mp-room-view").classList.toggle("is-hidden", !inRoom);
+
+  if (!inRoom) {
+    navBadge.classList.add("is-hidden");
+    livePill.classList.add("is-hidden");
+    holedBox.classList.add("is-hidden");
+    return;
+  }
+
+  const players = room.players || [];
+  const readyCount = players.filter((p) => p.ready || p.isHost).length;
+  const allReady = players.length >= 2 && readyCount === players.length;
+
+  navBadge.textContent = `${players.length}/${room.maxPlayers}`;
+  navBadge.classList.remove("is-hidden");
+
+  // Quiet inline roster header status (replaces full-width AI alert banner!)
+  const waitDot = document.getElementById("mp-wait-dot");
+  const rosterTitle = document.getElementById("lbl-mp-roster");
+  if (room.phase === "playing") {
+    waitDot.classList.add("is-ready");
+    rosterTitle.textContent = isTh ? `กำลังแข่ง · หลุม ${room.holeId}` : `Live · Hole ${room.holeId}`;
+  } else if (players.length < 2) {
+    waitDot.classList.remove("is-ready");
+    rosterTitle.textContent = isTh ? "รอเพื่อนเข้าห้อง" : "Waiting for players";
+  } else if (!allReady) {
+    waitDot.classList.remove("is-ready");
+    rosterTitle.textContent = isTh ? `พร้อมแล้ว ${readyCount}/${players.length}` : `Ready ${readyCount}/${players.length}`;
+  } else {
+    waitDot.classList.add("is-ready");
+    rosterTitle.textContent = isTh ? `พร้อมครบ ${players.length}/${players.length}` : `All ready ${players.length}/${players.length}`;
+  }
+
+  // Update floating compact HUD pill
+  livePill.classList.remove("is-hidden");
+  document.getElementById("mp-lp-dot").classList.toggle("is-off", !mp.connected);
+  document.getElementById("mp-lp-code").textContent = `ROOM ${room.code}`;
+  document.getElementById("mp-lp-count").textContent = `${players.length}/${room.maxPlayers} · ${room.holeId}`;
+  document.getElementById("mp-lp-players").innerHTML = players.map((p) => {
+    const isMe = p.id === mp.playerId;
+    const scoreTxt = p.holed
+      ? `✓${p.strokes}`
+      : (p.strokes > 0 ? `#${p.strokes}` : (room.phase === "lobby" ? (p.ready || p.isHost ? "READY" : "WAIT") : "TEE"));
+    const diffTxt = p.holesDone > 0 ? ` ${formatToPar(p.totalDiff)}` : "";
+    return `<span class="sp-mp-lp-chip ${isMe ? "is-self" : ""}"><i style="background:${p.colorHex}"></i><span>${escapeHtml(p.name)}</span><b>${scoreTxt}</b>${diffTxt ? `<small>${diffTxt}</small>` : ""}</span>`;
+  }).join("");
+
+  // Update Active Room Modal
+  document.getElementById("mp-room-code-big").textContent = room.code;
+  document.getElementById("mp-room-conn-txt").textContent = mp.connected ? "LIVE" : (isTh ? "ซิงค์..." : "SYNC...");
+  document.getElementById("mp-room-meta").textContent = isTh
+    ? `หลุม ${room.holeId} · ลม ${(room.windMph ?? 0).toFixed(1)} Mph`
+    : `Hole ${room.holeId} · Wind ${(room.windMph ?? 0).toFixed(1)} Mph`;
+  document.getElementById("mp-roster-count").textContent = `${players.length}/${room.maxPlayers}`;
+
+  const activeNameEl = document.getElementById("mp-active-name-input");
+  const myObj = mp.me;
+  if (myObj && document.activeElement !== activeNameEl) {
+    activeNameEl.value = myObj.name;
+  }
+
+  // Clean 4-slot roster: typography hierarchy, zero badge soup!
+  const filledRows = players.map((p) => {
+    const isMe = p.id === mp.playerId;
+    const isPReady = Boolean(p.ready || p.isHost);
+    const roleParts = [p.isHost ? "Host" : "", isMe ? (isTh ? "คุณ" : "You") : ""].filter(Boolean);
+    const roleTxt = roleParts.length ? `<span class="sp-mp-rr-role">${roleParts.join(" · ")}</span>` : "";
+    const diffStr = p.holesDone > 0 ? formatToPar(p.totalDiff) : "—";
+    const diffCls = p.holesDone > 0 && p.totalDiff <= 0 ? "is-under" : "";
+    const rightCol = room.phase === "lobby"
+      ? `<span class="sp-mp-rr-ready ${isPReady ? "is-yes" : ""}">${isPReady ? (isTh ? "พร้อม ✓" : "Ready ✓") : (isTh ? "รอพร้อม" : "Waiting")}</span>`
+      : `<span class="sp-mp-rr-strokes">${p.strokes > 0 ? `${p.strokes} ${isTh ? "ช็อต" : "st"}` : "—"}</span><span class="sp-mp-rr-diff ${diffCls}">${diffStr}</span>`;
+    const subLine = room.phase === "playing" ? `<span class="sp-mp-rr-state">${mpPlayerStateLabel(p)}</span>` : "";
+    return `
+      <div class="sp-mp-roster-row ${isMe ? "is-me" : ""}">
+        <div class="sp-mp-rr-left">
+          <span class="sp-mp-ball-dot" style="background:${p.colorHex}"></span>
+          <div class="sp-mp-rr-info">
+            <div class="sp-mp-rr-name-line">
+              <span class="sp-mp-rr-name">${escapeHtml(p.name)}</span>
+              ${roleTxt}
+            </div>
+            ${subLine}
+          </div>
+        </div>
+        <div class="sp-mp-rr-right">${rightCol}</div>
+      </div>
+    `;
+  });
+
+  const emptyCount = Math.max(0, (room.maxPlayers || 4) - players.length);
+  const emptyRows = [];
+  for (let i = 0; i < emptyCount; i++) {
+    const slotNum = players.length + i + 1;
+    emptyRows.push(`
+      <div class="sp-mp-roster-row is-empty">
+        <div class="sp-mp-rr-left">
+          <span class="sp-mp-ball-dot is-ghost"></span>
+          <div class="sp-mp-rr-info">
+            <span class="sp-mp-rr-name">${i === 0 ? (isTh ? `รอผู้เล่นคนที่ ${slotNum}...` : `Waiting for player ${slotNum}...`) : (isTh ? "ว่าง" : "Open slot")}</span>
+          </div>
+        </div>
+      </div>
+    `);
+  }
+  document.getElementById("mp-roster-list").innerHTML = filledRows.concat(emptyRows).join("");
+
+  // Role-specific Waiting Room action buttons (Host Start vs Guest Ready Toggle)
+  const readyBtn = document.getElementById("btn-mp-ready");
+  const startBtn = document.getElementById("btn-mp-start-play");
+  const myReady = Boolean(myObj?.ready);
+
+  if (mp.isHost) {
+    readyBtn.classList.add("is-hidden");
+    startBtn.classList.remove("is-hidden");
+    startBtn.textContent = players.length < 2
+      ? (isTh ? `เริ่มตีรอเพื่อนก่อน (${room.holeId})` : `Tee Off Solo While Waiting (${room.holeId})`)
+      : (isTh ? `เริ่มตีพร้อมกันทั้งห้อง (${players.length} คน · ${room.holeId})` : `Start Match Together (${players.length}P · ${room.holeId})`);
+  } else if (room.phase === "lobby") {
+    readyBtn.classList.remove("is-hidden");
+    readyBtn.classList.toggle("sp-btn-ready-on", myReady);
+    readyBtn.textContent = myReady
+      ? (isTh ? "พร้อมแล้ว ✓ (รอ Host กดเริ่ม)" : "READY ✓ (Waiting for Host)")
+      : (isTh ? "กดพร้อม (READY)" : "TAP READY");
+    startBtn.classList.add("is-hidden");
+  } else {
+    readyBtn.classList.add("is-hidden");
+    startBtn.classList.remove("is-hidden");
+    startBtn.textContent = isTh ? `เข้าสนามตีตามเพื่อน (${room.holeId})` : `Enter Live Hole (${room.holeId})`;
+  }
+
+  const pickHoleBtn = document.getElementById("btn-mp-pick-hole");
+  pickHoleBtn.classList.toggle("is-hidden", !mp.isHost);
+
+  // Holed-bar room summary (when player holed out in multiplayer)
+  if (!document.getElementById("holed-bar").classList.contains("is-hidden")) {
+    holedBox.classList.remove("is-hidden");
+    holedBox.innerHTML = players.map((p) => `
+      <div class="sp-mp-hb-row">
+        <span class="sp-mp-hb-left">
+          <i style="background:${p.colorHex}"></i>
+          <span>${escapeHtml(p.name)}${p.id === mp.playerId ? (isTh ? " (คุณ)" : " (You)") : ""}</span>
+        </span>
+        <span class="sp-mp-hb-stat ${p.holed ? "" : "is-wait"}">${p.holed ? `${p.strokes} (${formatToPar(p.strokes - getHole().par)})` : mpPlayerStateLabel(p)}</span>
+      </div>
+    `).join("");
+  } else {
+    holedBox.classList.add("is-hidden");
+  }
+}
+
+const mp = new MultiplayerClient({
+  onConnectionChange: () => renderMultiplayerUI(),
+  onRoomState: (room) => {
+    if (!room) {
+      remoteGolfers.disposeAll();
+      renderMultiplayerUI();
+      return;
+    }
+    const hole = getHole();
+    if (Number.isFinite(room.windMph)) {
+      windMph = room.windMph;
+      windAngleDeg = room.windAngleDeg ?? 0;
+    }
+    // Sync guest to room's active hole if different
+    if (room.holeId && room.holeId !== hole.id) {
+      const idx = HOLES_27.findIndex((h) => h.id === room.holeId);
+      if (idx >= 0) {
+        const targetMode = room.phase === "playing" && (camMode === "sling" || camMode === "flight" || camMode === "aim" || camMode === "scout")
+          ? "sling"
+          : "drone";
+        loadHole(idx, targetMode, { fromSync: true });
+      }
+    }
+    remoteGolfers.syncRoomPlayers(room, mp.playerId, getHole());
+    renderMultiplayerUI();
+    renderHUD();
+  },
+  onShotStart: (ev) => {
+    remoteGolfers.onPeerShotStart(ev);
+    if (ev.holeId === getHole().id) {
+      const clubTxt = ev.clubName ? ` · ${ev.clubName}` : "";
+      showCallout(ev.name, `${lang === "th" ? "ตีช็อต" : "SHOT"} #${ev.strokes}${clubTxt}`, 1400);
+    }
+  },
+  onBallPos: (ev) => {
+    remoteGolfers.onPeerBallPos(ev);
+  },
+  onHoleSync: (ev) => {
+    const idx = HOLES_27.findIndex((h) => h.id === ev.holeId);
+    if (idx >= 0) {
+      if (Number.isFinite(ev.windMph)) {
+        windMph = ev.windMph;
+        windAngleDeg = ev.windAngleDeg ?? 0;
+      }
+      document.getElementById("mp-modal").classList.add("is-hidden");
+      document.getElementById("map-modal").classList.add("is-hidden");
+      loadHole(idx, ev.targetMode === "sling" ? "sling" : "drone", { fromSync: true });
+      showCallout(
+        lang === "th" ? `เปลี่ยนหลุมทั้งห้อง · ${ev.holeId}` : `ROOM SYNC · ${ev.holeId}`,
+        `${ev.by || "HOST"}`,
+        1900
+      );
+    }
+  },
+  onStartPlay: (ev) => {
+    const idx = HOLES_27.findIndex((h) => h.id === ev.holeId);
+    document.getElementById("mp-modal").classList.add("is-hidden");
+    document.getElementById("map-modal").classList.add("is-hidden");
+    if (idx >= 0 && getHole().id !== ev.holeId) {
+      loadHole(idx, "sling", { fromSync: true });
+    } else {
+      setMode("sling");
+    }
+    const hole = getHole();
+    mp.sendBallPosThrottled(hole.id, physics.pos, physics.getDistanceToPinM(hole), "aiming", true);
+    audio.playLobbyChime("start");
+    showCallout(
+      lang === "th" ? "เริ่มออกรอบพร้อมกัน!" : "SIMULTANEOUS TEE OFF!",
+      `HOLE ${hole.id}`,
+      1800
+    );
+  },
+  onPlayerEvent: (ev) => {
+    if (ev.kind === "join") {
+      audio.playLobbyChime("join");
+      showMpToast(lang === "th" ? `${ev.name} เข้าห้องแล้ว` : `${ev.name} joined`, ev.colorHex);
+    } else if (ev.kind === "ready") {
+      if (ev.ready) audio.playLobbyChime("ready");
+      showMpToast(
+        ev.ready ? (lang === "th" ? `${ev.name} พร้อมแล้ว` : `${ev.name} is ready`) : (lang === "th" ? `${ev.name} ยกเลิกพร้อม` : `${ev.name} unready`),
+        ev.colorHex,
+        2200
+      );
+    } else if (ev.kind === "leave") {
+      audio.playLobbyChime("leave");
+      showMpToast(lang === "th" ? `${ev.name} ออกจากห้องแล้ว` : `${ev.name} left`, "#FFB838", 2200);
+    } else if (ev.kind === "holed") {
+      audio.playCupSink(true);
+      showCallout(`${ev.name} · ${ev.badge || "HOLED"}`, `${ev.holeId} · ${ev.strokes} STROKES`, 2200);
+    } else if (ev.kind === "water") {
+      showCallout(ev.name, lang === "th" ? "ลูกตกน้ำ (+1)" : "WATER HAZARD (+1)", 1600);
+    }
+  },
+});
+
+const openMpModal = () => {
+  setMpStatus("");
+  const nameIn = document.getElementById("mp-name-input");
+  if (!nameIn.value.trim()) nameIn.value = playerName || "";
+  renderMultiplayerUI();
+  document.getElementById("mp-modal").classList.remove("is-hidden");
+  if (!mp.inRoom) startMpLobbyPolling();
+};
+
+const closeMpModal = () => {
+  stopMpLobbyPolling();
+  document.getElementById("mp-modal").classList.add("is-hidden");
+};
+
+document.getElementById("nav-mp").addEventListener("click", openMpModal);
+document.getElementById("mp-live-pill").addEventListener("click", openMpModal);
+document.getElementById("btn-close-mp").addEventListener("click", closeMpModal);
+document.getElementById("btn-mp-refresh-rooms").addEventListener("click", () => refreshPublicRooms(true));
+
+document.getElementById("btn-mp-course-prev").addEventListener("click", () => {
+  mpHostCfg.courseIdx = (mpHostCfg.courseIdx - 1 + MP_COURSES.length) % MP_COURSES.length;
+  renderMpHostConfig();
+});
+document.getElementById("btn-mp-course-next").addEventListener("click", () => {
+  mpHostCfg.courseIdx = (mpHostCfg.courseIdx + 1) % MP_COURSES.length;
+  renderMpHostConfig();
+});
+document.getElementById("btn-mp-holes-opt").addEventListener("click", () => {
+  mpHostCfg.holeIdx = (mpHostCfg.holeIdx + 1) % MP_HOLE_OPTS.length;
+  renderMpHostConfig();
+});
+document.getElementById("btn-mp-maxp-opt").addEventListener("click", () => {
+  mpHostCfg.maxpIdx = (mpHostCfg.maxpIdx + 1) % MP_MAXP_OPTS.length;
+  renderMpHostConfig();
+});
+document.getElementById("btn-mp-vis-opt").addEventListener("click", () => {
+  mpHostCfg.isPublic = !mpHostCfg.isPublic;
+  renderMpHostConfig();
+});
+
+async function joinRoomByCode(code, triggerBtn = null) {
+  const clean = String(code || "").trim().toUpperCase();
+  const rawName = document.getElementById("mp-name-input").value.trim() || playerName || "Golfer";
+  playerName = rawName;
+  saveJson(PLAYER_NAME_KEY, playerName);
+  setMpStatus("");
+  if (triggerBtn) triggerBtn.disabled = true;
+  try {
+    await mp.joinRoom({ code: clean, name: playerName });
+    stopMpLobbyPolling();
+    setMpStatus("");
+  } catch (err) {
+    setMpStatus(getMpErrorMessage(err), false);
+    refreshPublicRooms(false);
+  } finally {
+    if (triggerBtn) triggerBtn.disabled = false;
+  }
+}
+
+document.getElementById("btn-mp-create").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-mp-create");
+  const rawName = document.getElementById("mp-name-input").value.trim() || playerName || "Host";
+  const rawRoomName = document.getElementById("mp-room-name-input").value.trim();
+  playerName = rawName;
+  saveJson(PLAYER_NAME_KEY, playerName);
+  setMpStatus("");
+  btn.disabled = true;
+  try {
+    const course = MP_COURSES[mpHostCfg.courseIdx];
+    const startIdx = HOLES_27.findIndex((h) => h.id === course.startHole);
+    if (startIdx >= 0 && getHole().id !== course.startHole) {
+      loadHole(startIdx, "drone", { fromSync: true });
+    }
+    const hole = getHole();
+    await mp.createRoom({
+      name: playerName,
+      roomName: rawRoomName || (lang === "th" ? `ก๊วน ${playerName}` : `${playerName}'s Room`),
+      courseCode: course.code,
+      holeId: hole.id,
+      holeCount: MP_HOLE_OPTS[mpHostCfg.holeIdx],
+      maxPlayers: MP_MAXP_OPTS[mpHostCfg.maxpIdx],
+      isPublic: mpHostCfg.isPublic,
+      windMph,
+      windAngleDeg,
+      ball: { x: physics.pos.x, y: physics.pos.y, z: physics.pos.z },
+    });
+    stopMpLobbyPolling();
+    setMpStatus("");
+  } catch (err) {
+    setMpStatus(getMpErrorMessage(err), false);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+const joinFromInput = () => joinRoomByCode(document.getElementById("mp-code-input").value, document.getElementById("btn-mp-join"));
+
+document.getElementById("btn-mp-join").addEventListener("click", joinFromInput);
+document.getElementById("mp-code-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") joinFromInput();
+});
+
+document.getElementById("mp-active-name-input").addEventListener("change", (e) => {
+  const next = e.target.value.trim();
+  if (!next) return;
+  playerName = next;
+  saveJson(PLAYER_NAME_KEY, playerName);
+  mp.sendAction("rename", { name: next });
+});
+
+document.getElementById("btn-mp-copy-link").addEventListener("click", async () => {
+  if (!mp.roomCode) return;
+  const inviteUrl = buildRoomInviteUrl(mp.roomCode);
+  try { await navigator.clipboard.writeText(inviteUrl); } catch { window.prompt("Copy Invite URL:", inviteUrl); }
+  const btn = document.getElementById("btn-mp-copy-link");
+  const lbl = document.getElementById("lbl-mp-copy-link");
+  btn.classList.add("is-copied");
+  lbl.textContent = lang === "th" ? "คัดลอกแล้ว ✓" : "Copied ✓";
+  setTimeout(() => {
+    btn.classList.remove("is-copied");
+    lbl.textContent = lang === "th" ? "คัดลอกลิงก์" : "Copy Link";
+  }, 1600);
+});
+
+document.getElementById("btn-mp-copy-code").addEventListener("click", async () => {
+  if (!mp.roomCode) return;
+  try { await navigator.clipboard.writeText(mp.roomCode); } catch { window.prompt("Room Code:", mp.roomCode); }
+  const btn = document.getElementById("btn-mp-copy-code");
+  const lbl = document.getElementById("lbl-mp-copy-code");
+  btn.classList.add("is-copied");
+  lbl.textContent = lang === "th" ? "คัดลอกแล้ว ✓" : "Copied ✓";
+  setTimeout(() => {
+    btn.classList.remove("is-copied");
+    lbl.textContent = lang === "th" ? "คัดลอกรหัส" : "Copy Code";
+  }, 1600);
+});
+
+document.getElementById("btn-mp-ready").addEventListener("click", async () => {
+  if (!mp.inRoom || mp.isHost) return;
+  const nextReady = !Boolean(mp.me?.ready);
+  audio.playLobbyChime("ready");
+  await mp.sendAction("toggle_ready", { ready: nextReady });
+});
+
+document.getElementById("btn-mp-start-play").addEventListener("click", async () => {
+  if (!mp.inRoom) return;
+  const hole = getHole();
+  document.getElementById("mp-modal").classList.add("is-hidden");
+  if (mp.isHost) {
+    await mp.sendAction("start_play", { holeId: hole.id });
+  } else {
+    const idx = HOLES_27.findIndex((h) => h.id === mp.room.holeId);
+    if (idx >= 0 && getHole().id !== mp.room.holeId) loadHole(idx, "sling", { fromSync: true });
+    else setMode("sling");
+    mp.sendBallPosThrottled(getHole().id, physics.pos, physics.getDistanceToPinM(getHole()), "aiming", true);
+  }
+});
+
+document.getElementById("btn-mp-pick-hole").addEventListener("click", () => {
+  document.getElementById("mp-modal").classList.add("is-hidden");
+  openMapModal();
+});
+
+document.getElementById("btn-mp-leave").addEventListener("click", async () => {
+  await mp.leaveRoom();
+  setMpStatus("");
+  renderMultiplayerUI();
+  startMpLobbyPolling();
+  renderHUD();
+});
+
 loadHole(currentHoleIdx, "drone");
 animate();
 fetchKaengKrachanWeather();
 setInterval(() => fetchKaengKrachanWeather(false), WEATHER_REFRESH_MS);
 requestAnimationFrame(() => {
-  setTimeout(() => {
+  setTimeout(async () => {
     document.getElementById("loading-screen").classList.add("hidden");
     preloadOverworldMap();
+    // Auto-join live multiplayer room when opened via ?room=XXXXXX invite link!
+    const inviteCode = parseRoomFromUrl();
+    if (inviteCode) {
+      document.getElementById("mp-code-input").value = inviteCode;
+      openMpModal();
+      const autoName = playerName || `Guest ${Math.floor(10 + Math.random() * 89)}`;
+      try {
+        await mp.joinRoom({ code: inviteCode, name: autoName });
+        setMpStatus("");
+      } catch (err) {
+        setMpStatus(getMpErrorMessage(err), false);
+      }
+    }
   }, 420);
 });

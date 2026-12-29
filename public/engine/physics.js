@@ -177,6 +177,30 @@ export class GolfAudio {
       });
     }
   }
+
+  playLobbyChime(kind = "join") {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes =
+      kind === "leave" ? [587.33, 440.0] :
+      kind === "ready" ? [659.25, 987.77] :
+      kind === "start" ? [523.25, 659.25, 1046.5] :
+      [659.25, 880.0]; // join
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const t0 = now + i * 0.075;
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.09, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.34);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.36);
+    });
+  }
 }
 
 /**

@@ -65,6 +65,7 @@ const MUST_EXIST = [
   "engine/physics.js",
   "engine/sling.js",
   "engine/sharecard.js",
+  "engine/multiplayer.js",
   "vendor/three/build/three.module.js",
   "vendor/three/examples/jsm/controls/OrbitControls.js",
   "vendor/@fontsource-variable/inter/index.css",

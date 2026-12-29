@@ -1,8 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "fluid": true,
+  "regions": ["sin1"],
   "buildCommand": "node build-dist.mjs",
   "outputDirectory": "dist",
+  "functions": {
+    "api/mp/stream.js": {
+      "maxDuration": 300,
+      "supportsCancellation": true
+    }
+  },
   "headers": [
     {
       "source": "/vendor/(.*)",

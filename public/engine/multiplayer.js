@@ -1,0 +1,551 @@
+import * as THREE from "three";
+import { BALL_RADIUS } from "./physics.js?v=20261229mp2";
+
+const YARDS_PER_M = 1.0936133;
+
+export function parseRoomFromUrl() {
+  try {
+    const p = new URLSearchParams(window.location.search);
+    const code = (p.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    return code.length >= 4 ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+export function buildRoomInviteUrl(roomCode) {
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.searchParams.set("room", roomCode);
+  return url.toString();
+}
+
+/**
+ * Real-Time Simultaneous Multiplayer Client (SSE + JSON Action API)
+ * Connects directly to /api/mp/* on server-local.mjs (and portable to Redis/PartyKit in production).
+ */
+export class MultiplayerClient {
+  constructor(handlers = {}) {
+    this.handlers = handlers;
+    this.roomCode = null;
+    this.playerId = null;
+    this.room = null;
+    this.es = null;
+    this.connected = false;
+    this._lastBallPostMs = 0;
+    this._lastEventAt = 0;
+    this._resyncTimer = null;
+    this._boundUnload = () => this._beaconLeave();
+    window.addEventListener("pagehide", this._boundUnload);
+  }
+
+  get inRoom() {
+    return Boolean(this.roomCode && this.playerId && this.room);
+  }
+
+  get isHost() {
+    return Boolean(this.inRoom && this.room.hostId === this.playerId);
+  }
+
+  get me() {
+    if (!this.inRoom) return null;
+    return this.room.players.find((p) => p.id === this.playerId) || null;
+  }
+
+  get peers() {
+    if (!this.inRoom) return [];
+    return this.room.players.filter((p) => p.id !== this.playerId);
+  }
+
+  async _post(endpoint, body) {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch {}
+    if (!res.ok) {
+      const errCode = json?.error || (res.status === 404 ? "SERVER_UNAVAILABLE" : `HTTP_${res.status}`);
+      const err = new Error(errCode);
+      err.code = errCode;
+      err.status = res.status;
+      throw err;
+    }
+    return json;
+  }
+
+  async listRooms() {
+    const res = await fetch("/api/mp/rooms", { cache: "no-store" });
+    if (!res.ok) {
+      const err = new Error(res.status === 404 ? "SERVER_UNAVAILABLE" : `HTTP_${res.status}`);
+      err.code = res.status === 404 ? "SERVER_UNAVAILABLE" : `HTTP_${res.status}`;
+      throw err;
+    }
+    const data = await res.json();
+    return Array.isArray(data?.rooms) ? data.rooms : [];
+  }
+
+  async createRoom({ name, roomName, courseCode, holeId, holeCount, maxPlayers, isPublic, windMph, windAngleDeg, ball }) {
+    if (this.inRoom) await this.leaveRoom();
+    const data = await this._post("/api/mp/create", {
+      name,
+      roomName,
+      courseCode,
+      holeId,
+      holeCount,
+      maxPlayers,
+      isPublic,
+      windMph,
+      windAngleDeg,
+      ball,
+    });
+    this.roomCode = data.roomCode;
+    this.playerId = data.playerId;
+    this.room = data.room;
+    this._openStream();
+    this._syncUrlParam(this.roomCode);
+    this.handlers.onRoomState?.(this.room);
+    return data;
+  }
+
+  async joinRoom({ code, name }) {
+    const cleanCode = String(code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (cleanCode.length < 4) {
+      const err = new Error("INVALID_CODE");
+      err.code = "INVALID_CODE";
+      throw err;
+    }
+    if (this.inRoom) await this.leaveRoom();
+    const data = await this._post("/api/mp/join", { code: cleanCode, name });
+    this.roomCode = data.roomCode;
+    this.playerId = data.playerId;
+    this.room = data.room;
+    this._openStream();
+    this._syncUrlParam(this.roomCode);
+    this.handlers.onRoomState?.(this.room);
+    return data;
+  }
+
+  _openStream() {
+    this._closeStream();
+    const qs = `room=${encodeURIComponent(this.roomCode)}&pid=${encodeURIComponent(this.playerId)}`;
+    const es = new EventSource(`/api/mp/stream?${qs}`);
+    this.es = es;
+
+    es.onopen = () => {
+      this.connected = true;
+      this._lastEventAt = Date.now();
+      this.handlers.onConnectionChange?.(true);
+    };
+    es.onerror = () => {
+      this.connected = false;
+      this.handlers.onConnectionChange?.(false);
+    };
+
+    es.addEventListener("ping", () => {
+      this._lastEventAt = Date.now();
+      if (!this.connected) {
+        this.connected = true;
+        this.handlers.onConnectionChange?.(true);
+      }
+    });
+
+    es.addEventListener("room_state", (ev) => {
+      try {
+        this._lastEventAt = Date.now();
+        this.room = JSON.parse(ev.data);
+        this.connected = true;
+        this.handlers.onRoomState?.(this.room);
+      } catch {}
+    });
+
+    es.addEventListener("ball_pos", (ev) => {
+      try {
+        this._lastEventAt = Date.now();
+        this.handlers.onBallPos?.(JSON.parse(ev.data));
+      } catch {}
+    });
+
+    es.addEventListener("shot_start", (ev) => {
+      try {
+        this._lastEventAt = Date.now();
+        this.handlers.onShotStart?.(JSON.parse(ev.data));
+      } catch {}
+    });
+
+    es.addEventListener("hole_sync", (ev) => {
+      try {
+        this._lastEventAt = Date.now();
+        this.handlers.onHoleSync?.(JSON.parse(ev.data));
+      } catch {}
+    });
+
+    es.addEventListener("start_play", (ev) => {
+      try {
+        this._lastEventAt = Date.now();
+        this.handlers.onStartPlay?.(JSON.parse(ev.data));
+      } catch {}
+    });
+
+    es.addEventListener("player_event", (ev) => {
+      try {
+        this._lastEventAt = Date.now();
+        this.handlers.onPlayerEvent?.(JSON.parse(ev.data));
+      } catch {}
+    });
+
+    // Resilient fallback resync for strict mobile / LINE in-app WebView proxies
+    this._startResyncWatchdog();
+  }
+
+  _startResyncWatchdog() {
+    this._stopResyncWatchdog();
+    this._resyncTimer = setInterval(async () => {
+      if (!this.roomCode || !this.playerId) return;
+      const stale = !this.connected || (Date.now() - this._lastEventAt > 4500);
+      if (!stale) return;
+      try {
+        const res = await fetch(
+          `/api/mp/room?code=${encodeURIComponent(this.roomCode)}&pid=${encodeURIComponent(this.playerId)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.ok && data.room) {
+          this._lastEventAt = Date.now();
+          this.room = data.room;
+          this.connected = true;
+          this.handlers.onRoomState?.(this.room);
+        }
+      } catch {}
+    }, 2500);
+  }
+
+  _stopResyncWatchdog() {
+    if (this._resyncTimer) {
+      clearInterval(this._resyncTimer);
+      this._resyncTimer = null;
+    }
+  }
+
+  _closeStream() {
+    this._stopResyncWatchdog();
+    if (this.es) {
+      try { this.es.close(); } catch {}
+      this.es = null;
+    }
+    this.connected = false;
+  }
+
+  _syncUrlParam(code) {
+    try {
+      const u = new URL(window.location.href);
+      if (code) u.searchParams.set("room", code);
+      else u.searchParams.delete("room");
+      window.history.replaceState({}, "", u.toString());
+    } catch {}
+  }
+
+  _beaconLeave() {
+    if (!this.roomCode || !this.playerId) return;
+    try {
+      const payload = JSON.stringify({ code: this.roomCode, playerId: this.playerId, type: "leave", payload: {} });
+      navigator.sendBeacon?.("/api/mp/action", new Blob([payload], { type: "application/json" }));
+    } catch {}
+  }
+
+  async sendAction(type, payload = {}) {
+    if (!this.roomCode || !this.playerId) return;
+    try {
+      await this._post("/api/mp/action", {
+        code: this.roomCode,
+        playerId: this.playerId,
+        type,
+        payload,
+      });
+    } catch {
+      // Transient drop handled by SSE reconnect
+    }
+  }
+
+  sendBallPosThrottled(holeId, pos, distToPinM, state = "flight", force = false) {
+    if (!this.inRoom) return;
+    const now = performance.now();
+    if (!force && now - this._lastBallPostMs < 110) return;
+    this._lastBallPostMs = now;
+    this.sendAction("ball_pos", {
+      holeId,
+      x: Number(pos.x.toFixed(3)),
+      y: Number(pos.y.toFixed(3)),
+      z: Number(pos.z.toFixed(3)),
+      distToPinM: Number.isFinite(distToPinM) ? Number(distToPinM.toFixed(2)) : null,
+      state,
+    });
+  }
+
+  async leaveRoom() {
+    const code = this.roomCode;
+    const pid = this.playerId;
+    this._closeStream();
+    this.roomCode = null;
+    this.playerId = null;
+    this.room = null;
+    this._syncUrlParam(null);
+    if (code && pid) {
+      try {
+        await this._post("/api/mp/action", { code, playerId: pid, type: "leave", payload: {} });
+      } catch {}
+    }
+    this.handlers.onRoomState?.(null);
+  }
+}
+
+/**
+ * 3D Ghost Golf Balls + Colored Flight Trails + Screen-Projected Nameplates for All Live Peers!
+ */
+export class RemoteGolfers3D {
+  constructor(scene, overlayContainer) {
+    this.scene = scene;
+    this.overlayContainer = overlayContainer;
+    this.peers = new Map(); // playerId -> { mesh, ring, trailLine, trailGeo, trailPts, targetPos, curPos, badgeEl, data }
+    this._ballGeo = new THREE.SphereGeometry(BALL_RADIUS * 1.18, 18, 14);
+    this._ringGeo = new THREE.RingGeometry(0.46, 0.72, 24);
+    this._ringGeo.rotateX(-Math.PI / 2);
+    this._projVec = new THREE.Vector3();
+  }
+
+  _ensurePeer(p) {
+    let entry = this.peers.get(p.id);
+    if (entry) {
+      entry.data = p;
+      return entry;
+    }
+
+    const col = new THREE.Color(p.colorHex || "#38D9FF");
+    const ballMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: col,
+      emissiveIntensity: 0.42,
+      roughness: 0.25,
+      metalness: 0.1,
+    });
+    const mesh = new THREE.Mesh(this._ballGeo, ballMat);
+    mesh.castShadow = true;
+    mesh.visible = false;
+    mesh.renderOrder = 14;
+    this.scene.add(mesh);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: col,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const ring = new THREE.Mesh(this._ringGeo, ringMat);
+    ring.visible = false;
+    ring.renderOrder = 11;
+    this.scene.add(ring);
+
+    const trailGeo = new THREE.BufferGeometry();
+    const trailMat = new THREE.LineBasicMaterial({
+      color: col,
+      transparent: true,
+      opacity: 0.85,
+      depthTest: true,
+    });
+    const trailLine = new THREE.Line(trailGeo, trailMat);
+    trailLine.frustumCulled = false;
+    trailLine.renderOrder = 13;
+    trailLine.visible = false;
+    this.scene.add(trailLine);
+
+    const badgeEl = document.createElement("div");
+    badgeEl.className = "sp-mp-tag is-hidden";
+    badgeEl.innerHTML = `<span class="sp-mp-tag-dot"></span><span class="sp-mp-tag-name"></span><span class="sp-mp-tag-meta"></span>`;
+    badgeEl.querySelector(".sp-mp-tag-dot").style.background = p.colorHex || "#38D9FF";
+    this.overlayContainer.appendChild(badgeEl);
+
+    entry = {
+      id: p.id,
+      data: p,
+      mesh,
+      ballMat,
+      ring,
+      ringMat,
+      trailLine,
+      trailGeo,
+      trailMat,
+      trailPts: [],
+      curPos: new THREE.Vector3(),
+      targetPos: new THREE.Vector3(),
+      hasPos: false,
+      badgeEl,
+    };
+    this.peers.set(p.id, entry);
+    return entry;
+  }
+
+  syncRoomPlayers(room, selfId, currentHole) {
+    const activeIds = new Set();
+    if (room && Array.isArray(room.players)) {
+      for (const p of room.players) {
+        if (p.id === selfId) continue;
+        activeIds.add(p.id);
+        const entry = this._ensurePeer(p);
+        entry.badgeEl.querySelector(".sp-mp-tag-dot").style.background = p.colorHex || "#38D9FF";
+        if (p.ball && Number.isFinite(p.ball.x) && Number.isFinite(p.ball.z)) {
+          entry.targetPos.set(p.ball.x, p.ball.y || 0, p.ball.z);
+          if (!entry.hasPos) {
+            entry.curPos.copy(entry.targetPos);
+            entry.hasPos = true;
+          }
+        } else if (currentHole && p.holeId === currentHole.id) {
+          // Place neatly offset beside tee marker while waiting to tee off
+          const offsetX = (p.slot - 1.5) * 0.65;
+          entry.targetPos.set(currentHole.tee.x + offsetX, currentHole.tee.y || 0, currentHole.tee.z);
+          if (!entry.hasPos) {
+            entry.curPos.copy(entry.targetPos);
+            entry.hasPos = true;
+          }
+        }
+      }
+    }
+
+    // Dispose departed peers cleanly
+    for (const [id, entry] of this.peers.entries()) {
+      if (!activeIds.has(id)) {
+        this._disposeEntry(entry);
+        this.peers.delete(id);
+      }
+    }
+  }
+
+  onPeerShotStart(ev) {
+    const entry = this.peers.get(ev.playerId);
+    if (!entry) return;
+    entry.trailPts = [];
+    if (ev.ball && Number.isFinite(ev.ball.x) && Number.isFinite(ev.ball.z)) {
+      const p = new THREE.Vector3(ev.ball.x, ev.ball.y || 0, ev.ball.z);
+      entry.curPos.copy(p);
+      entry.targetPos.copy(p);
+      entry.hasPos = true;
+      entry.trailPts.push(p.clone());
+    }
+    entry.trailGeo.setFromPoints(entry.trailPts);
+    entry.trailLine.visible = false;
+  }
+
+  onPeerBallPos(ev) {
+    const entry = this.peers.get(ev.playerId);
+    if (!entry) return;
+    const p = new THREE.Vector3(ev.x, ev.y || 0, ev.z);
+    entry.targetPos.copy(p);
+    if (!entry.hasPos) {
+      entry.curPos.copy(p);
+      entry.hasPos = true;
+    }
+    entry.data.distToPinM = ev.distToPinM;
+    entry.data.state = ev.state;
+    entry.data.holeId = ev.holeId || entry.data.holeId;
+
+    if (ev.state === "flight") {
+      const last = entry.trailPts[entry.trailPts.length - 1];
+      if (!last || last.distanceTo(p) > 0.6) {
+        entry.trailPts.push(p.clone());
+        if (entry.trailPts.length > 90) entry.trailPts.shift();
+        entry.trailGeo.setFromPoints(entry.trailPts);
+        entry.trailGeo.computeBoundingSphere();
+        entry.trailLine.visible = entry.trailPts.length >= 2;
+      }
+    } else if (ev.settled) {
+      entry.trailPts = [];
+      entry.trailGeo.setFromPoints([]);
+      entry.trailLine.visible = false;
+    }
+  }
+
+  clearAllTrails() {
+    for (const entry of this.peers.values()) {
+      entry.trailPts = [];
+      entry.trailGeo.setFromPoints([]);
+      entry.trailLine.visible = false;
+      entry.hasPos = false;
+    }
+  }
+
+  update(dt, camera, activeWorld, currentHole) {
+    if (!activeWorld || !currentHole) return;
+    const alpha = 1 - Math.exp(-16 * Math.min(dt, 0.05));
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+
+    for (const entry of this.peers.values()) {
+      const p = entry.data;
+      const sameHole = !p.holeId || p.holeId === currentHole.id;
+      if (!sameHole || !entry.hasPos || !p.connected) {
+        entry.mesh.visible = false;
+        entry.ring.visible = false;
+        entry.trailLine.visible = false;
+        entry.badgeEl.classList.add("is-hidden");
+        continue;
+      }
+
+      entry.curPos.lerp(entry.targetPos, alpha);
+      const groundY = activeWorld.getExactMeshY(entry.curPos.x, entry.curPos.z);
+      const minBallY = groundY + BALL_RADIUS * 1.18;
+      const renderY = Math.max(entry.curPos.y, minBallY);
+
+      entry.mesh.position.set(entry.curPos.x, renderY, entry.curPos.z);
+      entry.mesh.visible = !p.holed;
+
+      entry.ring.position.set(entry.curPos.x, groundY + 0.12, entry.curPos.z);
+      entry.ring.visible = !p.holed;
+
+      // Project floating multiplayer nameplate
+      this._projVec.set(entry.curPos.x, renderY + 1.6, entry.curPos.z).project(camera);
+      if (this._projVec.z <= 1) {
+        const sx = (this._projVec.x * 0.5 + 0.5) * W;
+        const sy = (-this._projVec.y * 0.5 + 0.5) * H;
+        if (sx >= 24 && sx <= W - 24 && sy >= 58 && sy <= H - 72) {
+          entry.badgeEl.classList.remove("is-hidden");
+          entry.badgeEl.style.left = `${sx.toFixed(1)}px`;
+          entry.badgeEl.style.top = `${sy.toFixed(1)}px`;
+          entry.badgeEl.querySelector(".sp-mp-tag-name").textContent = p.name;
+          let meta = "";
+          if (p.holed) {
+            meta = `✓ ${p.strokes}`;
+          } else if (p.state === "flight") {
+            meta = `#${p.strokes} · FLY`;
+          } else if (Number.isFinite(p.distToPinM)) {
+            const dStr = p.distToPinM < 25 ? `${p.distToPinM.toFixed(1)}m` : `${Math.round(p.distToPinM * YARDS_PER_M)}y`;
+            meta = `#${p.strokes || 1} · ${dStr}`;
+          } else {
+            meta = p.strokes > 0 ? `#${p.strokes}` : "TEE";
+          }
+          entry.badgeEl.querySelector(".sp-mp-tag-meta").textContent = meta;
+          continue;
+        }
+      }
+      entry.badgeEl.classList.add("is-hidden");
+    }
+  }
+
+  _disposeEntry(entry) {
+    this.scene.remove(entry.mesh);
+    this.scene.remove(entry.ring);
+    this.scene.remove(entry.trailLine);
+    entry.ballMat.dispose();
+    entry.ringMat.dispose();
+    entry.trailGeo.dispose();
+    entry.trailMat.dispose();
+    entry.badgeEl.remove();
+  }
+
+  disposeAll() {
+    for (const entry of this.peers.values()) this._disposeEntry(entry);
+    this.peers.clear();
+  }
+}

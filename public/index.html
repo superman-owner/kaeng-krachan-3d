@@ -7,7 +7,7 @@
   <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=20261229w" />
+  <link rel="stylesheet" href="/styles.css?v=20261229mp6" />
   <script type="importmap">
     {
       "imports": {
@@ -50,6 +50,8 @@
     <div class="sp-play-pin-tag is-hidden" id="pin-flag-tag">
       <span id="pin-flag-yds">538y</span>
     </div>
+    <!-- Live 3D-Projected Multiplayer Peer Nameplates -->
+    <div id="mp-ar-layer"></div>
   </div>
 
   <!-- LOADING SPLASH -->
@@ -84,6 +86,11 @@
         <svg viewBox="0 0 24 24"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>
         <span id="lbl-nav-map">27H Map</span>
       </button>
+      <button class="sp-nav-btn" id="nav-mp" type="button">
+        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span id="lbl-nav-mp">ออนไลน์</span>
+        <span class="sp-nav-mp-badge is-hidden" id="mp-nav-badge">1/4</span>
+      </button>
       <button class="sp-nav-btn" id="nav-score" type="button">
         <svg viewBox="0 0 24 24"><path d="M7 20h10M12 16v4M5 4h14v5a7 7 0 0 1-14 0V4z"/></svg>
         <span id="lbl-nav-score">Rank</span>
@@ -109,6 +116,16 @@
     <span id="challenge-banner-text"></span>
     <button class="sp-cb-btn" id="btn-accept-challenge" type="button">PLAY</button>
   </div>
+
+  <!-- LIVE MULTIPLAYER ROOM HUD PILL (VISIBLE ONLY WHEN IN A LIVE ROOM) -->
+  <button class="sp-mp-live-pill is-hidden" id="mp-live-pill" type="button" aria-label="สถานะห้องเล่นกับเพื่อน">
+    <span class="sp-mp-lp-top">
+      <span class="sp-mp-live-dot" id="mp-lp-dot" aria-hidden="true"></span>
+      <strong id="mp-lp-code">ROOM</strong>
+      <span class="sp-mp-lp-cnt" id="mp-lp-count">1/4</span>
+    </span>
+    <span class="sp-mp-lp-players" id="mp-lp-players"></span>
+  </button>
 
   <!-- ======================================================================
        UNIFIED SPATIAL TELEMETRY CONTAINER
@@ -431,6 +448,7 @@
   <div class="sp-holed-bar is-hidden" id="holed-bar">
     <div class="sp-hb-badge" id="hb-badge">BIRDIE</div>
     <div class="sp-hb-meta" id="hb-meta">HOLE C3 · 4 STROKES (PAR 5)</div>
+    <div class="sp-mp-holed-box is-hidden" id="mp-holed-summary"></div>
     <div class="sp-hb-row">
       <button class="sp-hb-sec" id="btn-holed-share" type="button">SHARE CARD</button>
       <button class="sp-hb-pri" id="btn-next-hole" type="button">NEXT HOLE →</button>
@@ -592,6 +610,186 @@
     </div>
   </div>
 
-  <script type="module" src="/app.js?v=20261229v"></script>
+  <!-- ======================================================================
+       MODAL 4: REAL-TIME MULTIPLAYER LOBBY (LIVE ROOM LIST + HOST A ROOM)
+       ====================================================================== -->
+  <div class="sp-modal-backdrop is-hidden" id="mp-modal" role="dialog" aria-modal="true" aria-labelledby="mp-modal-title">
+    <div class="sp-modal sp-modal-mp">
+      <div class="sp-modal-head">
+        <div>
+          <div class="sp-modal-kicker" id="mp-modal-kicker">KAENG KRACHAN · REAL-TIME MULTIPLAYER</div>
+          <h2 class="sp-modal-title" id="mp-modal-title">ห้องเล่นออนไลน์</h2>
+        </div>
+        <button class="sp-modal-close" id="btn-close-mp" type="button" aria-label="ปิด">×</button>
+      </div>
+
+      <div class="sp-mp-body">
+        <!-- VIEW 1: DUAL-PANEL SERVER LIST (LEFT) + HOST A ROOM (RIGHT) -->
+        <div class="sp-mp-lobby-grid" id="mp-lobby-view">
+          <!-- LEFT PANEL: LIVE ROOMS BROWSER -->
+          <section class="sp-mp-panel sp-mp-servers-panel">
+            <div class="sp-mp-panel-head">
+              <div class="sp-mp-ph-left">
+                <span class="sp-mp-live-dot" aria-hidden="true"></span>
+                <h3 id="lbl-mp-srv-title">ห้องที่เปิดอยู่</h3>
+                <span class="sp-mp-ph-count" id="mp-srv-count">0</span>
+              </div>
+              <button class="sp-mp-refresh-btn" id="btn-mp-refresh-rooms" type="button" title="รีเฟรชรายการห้อง" aria-label="รีเฟรชรายการห้อง">
+                <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              </button>
+            </div>
+
+            <div class="sp-mp-tbl-wrap">
+              <div class="sp-mp-tbl-head">
+                <span id="lbl-mp-col-room">ห้อง / คอร์ส</span>
+                <span id="lbl-mp-col-players">ผู้เล่น</span>
+                <span id="lbl-mp-col-status">สถานะ</span>
+                <span></span>
+              </div>
+              <div class="sp-mp-server-list" id="mp-server-list"></div>
+            </div>
+
+            <div class="sp-mp-sync-foot" id="mp-srv-refresh-row">
+              <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              <span id="lbl-mp-auto-sync">อัปเดตรายการห้องสดอัตโนมัติ</span>
+            </div>
+
+            <div class="sp-mp-code-bar">
+              <input type="text" id="mp-code-input" class="sp-mp-input sp-mp-input-sm sp-mp-code-input" maxlength="8" placeholder="รหัสห้อง เช่น K7M4P2" autocomplete="off" spellcheck="false" aria-label="รหัสห้อง" />
+              <button class="sp-btn-glass sp-mp-join-btn-sm" id="btn-mp-join" type="button">เข้าด้วยรหัส</button>
+            </div>
+          </section>
+
+          <!-- RIGHT PANEL: HOST A ROOM -->
+          <section class="sp-mp-panel sp-mp-host-panel">
+            <div class="sp-mp-panel-head">
+              <h3 id="lbl-mp-host-title">สร้างห้องใหม่</h3>
+            </div>
+
+            <div class="sp-mp-host-content">
+              <div class="sp-mp-playing-as">
+                <span id="lbl-mp-name">เล่นในชื่อ</span>
+                <input type="text" id="mp-name-input" class="sp-mp-input sp-mp-input-sm" maxlength="18" placeholder="Pro Golfer" autocomplete="nickname" aria-label="ชื่อผู้เล่นของคุณ" />
+              </div>
+
+              <label class="sp-mp-field">
+                <span id="lbl-mp-room-name">ชื่อห้อง</span>
+                <input type="text" id="mp-room-name-input" class="sp-mp-input sp-mp-input-sm" maxlength="24" placeholder="เช่น ก๊วนแก่งกระจาน" autocomplete="off" />
+              </label>
+
+              <!-- COURSE PREVIEW CAROUSEL (REAL SATELLITE AERIAL PREVIEW) -->
+              <div class="sp-mp-course-box">
+                <div class="sp-mp-course-kicker" id="lbl-mp-course">เลือกคอร์สสนาม</div>
+                <div class="sp-mp-course-card" id="mp-course-preview">
+                  <button class="sp-mp-cnav" id="btn-mp-course-prev" type="button" aria-label="คอร์สก่อนหน้า">
+                    <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+                  </button>
+                  <div class="sp-mp-course-info">
+                    <div class="sp-mp-course-title">
+                      <span class="gc-tab-dot c" id="mp-course-dot"></span>
+                      <strong id="mp-course-name">ภูเขา C · Mountain</strong>
+                    </div>
+                    <span id="mp-course-sub">Jack Nicklaus · C1–C9 · 3,663y</span>
+                  </div>
+                  <button class="sp-mp-cnav" id="btn-mp-course-next" type="button" aria-label="คอร์สถัดไป">
+                    <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+                  </button>
+                </div>
+
+                <!-- MATCH SETTINGS STRIP (HOLES / MAX PLAYERS / VISIBILITY) -->
+                <div class="sp-mp-opts-row">
+                  <button class="sp-mp-opt-tile" id="btn-mp-holes-opt" type="button" title="สลับจำนวนหลุม">
+                    <svg viewBox="0 0 24 24"><path d="M5 21V4l11 4-11 4"/></svg>
+                    <strong id="mp-opt-holes-val">9 หลุม</strong>
+                  </button>
+                  <button class="sp-mp-opt-tile" id="btn-mp-maxp-opt" type="button" title="สลับจำนวนผู้เล่นสูงสุด">
+                    <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    <strong id="mp-opt-maxp-val">4 คน</strong>
+                  </button>
+                  <button class="sp-mp-opt-tile" id="btn-mp-vis-opt" type="button" title="สลับห้องสาธารณะ/ส่วนตัว">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M2 12h20M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                    <strong id="mp-opt-vis-val">สาธารณะ</strong>
+                  </button>
+                </div>
+              </div>
+
+              <button class="sp-btn-volt sp-mp-primary" id="btn-mp-create" type="button">
+                <span id="lbl-mp-create">สร้างห้อง</span>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <!-- VIEW 2: ACTIVE WAITING ROOM / LIVE LOBBY (CLEAN 2-COLUMN SPATIAL LAYOUT) -->
+        <div class="sp-mp-section is-hidden" id="mp-room-view">
+          <div class="sp-mp-active-grid">
+            <!-- LEFT: 4-SLOT WAITING ROOM ROSTER -->
+            <div class="sp-mp-panel">
+              <div class="sp-mp-panel-head">
+                <div class="sp-mp-ph-left">
+                  <span class="sp-mp-wait-pulse" id="mp-wait-dot" aria-hidden="true"></span>
+                  <h3 id="lbl-mp-roster">รอเพื่อนเข้าห้อง</h3>
+                </div>
+                <span class="sp-mp-ph-count" id="mp-roster-count">1/4</span>
+              </div>
+              <div class="sp-mp-roster-list" id="mp-roster-list"></div>
+              <div class="sp-mp-rename-row sp-mp-rename-pad">
+                <span id="lbl-mp-your-name">ชื่อในห้อง</span>
+                <input type="text" id="mp-active-name-input" class="sp-mp-input sp-mp-input-sm" maxlength="18" placeholder="Golfer" aria-label="ชื่อของคุณในห้อง" />
+              </div>
+            </div>
+
+            <!-- RIGHT: UNIFIED INVITE & LAUNCH PANEL (ONE PRIMARY VOLT CTA!) -->
+            <div class="sp-mp-panel sp-mp-ctrl-panel">
+              <div class="sp-mp-ctrl-top">
+                <div class="sp-mp-rh-top">
+                  <div>
+                    <span class="sp-mp-rh-kicker" id="lbl-mp-room-code">รหัสห้อง</span>
+                    <div class="sp-mp-code-display" id="mp-room-code-big">------</div>
+                  </div>
+                  <div class="sp-mp-rh-right">
+                    <span class="sp-mp-conn-inline" id="mp-room-conn">
+                      <span class="sp-mp-live-dot"></span>
+                      <span id="mp-room-conn-txt">LIVE</span>
+                    </span>
+                    <span class="sp-mp-rh-meta" id="mp-room-meta">หลุม C3 · ลม 0.0 Mph</span>
+                  </div>
+                </div>
+                <div class="sp-mp-copy-row">
+                  <button class="sp-btn-glass sp-mp-copy-btn" id="btn-mp-copy-link" type="button">
+                    <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                    <span id="lbl-mp-copy-link">คัดลอกลิงก์</span>
+                  </button>
+                  <button class="sp-btn-glass sp-mp-copy-btn" id="btn-mp-copy-code" type="button">
+                    <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <span id="lbl-mp-copy-code">คัดลอกรหัส</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="sp-mp-ctrl-actions">
+                <button class="sp-btn-volt" id="btn-mp-ready" type="button">กดพร้อม (READY)</button>
+                <button class="sp-btn-volt" id="btn-mp-start-play" type="button">เริ่มตีพร้อมกัน</button>
+                <div class="sp-row-2">
+                  <button class="sp-btn-glass" id="btn-mp-pick-hole" type="button">เปลี่ยนหลุม</button>
+                  <button class="sp-btn-glass sp-btn-danger" id="btn-mp-leave" type="button">ออกจากห้อง</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sp-mp-status is-hidden" id="mp-status-msg" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP-LAYER MULTIPLAYER NOTIFICATION TOAST (ALWAYS VISIBLE ABOVE MODALS!) -->
+  <div class="sp-mp-toast is-hidden" id="mp-toast" role="status" aria-live="polite">
+    <span class="sp-mp-toast-dot" id="mp-toast-dot"></span>
+    <span id="mp-toast-text"></span>
+  </div>
+
+  <script type="module" src="/app.js?v=20261229mp6"></script>
 </body>
 </html>
