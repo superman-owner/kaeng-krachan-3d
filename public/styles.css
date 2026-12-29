@@ -1136,9 +1136,8 @@ body[data-mode="flight"] .sp-topbar {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .gc-ow-dock-elev {
-  padding: 2px 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.07);
-  font-family: var(--font-apple-num); font-size: 10.5px; color: var(--volt);
-  white-space: nowrap; flex-shrink: 0;
+  font-family: var(--font-apple-num); font-size: 11px; color: var(--text-sec);
+  white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums;
 }
 .gc-ow-dock-note {
   font-size: 11.5px; color: var(--text-sec); line-height: 1.4;
@@ -1255,25 +1254,22 @@ body[data-mode="flight"] .sp-topbar {
 }
 .sp-rank-row.is-you .sp-rr-name { font-weight: 700; }
 .sp-rr-tag {
-  flex-shrink: 0; padding: 2px 7px; border-radius: 99px;
-  font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em;
-  background: rgba(255, 255, 255, 0.07); color: var(--text-sec);
+  flex-shrink: 0; font-size: 10.5px; font-weight: 600; color: var(--text-mut);
 }
-.sp-rr-tag.tag-you { background: var(--volt); color: var(--volt-ink); }
-.sp-rr-tag.tag-challenger { background: rgba(88, 212, 255, 0.16); color: #8be2ff; }
-.sp-rr-tag.tag-saved { background: rgba(244, 200, 86, 0.15); color: #f6d57a; }
+.sp-rr-tag.tag-you { color: var(--volt); }
+.sp-rr-tag.tag-challenger { color: #8be2ff; }
+.sp-rr-tag.tag-saved { color: #f6d57a; }
 .sp-rr-sub { font-size: 10.5px; color: var(--text-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-rr-holes {
   text-align: right; font-family: var(--font-apple-num); font-size: 12px; color: var(--text-sec);
 }
 .sp-rr-score-cell { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .sp-rr-score {
-  min-width: 44px; padding: 4px 8px; border-radius: 99px; text-align: center;
-  font-family: var(--font-apple-num); font-size: 12.5px; font-weight: 700;
-  background: rgba(255, 255, 255, 0.07); color: var(--text-pri);
+  font-family: var(--font-apple-num); font-size: 13px; font-weight: 700;
+  color: var(--text-pri); font-variant-numeric: tabular-nums;
 }
-.sp-rr-score.is-under { background: rgba(210, 250, 40, 0.16); color: var(--volt); }
-.sp-rr-score.is-over { background: rgba(255, 138, 101, 0.14); color: #ffb39a; }
+.sp-rr-score.is-under { color: var(--volt); }
+.sp-rr-score.is-over { color: #ffb39a; }
 .sp-rr-del {
   width: 22px; height: 22px; border-radius: 50%; border: none;
   background: transparent; color: var(--text-mut); font-size: 14px; cursor: pointer;
@@ -1596,7 +1592,7 @@ body[data-mode="flight"] .sp-topbar {
   .sp-btn-glass { font-size: 11.5px; padding: 0 8px; }
   .gc-ow-dock { padding: 10px 12px; min-height: 74px; gap: 8px; }
   .gc-ow-dock-meta { font-size: 11.5px; }
-  .gc-ow-dock-elev { font-size: 10px; padding: 2px 6px; }
+  .gc-ow-dock-elev { font-size: 10px; }
   .gc-ow-dock-note { font-size: 11px; }
   .gc-ow-play-btn { height: 36px; padding: 0 13px; font-size: 11.5px; }
 }
@@ -1801,9 +1797,9 @@ body[data-mode="flight"] .sp-mp-lp-cnt { display: none; }
 .sp-mp-panel-head h3 { font-size: 13.5px; font-weight: 700; color: var(--text-pri); letter-spacing: 0.01em; }
 .sp-mp-ph-left { display: inline-flex; align-items: center; gap: 8px; }
 .sp-mp-ph-count {
-  padding: 2px 8px; border-radius: 99px;
-  background: rgba(210, 250, 40, 0.14); color: var(--volt);
-  font-family: var(--font-apple-num); font-size: 11px; font-weight: 700;
+  color: var(--text-mut);
+  font-family: var(--font-apple-num); font-size: 12px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .sp-mp-refresh-btn {
   width: 30px; height: 30px; border-radius: 50%; border: none;
@@ -2090,9 +2086,8 @@ body[data-mode="flight"] .sp-mp-lp-cnt { display: none; }
 .sp-btn-danger:hover { background: rgba(255, 77, 103, 0.22); color: #ffd4db; }
 
 .sp-mp-status {
-  padding: 8px 12px; border-radius: 12px;
-  background: rgba(255, 94, 138, 0.14); color: #ffbfd0;
-  font-size: 11.5px; line-height: 1.4;
+  padding: 0 2px; background: none; border-radius: 0;
+  color: #ff8aa8; font-size: 12px; font-weight: 500; line-height: 1.4;
 }
 
 /* Quiet Waiting Room Status Dot & Minimal Ghost Slots */
@@ -2113,9 +2108,8 @@ body[data-mode="flight"] .sp-mp-lp-cnt { display: none; }
 }
 .sp-mp-rr-ready.is-yes { color: var(--volt); }
 .sp-btn-ready-on {
-  background: rgba(210, 250, 40, 0.14) !important;
+  background: rgba(210, 250, 40, 0.16) !important;
   color: var(--volt) !important;
-  box-shadow: inset 0 0 0 1px rgba(210, 250, 40, 0.36);
 }
 
 /* Top-Layer Multiplayer Notification Toast (z-index 85 — Borderless Dark Glass) */

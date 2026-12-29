@@ -3540,6 +3540,7 @@ document.getElementById("btn-mp-create").addEventListener("click", async () => {
 const joinFromInput = () => joinRoomByCode(document.getElementById("mp-code-input").value, document.getElementById("btn-mp-join"));
 
 document.getElementById("btn-mp-join").addEventListener("click", joinFromInput);
+document.getElementById("mp-code-input").addEventListener("input", () => setMpStatus(""));
 document.getElementById("mp-code-input").addEventListener("keydown", (e) => {
   if (e.key === "Enter") joinFromInput();
 });
