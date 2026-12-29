@@ -757,13 +757,25 @@ body[data-mode="flight"] .sp-topbar {
 /* SHARED 9-CLUB DRAWER (stays above mobile telemetry sheet z-index 48!) */
 .sp-club-drawer {
   position: fixed; right: 18px; bottom: 86px; z-index: 54;
-  width: 220px; max-height: 320px; overflow-y: auto;
+  width: 228px; max-height: 360px; overflow-y: auto;
   padding: 8px; border-radius: 18px;
-  background: rgba(10, 20, 13, 0.90); border: none;
+  background: rgba(10, 20, 13, 0.94); border: 1px solid var(--glass-border-hi);
   backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.10);
-  display: flex; flex-direction: column; gap: 4px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  display: flex; flex-direction: column; gap: 6px;
 }
+.gc-cd-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px; font-weight: 600; color: var(--text-sec);
+}
+.gc-cd-close {
+  width: 26px; height: 26px; border-radius: 50%; border: none;
+  background: rgba(255, 255, 255, 0.09); color: var(--text-pri);
+  font-size: 16px; line-height: 1; display: grid; place-items: center; cursor: pointer;
+}
+.gc-cd-close:hover { background: var(--volt); color: var(--volt-ink); }
+.gc-cd-list { display: flex; flex-direction: column; gap: 3px; }
 .gc-cd-btn {
   display: flex; align-items: center; justify-content: space-between;
   padding: 7px 10px; border-radius: 11px; border: none;
@@ -773,6 +785,8 @@ body[data-mode="flight"] .sp-topbar {
 .gc-cd-btn:hover { background: rgba(255, 255, 255, 0.08); }
 .gc-cd-btn.active { background: var(--volt); color: var(--volt-ink); font-weight: 700; }
 .gc-cd-left { display: inline-flex; align-items: center; gap: 8px; }
+.gc-cd-yds { font-size: 11px; opacity: 0.78; font-variant-numeric: tabular-nums; }
+.gc-cd-btn.active .gc-cd-yds { opacity: 0.9; }
 .gc-cd-thumb { width: 24px; height: 24px; object-fit: contain; }
 
 /* PULL-BACK SLING STAGE — ELEVATED FOR GENEROUS BOTTOM THUMB DRAG ROOM! */
@@ -1388,7 +1402,7 @@ body[data-mode="flight"] .sp-topbar {
   }
   .sp-telemetry-drawer .sp-left-rail,
   .sp-telemetry-drawer .sp-right-rail {
-    position: static; top: auto; left: auto; right: auto; bottom: auto;
+    position: static; top: auto; left: auto; right: auto; bottom: auto; z-index: 1;
     width: 100%; display: flex; flex-direction: column; gap: 10px;
     padding: 0; overflow: visible;
     transform: none !important; opacity: 1 !important; pointer-events: auto !important;
@@ -1396,13 +1410,31 @@ body[data-mode="flight"] .sp-topbar {
   .sp-telemetry-drawer .sp-venue-hero { padding: 2px 2px 4px; }
   .sp-telemetry-drawer .sp-venue-title { font-size: 24px; }
   .sp-sheet-bar {
-    position: sticky; top: 0; z-index: 6;
+    position: sticky; top: 0; z-index: 30;
     display: flex; align-items: center; justify-content: space-between;
     margin: 0 -14px; padding: 12px 14px 10px;
-    background: rgba(10, 20, 13, 0.96);
+    background: rgba(10, 20, 13, 0.98);
     border-bottom: 1px solid var(--glass-border);
   }
   .sp-sheet-title { font-size: 13.5px; font-weight: 700; color: var(--volt); letter-spacing: 0.01em; }
+
+  /* Compact 3x3 mobile club bag tray (no narrow floating clutter, instant close!) */
+  .sp-club-drawer {
+    left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom));
+    width: auto; max-height: 60vh; padding: 10px 12px 12px; border-radius: 20px;
+    background: rgba(8, 17, 11, 0.97);
+  }
+  .gc-cd-list {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  }
+  .gc-cd-btn {
+    flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    padding: 8px 4px; border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05); font-size: 11px;
+  }
+  .gc-cd-left { flex-direction: column; gap: 3px; }
+  .gc-cd-ico { width: 20px; height: 20px; }
+  .gc-cd-yds { font-size: 10px; }
 
   /* Compact Mobile Bottom Dock (zero horizontal overflow on 390px!) */
   .sp-bottom-dock {

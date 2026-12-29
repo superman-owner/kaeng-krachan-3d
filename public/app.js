@@ -1560,15 +1560,25 @@ function renderHUD() {
   // Shared 9-Club Drawer (on the putting green, restrict to Putter so players never blast a wood/wedge on the green!)
   const drawer = document.getElementById("club-drawer");
   const visibleClubs = surf === "green" ? CLUBS.filter((c) => c.isPutter) : CLUBS;
-  drawer.innerHTML = visibleClubs.map((c) => `
+  const clubItemsHtml = visibleClubs.map((c) => `
     <button class="gc-cd-btn ${c.id === selectedClubId ? "active" : ""}" data-cid="${c.id}" type="button">
       <span class="gc-cd-left">
         <span class="gc-cd-ico">${getForgedClubSvg(c.id)}</span>
         <span>${c.name}</span>
       </span>
-      <span>${c.carryYds}y</span>
+      <span class="gc-cd-yds">${c.carryYds}y</span>
     </button>
   `).join("");
+  drawer.innerHTML = `
+    <div class="gc-cd-head">
+      <span>${lang === "th" ? "เลือกไม้กอล์ฟ" : "Select Club"}</span>
+      <button class="gc-cd-close" id="btn-close-club-drawer" type="button" aria-label="ปิด">×</button>
+    </div>
+    <div class="gc-cd-list">${clubItemsHtml}</div>
+  `;
+  drawer.querySelector("#btn-close-club-drawer")?.addEventListener("click", () => {
+    drawer.classList.add("is-hidden");
+  });
   drawer.querySelectorAll(".gc-cd-btn").forEach((b) => {
     b.addEventListener("click", () => {
       selectedClubId = b.dataset.cid;
@@ -2333,7 +2343,6 @@ document.addEventListener("visibilitychange", () => {
 document.getElementById("btn-brand-map").addEventListener("click", goToMainHome);
 document.getElementById("nav-map").addEventListener("click", openMapModal);
 document.getElementById("btn-hub-hole").addEventListener("click", openMapModal);
-document.getElementById("btn-open-map-stat").addEventListener("click", openMapModal);
 document.getElementById("btn-close-map").addEventListener("click", () => document.getElementById("map-modal").classList.add("is-hidden"));
 
 document.getElementById("nav-tactics").addEventListener("click", goToMainHome);
@@ -2375,8 +2384,16 @@ document.getElementById("btn-apply-tip").addEventListener("click", (e) => {
 
 const toggleClubDrawer = () => document.getElementById("club-drawer").classList.toggle("is-hidden");
 document.getElementById("btn-club-cycle").addEventListener("click", toggleClubDrawer);
-document.getElementById("btn-open-club-menu").addEventListener("click", toggleClubDrawer);
 document.getElementById("btn-club-toggle").addEventListener("click", toggleClubDrawer);
+document.addEventListener("pointerdown", (e) => {
+  const drawer = document.getElementById("club-drawer");
+  if (!drawer || drawer.classList.contains("is-hidden")) return;
+  if (e.target.closest("#club-drawer, #btn-club-cycle, #btn-club-toggle")) return;
+  drawer.classList.add("is-hidden");
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") document.getElementById("club-drawer")?.classList.add("is-hidden");
+});
 
 const toggleMobileSheet = (force) => {
   const drawer = document.getElementById("telemetry-drawer");
@@ -2384,6 +2401,7 @@ const toggleMobileSheet = (force) => {
     ? drawer.classList.toggle("sheet-open", force)
     : drawer.classList.toggle("sheet-open");
   document.getElementById("btn-mobile-telemetry").classList.toggle("active", isOpen);
+  if (!isOpen) document.getElementById("club-drawer")?.classList.add("is-hidden");
 };
 document.getElementById("btn-mobile-telemetry").addEventListener("click", () => toggleMobileSheet());
 document.getElementById("btn-ms-open-sheet").addEventListener("click", () => toggleMobileSheet(true));
