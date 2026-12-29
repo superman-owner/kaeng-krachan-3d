@@ -6,7 +6,7 @@ import {
   I18N,
   getCourseHoles,
 } from "./data/holes27.js?v=20261229d";
-import { OVERWORLD_HOLE_SHAPES, OVERWORLD_COURSE_HULLS } from "./data/overworldShapes.js?v=20261229d";
+import { OVERWORLD_HOLE_SHAPES } from "./data/overworldShapes.js?v=20261229d";
 import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261229d";
 import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229d";
 import { GolfClashSling } from "./engine/sling.js?v=20261229d";
@@ -1415,13 +1415,6 @@ function syncOverworldHighlightState() {
   const hHoleCourse = hHole ? (HOLES_27.find((h) => h.id === hHole)?.course || null) : null;
   const hCourse = owHoverCourse;
 
-  document.querySelectorAll(".gc-ow-hull").forEach((el) => {
-    const c = el.dataset.course;
-    el.classList.toggle("is-course-hover", hCourse === c);
-    el.classList.toggle("is-parent-hover", !hCourse && hHoleCourse === c);
-    el.classList.toggle("is-course-focus", !hCourse && !hHoleCourse && mode === c);
-  });
-
   document.querySelectorAll(".gc-ow-hole-g").forEach((el) => {
     const hid = el.dataset.hid;
     const c = el.dataset.course;
@@ -1571,10 +1564,6 @@ function render27HoleModal(resetFocus = false) {
     `;
   }).join("");
 
-  const hullsSvg = ["C", "A", "B"].map((code) => `
-    <path class="gc-ow-hull course-${code}" data-course="${code}" d="${OVERWORLD_COURSE_HULLS[code]}" />
-  `).join("");
-
   const holesSvg = OVERWORLD_HOLE_SHAPES.map((s) => `
     <g class="gc-ow-hole-g course-${s.course}" data-hid="${s.id}" data-course="${s.course}">
       <path class="gc-ow-hole-hit" d="${s.d}" />
@@ -1585,7 +1574,6 @@ function render27HoleModal(resetFocus = false) {
   world.innerHTML = `
     <img class="gc-ow-bg" src="${OVERWORLD_IMG}" alt="Kaeng Krachan 27-Hole Real Satellite Map" width="1000" height="1000" decoding="sync" draggable="false" />
     <svg class="gc-ow-svg" viewBox="0 0 1000 1000" aria-hidden="true">
-      ${hullsSvg}
       ${holesSvg}
     </svg>
     <div class="gc-ow-clubhouse" style="left:${OW_CLUBHOUSE.ox * 100}%;top:${OW_CLUBHOUSE.oy * 100}%">
