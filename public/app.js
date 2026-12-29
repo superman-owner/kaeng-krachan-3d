@@ -1346,7 +1346,7 @@ function renderHUD() {
 
   document.getElementById("hud-temp").textContent = hasRealWx ? `${liveWeather.tempC.toFixed(1)}°` : "—°";
   document.getElementById("lbl-temp").textContent = liveWeather.feelsC !== null
-    ? (lang === "th" ? `รู้สึก ${Math.round(liveWeather.feelsC)}°C` : `Feels ${Math.round(liveWeather.feelsC)}°C`)
+    ? (lang === "th" ? `รู้สึก ${Math.round(liveWeather.feelsC)}°` : `Feels ${Math.round(liveWeather.feelsC)}°`)
     : (lang === "th" ? "อุณหภูมิ" : "Temp");
 
   document.getElementById("hud-humid").textContent = liveWeather.humidPct !== null ? `${liveWeather.humidPct}%` : "—%";

@@ -354,12 +354,18 @@ body[data-mode="flight"] .sp-right-rail {
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
 .sp-wx-status {
-  display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
-  padding-right: 58px; margin-top: -3px; min-width: 0;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  padding-right: 54px; margin-top: -4px;
 }
-.sp-wx-status strong {
-  font-size: 12px; font-weight: 600; color: var(--text-pri);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.sp-wx-cond {
+  font-size: 12.5px; font-weight: 600; color: var(--text-pri);
+  line-height: 1.25; white-space: nowrap;
+}
+.sp-wx-time-row {
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.sp-wx-time-row .sp-weather-src {
+  white-space: nowrap; line-height: 1;
 }
 .sp-wx-refresh {
   width: 20px; height: 20px; border-radius: 50%; border: none; flex-shrink: 0;
@@ -1257,8 +1263,8 @@ body[data-mode="flight"] .sp-topbar {
   .sp-venue-meta { font-size: 10.5px; gap: 5px; }
   .sp-glass-card { padding: 11px 12px; gap: 8px; border-radius: 18px; }
   .sp-card-title { font-size: 12px; gap: 5px; }
-  .sp-wx-status { padding-right: 48px; }
-  .sp-wx-status strong { font-size: 11px; }
+  .sp-wx-status { padding-right: 46px; }
+  .sp-wx-cond { font-size: 11.5px; }
   .sp-wind-main strong { font-size: 28px; }
   .sp-wind-main span { font-size: 11px; }
   .sp-subtile { padding: 7px 8px; }

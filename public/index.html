@@ -7,7 +7,7 @@
   <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=20261229h" />
+  <link rel="stylesheet" href="/styles.css?v=20261229i" />
   <script type="importmap">
     {
       "imports": {
@@ -158,11 +158,13 @@
         <circle cx="48" cy="24" r="2.2" fill="#d2fa28"/>
       </svg>
       <div class="sp-wx-status">
-        <strong id="hud-wx-cond">กำลังซิงค์...</strong>
-        <span class="sp-weather-src" id="hud-weather-src">12.88°N</span>
-        <button class="sp-wx-refresh" id="btn-refresh-weather" type="button" aria-label="อัปเดตสภาพอากาศสด" title="อัปเดตสภาพอากาศสด">
-          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
-        </button>
+        <strong class="sp-wx-cond" id="hud-wx-cond">กำลังซิงค์...</strong>
+        <div class="sp-wx-time-row">
+          <span class="sp-weather-src" id="hud-weather-src">12.88°N</span>
+          <button class="sp-wx-refresh" id="btn-refresh-weather" type="button" aria-label="อัปเดตสภาพอากาศสด" title="อัปเดตสภาพอากาศสด">
+            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
+          </button>
+        </div>
       </div>
       <div class="sp-wind-row">
         <div class="sp-wind-chip">
@@ -636,6 +638,6 @@
     </div>
   </div>
 
-  <script type="module" src="/app.js?v=20261229h"></script>
+  <script type="module" src="/app.js?v=20261229i"></script>
 </body>
 </html>
