@@ -1689,6 +1689,8 @@ body[data-mode="flight"] .sp-mp-live-pill {
   content: ""; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
   width: 1px; height: 14px; background: rgba(255, 255, 255, 0.14); pointer-events: none;
 }
+.sp-mp-lp-room .sp-mp-live-dot { display: none; }
+.sp-mp-lp-room .sp-mp-live-dot.is-off { display: inline-block; }
 .sp-mp-lp-code { color: var(--text-sec); font-weight: 600; }
 .sp-mp-lp-cnt { color: var(--text-mut); font-weight: 500; }
 body[data-mode="sling"] .sp-mp-lp-cnt,
@@ -2132,10 +2134,11 @@ body[data-mode="flight"] .sp-mp-lp-cnt { display: none; }
   body[data-mode="aim"] .sp-mp-live-pill,
   body[data-mode="scout"] .sp-mp-live-pill,
   body[data-mode="flight"] .sp-mp-live-pill {
-    top: 56px; right: 10px; left: auto; transform: none;
+    top: max(96px, calc(env(safe-area-inset-top) + 86px));
+    left: 10px; right: auto; transform: none;
   }
   .sp-mp-turn-bar {
-    bottom: max(76px, calc(env(safe-area-inset-bottom) + 66px));
+    bottom: max(92px, calc(env(safe-area-inset-bottom) + 82px));
     max-width: calc(100vw - 32px);
   }
   .sp-mp-copy-row { grid-template-columns: 1fr; }
