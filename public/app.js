@@ -22,7 +22,7 @@ import {
   RemoteGolfers3D,
   buildRoomInviteUrl,
   parseRoomFromUrl,
-} from "./engine/multiplayer.js?v=20261229mp9";
+} from "./engine/multiplayer.js?v=20261229mp13";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -439,12 +439,17 @@ function syncBallVisual() {
   const pz = physics.pos.z;
   const groundY = activeWorld.getExactMeshY(px, pz);
 
-  if (physics.state === "holed" || physics.state === "water") {
+  const isPlayCam = camMode === "sling" || camMode === "aim" || camMode === "scout" || camMode === "flight";
+  const spectatingPeer = typeof mp !== "undefined" && mp?.inRoom && isPlayCam && !mp.isMyTurn;
+
+  if (physics.state === "holed" || physics.state === "water" || spectatingPeer) {
     ballMesh.visible = false;
     ballShadow.visible = false;
+    teePeg.visible = false;
     return;
   }
 
+  teePeg.visible = strokesOnHole === 0 && physics.state === "idle";
   ballMesh.visible = true;
   const rawAlt = Math.max(0, physics.pos.y - (groundY + BALL_RADIUS));
   // Only scale ball up when genuinely airborne (alt > 0.6m) — keep true 1.0 scale when rolling/resting so it NEVER sinks!
@@ -2731,7 +2736,11 @@ function animate() {
   }
 
   if (typeof remoteGolfers !== "undefined" && remoteGolfers) {
-    remoteGolfers.update(dt, camera, activeWorld, hole);
+    const inMpPlay = mp?.inRoom && (camMode === "sling" || camMode === "aim" || camMode === "scout" || camMode === "flight");
+    remoteGolfers.update(dt, camera, activeWorld, hole, {
+      hideAll: Boolean(inMpPlay && mp.isMyTurn),
+      onlyPlayerId: inMpPlay && !mp.isMyTurn && mp.turnPlayerId ? mp.turnPlayerId : null,
+    });
   }
 
   computeCameraTargets(dt);

@@ -529,7 +529,6 @@ export class RemoteGolfers3D {
         if (entry.trailPts.length > 90) entry.trailPts.shift();
         entry.trailGeo.setFromPoints(entry.trailPts);
         entry.trailGeo.computeBoundingSphere();
-        entry.trailLine.visible = entry.trailPts.length >= 2;
       }
     } else if (ev.settled) {
       entry.trailPts = [];
@@ -553,8 +552,10 @@ export class RemoteGolfers3D {
     }
   }
 
-  update(dt, camera, activeWorld, currentHole) {
+  update(dt, camera, activeWorld, currentHole, opts = {}) {
     if (!activeWorld || !currentHole) return;
+    const hideAll = Boolean(opts.hideAll);
+    const onlyPlayerId = opts.onlyPlayerId || null;
     const alpha = 1 - Math.exp(-16 * Math.min(dt, 0.05));
     const W = window.innerWidth;
     const H = window.innerHeight;
@@ -562,7 +563,11 @@ export class RemoteGolfers3D {
     for (const entry of this.peers.values()) {
       const p = entry.data;
       const sameHole = !p.holeId || p.holeId === currentHole.id;
-      if (!sameHole || !entry.hasPos || !p.connected) {
+      if (entry.hasPos) {
+        entry.curPos.lerp(entry.targetPos, alpha);
+      }
+      const hiddenByTurn = hideAll || (onlyPlayerId && entry.id !== onlyPlayerId);
+      if (!sameHole || !entry.hasPos || !p.connected || hiddenByTurn) {
         entry.mesh.visible = false;
         entry.ring.visible = false;
         entry.trailLine.visible = false;
@@ -570,7 +575,6 @@ export class RemoteGolfers3D {
         continue;
       }
 
-      entry.curPos.lerp(entry.targetPos, alpha);
       const groundY = activeWorld.getExactMeshY(entry.curPos.x, entry.curPos.z);
       const minBallY = groundY + BALL_RADIUS * 1.18;
       const renderY = Math.max(entry.curPos.y, minBallY);
@@ -580,6 +584,8 @@ export class RemoteGolfers3D {
 
       entry.ring.position.set(entry.curPos.x, groundY + 0.12, entry.curPos.z);
       entry.ring.visible = !p.holed;
+
+      entry.trailLine.visible = !p.holed && p.state === "flight" && entry.trailPts.length >= 2;
 
       // Project floating multiplayer nameplate
       this._projVec.set(entry.curPos.x, renderY + 1.6, entry.curPos.z).project(camera);
