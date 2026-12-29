@@ -483,21 +483,13 @@ body[data-mode="flight"] .sp-bottom-dock {
   transform: translate(-50%, 110px); opacity: 0; pointer-events: none;
 }
 
-.sp-cam-pill, .sp-zoom-pill {
+.sp-zoom-pill {
   display: inline-flex; align-items: center; gap: 2px;
   padding: 4px; border-radius: var(--radius-pill);
   background: var(--glass-bg); border: none;
   backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
   box-shadow: var(--glass-shadow);
 }
-.sp-cam-btn {
-  height: 36px; padding: 0 13px; border-radius: var(--radius-pill); border: none;
-  background: transparent; color: var(--text-mut);
-  font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;
-  transition: background 0.16s ease, color 0.16s ease;
-}
-.sp-cam-btn:hover { color: var(--text-pri); }
-.sp-cam-btn.active { background: rgba(255, 255, 255, 0.13); color: var(--text-pri); }
 
 .sp-hole-hub-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .sp-yards-pill {
@@ -1171,7 +1163,6 @@ body[data-mode="flight"] .sp-topbar {
   .sp-subtile { padding: 8px 9px; }
   .sp-subtile strong { font-size: 16px; }
   .sp-bottom-dock { gap: 10px; }
-  .sp-cam-btn { padding: 0 10px; font-size: 11.5px; }
 }
 
 /* Split-Screen Desktop / IDE Browser Pane / Landscape Tablet (760..1023px) — KEEP BOTH RAILS VISIBLE! */
@@ -1206,7 +1197,6 @@ body[data-mode="flight"] .sp-topbar {
   .sp-club-select-pill { padding: 5px 9px; font-size: 11px; }
   .sp-club-render { width: 42px; height: 38px; }
   .sp-bottom-dock { gap: 8px; bottom: 12px; }
-  .sp-cam-btn { height: 34px; padding: 0 8px; font-size: 11px; }
   .sp-hole-hub { gap: 6px; padding: 4px 6px; }
   .sp-hh-core { width: 52px; height: 52px; margin: -6px 0; }
   .sp-hh-core strong { font-size: 17px; }
@@ -1295,7 +1285,6 @@ body[data-mode="flight"] .sp-topbar {
     width: calc(100vw - 20px); max-width: 420px;
     gap: 8px; justify-content: space-between; align-items: center;
   }
-  .sp-cam-pill { display: none; }
   .sp-zoom-pill { display: none; }
   .sp-hole-hub { gap: 6px; padding: 4px 6px; }
   .sp-hh-arrow { width: 32px; height: 32px; }

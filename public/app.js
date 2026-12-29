@@ -468,13 +468,6 @@ function setMode(nextMode) {
   }
 
   document.getElementById("nav-tactics").classList.toggle("active", !isPlayFlow);
-  document.querySelectorAll(".sp-cam-btn").forEach((b) => {
-    const cm = b.dataset.cam;
-    const isAct = (cm === "drone" && camMode === "drone")
-      || (cm === "green" && camMode === "green")
-      || (cm === "tee" && (camMode === "sling" || camMode === "aim"));
-    b.classList.toggle("active", isAct);
-  });
 
   // Close mobile telemetry sheet & club drawer cleanly when entering play
   if (isPlayFlow) {
@@ -2031,17 +2024,8 @@ document.getElementById("btn-back-drone").addEventListener("click", () => setMod
 document.getElementById("btn-take-shot").addEventListener("click", () => setMode("sling"));
 document.getElementById("btn-cam-toggle").addEventListener("click", () => setMode(camMode === "aim" ? "sling" : "aim"));
 
-document.querySelectorAll(".sp-cam-btn").forEach((b) => {
-  b.addEventListener("click", () => {
-    const cm = b.dataset.cam;
-    if (cm === "drone") setMode("drone");
-    else if (cm === "green") setMode("green");
-    else if (cm === "tee") setMode("sling");
-  });
-});
-
-document.getElementById("btn-prev-hole").addEventListener("click", () => loadHole(currentHoleIdx - 1, camMode === "green" ? "green" : "drone"));
-document.getElementById("btn-next-hole-dock").addEventListener("click", () => loadHole(currentHoleIdx + 1, camMode === "green" ? "green" : "drone"));
+document.getElementById("btn-prev-hole").addEventListener("click", () => loadHole(currentHoleIdx - 1, "drone"));
+document.getElementById("btn-next-hole-dock").addEventListener("click", () => loadHole(currentHoleIdx + 1, "drone"));
 document.getElementById("btn-next-hole").addEventListener("click", () => loadHole(currentHoleIdx + 1, "drone"));
 document.getElementById("btn-retry").addEventListener("click", () => loadHole(currentHoleIdx, "sling"));
 
