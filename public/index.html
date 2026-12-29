@@ -7,7 +7,7 @@
   <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=20261229k" />
+  <link rel="stylesheet" href="/styles.css?v=20261229l" />
   <script type="importmap">
     {
       "imports": {
@@ -366,6 +366,10 @@
        PLAY / SLING MODE COMPACT HUD (ZERO OBSTRUCTION DURING SHOT & FLIGHT!)
        ====================================================================== -->
   <div class="sp-play-tl" id="play-hud-tl">
+    <button class="sp-exit-pill" id="btn-exit-course" type="button">
+      <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+      <span id="lbl-exit-course">ออกจากสนาม</span>
+    </button>
     <div class="sp-play-chip">
       <span class="sp-pc-badge" id="play-hole-code">C3</span>
       <div class="sp-pc-info">
@@ -629,6 +633,6 @@
     </div>
   </div>
 
-  <script type="module" src="/app.js?v=20261229k"></script>
+  <script type="module" src="/app.js?v=20261229l"></script>
 </body>
 </html>

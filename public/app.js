@@ -274,11 +274,12 @@ let currentHoleIdx = urlInfo.holeId
 if (currentHoleIdx < 0) currentHoleIdx = 2;
 
 // Spatial camera modes:
-//   "drone" = Aerial Photorealistic Tactics Broadcast View (default hero view!)
+//   "drone" = Main Home / Tactics Broadcast Dashboard (with weather/telemetry rails & Enter Course CTA)
 //   "green" = Aerial Green Complex & Approach Focus View
-//   "sling" = Behind-the-Ball Playable Pull-Back Sling Mode
-//   "aim"   = Elevated Target Dragging Mode (inside Play flow)
-//   "flight"= Ball-Locked Live Shot Flight Camera
+//   "sling" = In-Game Behind-the-Ball Playable Pull-Back Sling Mode
+//   "aim"   = In-Game Elevated Target Dragging Mode
+//   "scout" = In-Game Overhead Drone Camera (stays inside active round without exiting to Home!)
+//   "flight"= In-Game Ball-Locked Live Shot Flight Camera
 let camMode = "drone";
 let droneOrbitOffset = 0; // Interactive drag-orbit angle around hole in Drone view
 let droneZoomScale = 1.0; // Interactive aerial zoom multiplier (0.45 .. 1.65)
@@ -587,7 +588,7 @@ function setMode(nextMode) {
   camMode = nextMode;
   document.body.dataset.mode = camMode;
 
-  const isPlayFlow = camMode === "sling" || camMode === "aim" || camMode === "flight";
+  const isPlayFlow = camMode === "sling" || camMode === "aim" || camMode === "scout" || camMode === "flight";
   if (activeWorld && activeWorld.arOverlay) {
     activeWorld.arOverlay.visible = !isPlayFlow;
   }
@@ -612,14 +613,17 @@ function setMode(nextMode) {
 function syncSlingConfig() {
   const club = getClub();
   const showSling = camMode === "sling" && !isHoledOut && physics.state === "idle";
+  const showReturnShot = (camMode === "aim" || camMode === "scout") && !isHoledOut && physics.state === "idle";
   const stage = document.getElementById("sling-stage");
-  stage.classList.toggle("is-hidden", !(showSling || camMode === "aim"));
+  stage.classList.toggle("is-hidden", !(showSling || showReturnShot));
+  document.getElementById("sling-canvas").classList.toggle("is-hidden", !showSling);
   sling.setConfig({
     enabled: showSling,
     isPutter: !!club.isPutter,
     needleSpeed: club.needleSpd || 1.1,
   });
-  document.getElementById("btn-take-shot").classList.toggle("is-hidden", camMode !== "aim");
+  document.getElementById("btn-take-shot").classList.toggle("is-hidden", !showReturnShot);
+  document.getElementById("btn-back-drone").classList.toggle("active", camMode === "scout");
   document.getElementById("btn-cam-toggle").classList.toggle("active", camMode === "aim");
 }
 
@@ -1039,8 +1043,8 @@ let slingLookBiasY = 0;
 function computeCameraTargets(dt = 0.016) {
   const hole = getHole();
 
-  // 1. PHOTOREALISTIC AERIAL DRONE TACTICS CAMERA (FULL-BLEED EDGE-TO-EDGE BROADCAST ANGLE!)
-  if (camMode === "drone") {
+  // 1. PHOTOREALISTIC AERIAL DRONE CAMERA (HOME TACTICS & IN-GAME SCOUT MODE!)
+  if (camMode === "drone" || camMode === "scout") {
     const midX = (hole.tee.x + hole.greenCenter.x) * 0.5;
     const midZ = (hole.tee.z + hole.greenCenter.z) * 0.5;
     const midY = sampleTerrain(hole, midX, midZ).y;
@@ -1157,7 +1161,7 @@ function snapCamera(immediate = false) {
 // ON-CANVAS INTERACTION (ORBIT · TARGET DRAG · UNIVERSAL WHEEL & 2-FINGER PINCH ZOOM!)
 // ============================================================================
 function adjustCameraZoom(factor) {
-  if (camMode === "drone" || camMode === "green") {
+  if (camMode === "drone" || camMode === "green" || camMode === "scout") {
     droneZoomScale = THREE.MathUtils.clamp(droneZoomScale * factor, 0.45, 1.65);
   } else if (camMode === "sling" || camMode === "aim") {
     playZoomScale = THREE.MathUtils.clamp(playZoomScale * factor, 0.52, 1.85);
@@ -1205,7 +1209,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   lastPtrX = e.clientX;
   lastPtrY = e.clientY;
 
-  if (camMode === "drone" || camMode === "green") {
+  if (camMode === "drone" || camMode === "green" || camMode === "scout") {
     droneOrbitOffset = THREE.MathUtils.clamp(droneOrbitOffset - dx * 0.005, -1.25, 1.25);
     droneZoomScale = THREE.MathUtils.clamp(droneZoomScale + dy * 0.0022, 0.45, 1.65);
     return;
@@ -1507,14 +1511,16 @@ function renderHUD() {
   document.getElementById("lbl-enter-play").textContent = lang === "th" ? "ออกรอบตี" : "TAKE SHOT";
 
   // Play Mode Compact HUD
+  document.getElementById("lbl-exit-course").textContent = lang === "th" ? "ออกจากสนาม" : "Exit Course";
   document.getElementById("play-hole-code").textContent = hole.id;
   document.getElementById("play-hole-meta").textContent = `PAR ${hole.par} · ${hole.blue}y`;
   document.getElementById("hud-stroke").textContent = String(strokesOnHole + (isHoledOut ? 0 : 1));
   document.getElementById("hud-lie").textContent = surf === "semilow" ? "ROUGH" : surf.toUpperCase();
   document.getElementById("play-wind-val").textContent = windMph.toFixed(1);
   document.getElementById("play-wind-arrow").style.transform = `rotate(${windAngleDeg}deg)`;
-  document.getElementById("lbl-aim-orb").textContent = camMode === "aim" ? "Sling" : "Aim";
+  document.getElementById("lbl-aim-orb").textContent = camMode === "aim" ? (lang === "th" ? "กลับไปตี" : "Sling") : "Aim";
   document.getElementById("lbl-back-drone").textContent = lang === "th" ? "มุมโดรน" : "Drone";
+  document.getElementById("btn-take-shot").textContent = lang === "th" ? "กลับไปตี" : "BACK TO SHOT";
   document.getElementById("play-club-svg").innerHTML = clubSvg;
   document.getElementById("play-club-name").textContent = club.name;
   const pinDistM = physics.getDistanceToPinM(hole);
@@ -2247,13 +2253,24 @@ document.getElementById("nav-tactics").addEventListener("click", goToMainHome);
 document.getElementById("nav-score").addEventListener("click", openShareModal);
 
 document.getElementById("btn-enter-play").addEventListener("click", () => setMode("sling"));
-document.getElementById("btn-back-drone").addEventListener("click", () => setMode("drone"));
+document.getElementById("btn-exit-course").addEventListener("click", () => {
+  if (physics.state !== "idle") {
+    const hole = getHole();
+    const safe = physics.lastSafePos || hole.tee;
+    physics.placeBall(hole, safe.x, safe.z);
+    syncBallVisual();
+  }
+  document.getElementById("holed-bar").classList.add("is-hidden");
+  hideCallout();
+  setMode("drone");
+});
+document.getElementById("btn-back-drone").addEventListener("click", () => setMode(camMode === "scout" ? "sling" : "scout"));
 document.getElementById("btn-take-shot").addEventListener("click", () => setMode("sling"));
 document.getElementById("btn-cam-toggle").addEventListener("click", () => setMode(camMode === "aim" ? "sling" : "aim"));
 
 document.getElementById("btn-prev-hole").addEventListener("click", () => loadHole(currentHoleIdx - 1, "drone"));
 document.getElementById("btn-next-hole-dock").addEventListener("click", () => loadHole(currentHoleIdx + 1, "drone"));
-document.getElementById("btn-next-hole").addEventListener("click", () => loadHole(currentHoleIdx + 1, "drone"));
+document.getElementById("btn-next-hole").addEventListener("click", () => loadHole(currentHoleIdx + 1, "sling"));
 document.getElementById("btn-retry").addEventListener("click", () => loadHole(currentHoleIdx, "sling"));
 
 document.getElementById("btn-zoom-in").addEventListener("click", () => adjustCameraZoom(0.84));

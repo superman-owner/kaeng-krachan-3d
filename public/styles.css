@@ -74,6 +74,7 @@ button, input, a { font-family: inherit; }
   transition: opacity 0.35s ease;
 }
 body[data-mode="sling"] .sp-edge-vignette,
+body[data-mode="scout"] .sp-edge-vignette,
 body[data-mode="flight"] .sp-edge-vignette { opacity: 0.22; }
 
 /* LOADING SPLASH */
@@ -253,14 +254,16 @@ body[data-mode="flight"] .sp-edge-vignette { opacity: 0.22; }
 .sp-left-rail { left: 18px; }
 .sp-right-rail { right: 18px; }
 
-/* Tuck side telemetry cleanly away in Play / Flight / Aim mode so 3D shot is unobstructed! */
+/* Tuck side telemetry cleanly away in Play / Scout / Flight / Aim mode so 3D game is unobstructed! */
 body[data-mode="sling"] .sp-left-rail,
 body[data-mode="aim"] .sp-left-rail,
+body[data-mode="scout"] .sp-left-rail,
 body[data-mode="flight"] .sp-left-rail {
   transform: translateX(-310px); opacity: 0; pointer-events: none;
 }
 body[data-mode="sling"] .sp-right-rail,
 body[data-mode="aim"] .sp-right-rail,
+body[data-mode="scout"] .sp-right-rail,
 body[data-mode="flight"] .sp-right-rail {
   transform: translateX(310px); opacity: 0; pointer-events: none;
 }
@@ -548,6 +551,7 @@ body[data-mode="flight"] .sp-right-rail {
 }
 body[data-mode="sling"] .sp-bottom-dock,
 body[data-mode="aim"] .sp-bottom-dock,
+body[data-mode="scout"] .sp-bottom-dock,
 body[data-mode="flight"] .sp-bottom-dock {
   transform: translate(-50%, 110px); opacity: 0; pointer-events: none;
 }
@@ -634,20 +638,25 @@ body[data-mode="flight"] .sp-bottom-dock {
 }
 body[data-mode="sling"] .sp-play-tl,
 body[data-mode="aim"] .sp-play-tl,
+body[data-mode="scout"] .sp-play-tl,
 body[data-mode="flight"] .sp-play-tl,
 body[data-mode="sling"] .sp-play-bl,
 body[data-mode="aim"] .sp-play-bl,
+body[data-mode="scout"] .sp-play-bl,
 body[data-mode="sling"] .sp-play-br,
-body[data-mode="aim"] .sp-play-br {
+body[data-mode="aim"] .sp-play-br,
+body[data-mode="scout"] .sp-play-br {
   opacity: 1; pointer-events: auto;
 }
 
-/* Hide top-center nav bar & brand during Play / Aim / Flight so flagstick, cup & bullseye are NEVER blocked! */
+/* Hide top-center nav bar & brand during active Play / Aim / Scout / Flight so flagstick, cup & bullseye are NEVER blocked! */
 body[data-mode="sling"] .sp-brand,
 body[data-mode="aim"] .sp-brand,
+body[data-mode="scout"] .sp-brand,
 body[data-mode="flight"] .sp-brand,
 body[data-mode="sling"] .sp-nav-capsule,
 body[data-mode="aim"] .sp-nav-capsule,
+body[data-mode="scout"] .sp-nav-capsule,
 body[data-mode="flight"] .sp-nav-capsule {
   opacity: 0; pointer-events: none; transform: translateY(-18px);
 }
@@ -656,11 +665,29 @@ body[data-mode="flight"] .sp-nav-capsule {
 }
 body[data-mode="sling"] .sp-topbar,
 body[data-mode="aim"] .sp-topbar,
+body[data-mode="scout"] .sp-topbar,
 body[data-mode="flight"] .sp-topbar {
   justify-content: flex-end;
 }
 
-.sp-play-tl { top: max(12px, env(safe-area-inset-top)); left: 16px; }
+.sp-play-tl {
+  top: max(12px, env(safe-area-inset-top)); left: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.sp-exit-pill {
+  height: 44px; padding: 0 13px; border-radius: var(--radius-pill);
+  background: var(--glass-bg-strong); border: none;
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--glass-shadow);
+  color: var(--text-pri); font-size: 12px; font-weight: 500;
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  white-space: nowrap; transition: background 0.16s ease, color 0.16s ease;
+}
+.sp-exit-pill svg {
+  width: 14px; height: 14px; stroke: currentColor; fill: none;
+  stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+}
+.sp-exit-pill:hover { background: rgba(255, 77, 103, 0.24); color: #ffd4db; }
 .sp-play-chip {
   display: inline-flex; align-items: center; gap: 10px;
   padding: 6px 12px 6px 7px; border-radius: var(--radius-pill);
@@ -1305,6 +1332,7 @@ body[data-mode="flight"] .sp-topbar {
   .sp-mobile-strip > * { pointer-events: auto; }
   body[data-mode="sling"] .sp-mobile-strip,
   body[data-mode="aim"] .sp-mobile-strip,
+  body[data-mode="scout"] .sp-mobile-strip,
   body[data-mode="flight"] .sp-mobile-strip { opacity: 0; pointer-events: none; }
 
   .sp-ms-pill {
@@ -1366,12 +1394,18 @@ body[data-mode="flight"] .sp-topbar {
   .sp-arc-badge { width: 30px; height: 34px; }
   .sp-arc-badge strong { font-size: 15px; }
 
-  .sp-play-tl { top: max(10px, env(safe-area-inset-top)); left: 10px; }
+  .sp-play-tl {
+    top: max(10px, env(safe-area-inset-top)); left: 10px;
+    flex-direction: column; align-items: flex-start; gap: 6px;
+  }
+  .sp-exit-pill { height: 34px; padding: 0 11px; font-size: 11px; }
   body[data-mode="sling"] .sp-brand,
   body[data-mode="aim"] .sp-brand,
+  body[data-mode="scout"] .sp-brand,
   body[data-mode="flight"] .sp-brand,
   body[data-mode="sling"] .sp-nav-capsule,
   body[data-mode="aim"] .sp-nav-capsule,
+  body[data-mode="scout"] .sp-nav-capsule,
   body[data-mode="flight"] .sp-nav-capsule { display: none; }
   .sp-play-chip { padding: 5px 10px 5px 6px; gap: 7px; }
   .sp-pc-badge { width: 28px; height: 28px; font-size: 11.5px; }
