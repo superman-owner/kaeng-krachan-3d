@@ -2879,10 +2879,6 @@ document.getElementById("btn-close-event").addEventListener("click", closeEventM
 document.getElementById("event-modal").addEventListener("click", (e) => {
   if (e.target === e.currentTarget) closeEventModal();
 });
-document.getElementById("btn-ev-to-scorecard").addEventListener("click", () => {
-  closeEventModal();
-  openOlympicModal();
-});
 document.querySelectorAll("[data-evtab]").forEach((btn) => {
   btn.addEventListener("click", () => {
     eventFilterTab = btn.dataset.evtab;
@@ -3922,7 +3918,9 @@ function renderEventModal() {
   document.getElementById("ev-tab-all").textContent = isTh ? "ทั้งหมด" : "All";
   document.getElementById("ev-tab-tourn").textContent = isTh ? "ทัวร์นาเมนต์" : "Tournaments";
   document.getElementById("ev-tab-promo").textContent = isTh ? "โปรโมชั่น" : "Promotions";
-  document.getElementById("btn-ev-to-scorecard").textContent = isTh ? "ใบสกอร์ 27 หลุม" : "27H Scorecard";
+  document.getElementById("ev-foot-note").textContent = isTh
+    ? CLUB_INFO.rateDisclaimerTh
+    : CLUB_INFO.rateDisclaimerEn;
   document.getElementById("btn-ev-call").textContent = isTh
     ? `โทรจอง ${CLUB_INFO.phone}`
     : `Call ${CLUB_INFO.phone}`;
@@ -3936,22 +3934,20 @@ function renderEventModal() {
     ? (isTh
         ? `สถิติ 3D ของคุณบน C3: <strong>${c3Best.strokes} (${formatToPar(c3Best.strokes - 5)})</strong>`
         : `Your 3D Best on C3: <strong>${c3Best.strokes} (${formatToPar(c3Best.strokes - 5)})</strong>`)
-    : (isTh
-        ? "ลองซ้อมตีหลุมซิกเนเจอร์ Par 5 (538y) ก่อนลงสนามจริง"
-        : "Practice the signature Par 5 (538y) before playing on-site");
+    : "";
 
   const items = [
     {
       cat: "tournament",
       hero: true,
-      meta: isTh ? "ทัวร์นาเมนต์ประจำปี" : "ANNUAL TOURNAMENT",
-      date: isTh ? "ส.ค. – ก.ย. · หัวหิน–ชะอำ" : "Aug – Sep · Hua Hin Festival",
+      meta: isTh ? "ทัวร์นาเมนต์ประจำปี" : "Annual Tournament",
+      date: isTh ? "ส.ค. – ก.ย. · หัวหิน–ชะอำ" : "Aug – Sep · Hua Hin",
       title: isTh ? "Hua Hin & Cha-Am Golf Festival · แก่งกระจาน" : "Hua Hin & Cha-Am Golf Festival · Kaeng Krachan",
-      price: isTh ? "~฿2,026 <small>/ ท่าน (อ้างอิงทัวร์นาเมนต์*)</small>" : "~฿2,026 <small>/ player (festival ref*)</small>",
+      price: isTh ? "~฿2,026 <small>/ ท่าน (อ้างอิงทัวร์นาเมนต์)</small>" : "~฿2,026 <small>/ player (festival ref)</small>",
       desc: isTh
-        ? "รายการแข่งขันประจำเทศกาลกอล์ฟโซนหัวหิน–ชะอำ บนคอร์สภูเขา Jack Nicklaus และคอร์สทะเลสาบ รวมกรีนฟี แคดดี้ และงานเลี้ยงรางวัล*"
-        : "Regional tournament stop across the Jack Nicklaus Mountain and Lake loops — includes tournament green fee, caddie, and prize dinner.*",
-      priLabel: isTh ? "ซ้อมหลุม C3 ก่อนแข่ง →" : "Practice Hole C3 →",
+        ? "รอบแข่งขันประจำเทศกาลกอล์ฟโซนหัวหิน–ชะอำ บนคอร์สภูเขา Jack Nicklaus และทะเลสาบ รวมกรีนฟี แคดดี้ และงานเลี้ยงรางวัล"
+        : "Regional festival stop across the Jack Nicklaus Mountain and Lake loops with green fee, caddie, and prize dinner.",
+      priLabel: isTh ? "ซ้อมหลุม C3 ก่อนแข่ง" : "Practice Hole C3",
       priAction: "play-c3",
       secLabel: isTh ? "สอบถาม / จองรอบ" : "Book / Inquire",
       secAction: "book",
@@ -3959,13 +3955,13 @@ function renderEventModal() {
     {
       cat: "promo",
       hero: false,
-      meta: isTh ? "โปรโมชั่นกรีนฟี" : "GREEN FEE PACKAGE",
-      date: isTh ? "จันทร์ – ศุกร์ / วันหยุด" : "Weekday / Weekend",
+      meta: isTh ? "โปรโมชั่นกรีนฟี" : "Green Fee",
+      date: isTh ? "วันธรรมดา / วันหยุด" : "Weekday / Weekend",
       title: isTh ? "แพ็กเกจออกรอบครบจบ All-In (18 หลุม)" : "All-Inclusive 18-Hole Green Fee",
-      price: isTh ? "เริ่ม ~฿1,199 <small>วันธรรมดา · วันหยุด ~฿1,399+*</small>" : "From ~฿1,199 <small>Weekday · Weekend ~฿1,399+*</small>",
+      price: isTh ? "เริ่ม ~฿1,199 <small>วันธรรมดา · วันหยุด ~฿1,399+</small>" : "From ~฿1,199 <small>Weekday · Weekend ~฿1,399+</small>",
       desc: isTh
-        ? "รวมกรีนฟี 18 หลุม แคดดี้ และรถกอล์ฟนั่งร่วม สัมผัสวิวหุบเขาและอ่างเก็บน้ำขอบอุทยานแห่งชาติแก่งกระจาน"
-        : "All-in rate covering 18-hole green fee, caddie, and shared golf cart along the edge of Kaeng Krachan National Park.",
+        ? "รวมกรีนฟี 18 หลุม แคดดี้ และรถกอล์ฟนั่งร่วม วิวหุบเขาและอ่างเก็บน้ำขอบอุทยานแห่งชาติแก่งกระจาน"
+        : "Includes 18-hole green fee, caddie, and shared golf cart along Kaeng Krachan National Park.",
       priLabel: isTh ? "จองออกรอบสนามจริง" : "Book Tee Time",
       priAction: "book",
       secLabel: isTh ? "ส่องคอร์สทะเลสาบ A" : "Preview Lake A",
@@ -3974,41 +3970,42 @@ function renderEventModal() {
     {
       cat: "promo",
       hero: false,
-      meta: isTh ? "STAY & PLAY · ก๊วน & องค์กร" : "STAY & PLAY · GROUP OUTING",
-      date: isTh ? "ห่างหัวหิน 45 นาที" : "45 Min from Hua Hin",
-      title: isTh ? "Stay & Play พักรีสอร์ท + ออกรอบ 27 หลุม" : "Resort Stay & Play · Full 27 Holes",
+      meta: isTh ? "Stay & Play · ก๊วนและองค์กร" : "Stay & Play · Groups",
+      date: isTh ? "ห่างหัวหิน 45 นาที" : "45 min from Hua Hin",
+      title: isTh ? "พักรีสอร์ท + ออกรอบครบ 27 หลุม" : "Resort Stay & Play · Full 27 Holes",
       price: "",
       desc: isTh
-        ? "แพ็กเกจที่พักพร้อมออกรอบครบ 3 คอร์ส (Mountain C · Lake A · Valley B) รองรับจัดทริปก๊วนเพื่อนและกอล์ฟเอ้าท์ติ้งบริษัท"
-        : "Overnight resort package across all 3 championship loops (Mountain C · Lake A · Valley B) tailored for friend trips and corporate outings.",
+        ? "ออกรอบครบ 3 คอร์ส (Mountain C · Lake A · Valley B) รองรับทริปก๊วนเพื่อนและกอล์ฟเอ้าท์ติ้งบริษัท"
+        : "Play all 3 loops (Mountain C · Lake A · Valley B) for weekend friend trips and corporate outings.",
       priLabel: isTh ? "เช็กแพ็กเกจกับสนาม" : "Check Package",
       priAction: "book",
-      secLabel: isTh ? "เปิดผัง 27 หลุม" : "Open 27H Map",
+      secLabel: isTh ? "เปิดผัง 27 หลุม" : "27H Map",
       secAction: "map",
     },
     {
       cat: "tournament",
       hero: false,
-      meta: isTh ? "3D COURSE CHALLENGE" : "3D COURSE CHALLENGE",
+      meta: isTh ? "ชาเลนจ์ 3D ซิกเนเจอร์" : "3D Signature Challenge",
       date: isTh ? "หลุม C3 · Par 5 · HCP 1" : "Hole C3 · Par 5 · HCP 1",
-      title: isTh ? "ท้าพิชิตหลุมซิกเนเจอร์ Jack Nicklaus (C3)" : "Jack Nicklaus Signature Hole C3 Challenge",
+      title: isTh ? "พิชิตหลุมซิกเนเจอร์ Jack Nicklaus (C3)" : "Jack Nicklaus Signature Hole C3",
       price: "",
       desc: isTh
-        ? "ซ้อมวางแผนลมจริงและทำ Birdie บนหลุมที่ยากที่สุดของสนาม (538 หลา) แล้วส่งลิงก์ชวนเพื่อนมาดวลก่อนออกรอบจริง"
-        : "Dial in live crosswind and birdie the club's #1 handicap 538-yard Par 5, then share a live challenge link with your group.",
+        ? "ซ้อมอ่านลมจริงบนหลุมที่ยากที่สุดของสนาม (538 หลา) แล้วชวนเพื่อนดวลออนไลน์ก่อนไปออกรอบจริง"
+        : "Dial in live wind on the club's #1 handicap 538-yard Par 5 and challenge your group online.",
       liveStat: c3StatHtml,
-      priLabel: isTh ? "ลงตีหลุม C3 ทันที" : "Play Hole C3 Now",
+      priLabel: isTh ? "ลงตีหลุม C3" : "Play Hole C3",
       priAction: "play-c3",
-      secLabel: isTh ? "ชวนเพื่อนดวลออนไลน์" : "Play With Friends",
+      secLabel: isTh ? "ชวนเพื่อนดวลออนไลน์" : "Play Online",
       secAction: "mp",
     },
   ];
 
   const visible = eventFilterTab === "all" ? items : items.filter((it) => it.cat === eventFilterTab);
   const listEl = document.getElementById("event-list");
-  listEl.innerHTML = `
-    ${visible.map((it) => `
-      <article class="ev-card ${it.hero ? "is-hero" : ""}">
+  listEl.innerHTML = visible.map((it, idx) => {
+    const isFeatured = it.hero || (eventFilterTab !== "all" && idx === 0);
+    return `
+      <article class="${isFeatured ? "ev-hero-card" : "ev-row"}">
         <div class="ev-card-top">
           <span class="ev-meta ${it.cat === "promo" ? "is-promo" : ""}">${it.meta}</span>
           <span class="ev-date">${it.date}</span>
@@ -4018,13 +4015,12 @@ function renderEventModal() {
         <p class="ev-desc">${it.desc}</p>
         ${it.liveStat ? `<div class="ev-live-stat">${it.liveStat}</div>` : ""}
         <div class="ev-actions">
-          <button type="button" class="ev-btn-pri" data-evact="${it.priAction}">${it.priLabel}</button>
-          <button type="button" class="ev-btn-sec" data-evact="${it.secAction}">${it.secLabel}</button>
+          <button type="button" class="${isFeatured ? "ev-btn-pri" : "ev-btn-sec"}" data-evact="${it.priAction}">${it.priLabel}</button>
+          <button type="button" class="${isFeatured ? "ev-btn-sec" : "ev-btn-link"}" data-evact="${it.secAction}">${it.secLabel}</button>
         </div>
       </article>
-    `).join("")}
-    <p class="ev-footnote">${isTh ? CLUB_INFO.rateDisclaimerTh : CLUB_INFO.rateDisclaimerEn}</p>
-  `;
+    `;
+  }).join("");
 
   listEl.querySelectorAll("[data-evact]").forEach((btn) => {
     btn.addEventListener("click", () => {
