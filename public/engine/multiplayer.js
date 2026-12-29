@@ -19,6 +19,8 @@ export function buildRoomInviteUrl(roomCode) {
   const url = new URL(window.location.href);
   url.search = "";
   url.searchParams.set("room", roomCode);
+  // Tells LINE iOS/Android in-app browser to launch directly in full-screen Safari/Chrome (no swipe-down sheet!)
+  url.searchParams.set("openExternalBrowser", "1");
   return url.toString();
 }
 

@@ -9,20 +9,20 @@ import {
 import { OVERWORLD_HOLE_SHAPES } from "./data/overworldShapes.js?v=20261229d";
 import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261229mp26";
 import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed, createGolfBallMaps, createSoftShadowTexture } from "./engine/physics.js?v=20261229mp26";
-import { GolfClashSling } from "./engine/sling.js?v=20261229d";
+import { GolfClashSling } from "./engine/sling.js?v=20261229mp28";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
   formatToPar,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261229d";
+} from "./engine/sharecard.js?v=20261229mp28";
 import {
   MultiplayerClient,
   RemoteGolfers3D,
   buildRoomInviteUrl,
   parseRoomFromUrl,
-} from "./engine/multiplayer.js?v=20261229mp26";
+} from "./engine/multiplayer.js?v=20261229mp28";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -1643,6 +1643,10 @@ const stopCanvasDrag = (e) => {
 };
 renderer.domElement.addEventListener("pointerup", stopCanvasDrag);
 renderer.domElement.addEventListener("pointercancel", stopCanvasDrag);
+// Block iOS Safari / LINE WKWebView pull-to-refresh & sheet drag-down on 3D canvas gestures
+renderer.domElement.addEventListener("touchmove", (e) => {
+  e.preventDefault();
+}, { passive: false });
 
 renderer.domElement.addEventListener("wheel", (e) => {
   if (camMode === "flight") return;

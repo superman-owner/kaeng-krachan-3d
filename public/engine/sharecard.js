@@ -21,6 +21,7 @@ export function buildChallengeUrl(playerName, holeId, totalToPar) {
   url.searchParams.set("hole", holeId);
   url.searchParams.set("challenger", (playerName || "Golfer").trim().slice(0, 20));
   url.searchParams.set("score", String(totalToPar));
+  url.searchParams.set("openExternalBrowser", "1");
   return url.toString();
 }
 

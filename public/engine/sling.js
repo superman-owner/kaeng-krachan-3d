@@ -28,6 +28,7 @@ export class GolfClashSling {
 
     this.dragging = false;
     this.pointerId = null;
+    this.touchId = null;
     this.ballX = this.cx;
     this.ballY = this.restY;
     this.powerRatio = 0;
@@ -61,6 +62,7 @@ export class GolfClashSling {
   reset() {
     this.dragging = false;
     this.pointerId = null;
+    this.touchId = null;
     this.ballX = this.cx;
     this.ballY = this.restY;
     this.powerRatio = 0;
@@ -77,76 +79,145 @@ export class GolfClashSling {
     };
   }
 
+  _isHitHandle(pt) {
+    const dist = Math.hypot(pt.x - this.cx, pt.y - this.restY);
+    return dist <= 76 || (pt.y >= this.restY - 30 && pt.y <= this.fullPowerY + 52 && Math.abs(pt.x - this.cx) <= 86);
+  }
+
+  _beginDrag(pt) {
+    this.dragging = true;
+    this.needlePos = -0.32;
+    this.needleDir = 1;
+    this.updateDragPoint(pt);
+  }
+
+  _finishDrag() {
+    this.dragging = false;
+    this.pointerId = null;
+    this.touchId = null;
+
+    if (this.powerRatio < 0.16) {
+      this.reset();
+      this.cb.onCancel?.();
+      return;
+    }
+
+    const absErr = Math.abs(this.needlePos);
+    let isPerfect = false;
+    let tag = "good";
+    let effectiveErr = this.needlePos;
+
+    if (absErr <= 0.125) {
+      isPerfect = true;
+      tag = "perfect";
+      effectiveErr = 0;
+      this.burstFlash = 1.0;
+    } else if (absErr <= 0.38) {
+      tag = this.needlePos < 0 ? "greatLeft" : "greatRight";
+    }
+
+    const aimOffsetRad = this.isPutter
+      ? -this.curlRatio * 0.62
+      : -this.curlRatio * 0.16;
+
+    const payload = {
+      power: this.powerRatio,
+      curl: this.isPutter ? 0 : this.curlRatio,
+      aimOffsetRad,
+      needleErr: effectiveErr,
+      tag,
+      isPerfect,
+    };
+    this.reset();
+    this.cb.onRelease?.(payload);
+  }
+
   bindEvents() {
-    this.canvas.addEventListener("pointerdown", (e) => {
+    // 1. Native non-passive Touch Events for iOS Safari / LINE WKWebView (blocks pull-to-refresh & sheet pull-down!)
+    const findTouch = (list, id) => {
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].identifier === id) return list[i];
+      }
+      return null;
+    };
+
+    this.canvas.addEventListener("touchstart", (e) => {
       if (!this.enabled) return;
-      const pt = this.getLocalPt(e);
-      const dist = Math.hypot(pt.x - this.cx, pt.y - this.restY);
-      if (dist <= 72 || (pt.y >= this.restY - 28 && pt.y <= this.fullPowerY + 46 && Math.abs(pt.x - this.cx) <= 82)) {
+      const t = e.changedTouches[0];
+      if (!t) return;
+      const pt = this.getLocalPt(t);
+      if (this._isHitHandle(pt)) {
         e.preventDefault();
         e.stopPropagation();
-        this.dragging = true;
+        this.touchId = t.identifier;
+        this._beginDrag(pt);
+      }
+    }, { passive: false });
+
+    const onTouchMove = (e) => {
+      if (this.enabled && e.target === this.canvas) e.preventDefault();
+      if (!this.dragging || this.touchId === null) return;
+      const t = findTouch(e.touches, this.touchId) || findTouch(e.changedTouches, this.touchId);
+      if (!t) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.updateDragPoint(this.getLocalPt(t));
+    };
+
+    const onTouchEnd = (e) => {
+      if (!this.dragging || this.touchId === null) return;
+      const t = findTouch(e.changedTouches, this.touchId);
+      if (!t) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this._finishDrag();
+    };
+
+    const onTouchCancel = (e) => {
+      if (!this.dragging || this.touchId === null) return;
+      if (!findTouch(e.changedTouches, this.touchId)) return;
+      this.reset();
+      this.cb.onCancel?.();
+    };
+
+    this.canvas.addEventListener("touchmove", onTouchMove, { passive: false });
+    this.canvas.addEventListener("touchend", onTouchEnd, { passive: false });
+    this.canvas.addEventListener("touchcancel", onTouchCancel, { passive: false });
+    // Keep tracking & blocking iOS native sheet drag even if thumb slides past canvas bottom edge!
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("touchend", onTouchEnd, { passive: false });
+    window.addEventListener("touchcancel", onTouchCancel, { passive: false });
+
+    // 2. Pointer Events for Desktop Mouse / Pen / Trackpad (skip touch so zero double-handling!)
+    this.canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch" || !this.enabled) return;
+      const pt = this.getLocalPt(e);
+      if (this._isHitHandle(pt)) {
+        e.preventDefault();
+        e.stopPropagation();
         this.pointerId = e.pointerId;
-        this.needlePos = -0.32;
-        this.needleDir = 1;
         this.canvas.setPointerCapture?.(e.pointerId);
-        this.updateDragPoint(pt);
+        this._beginDrag(pt);
       }
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
-      if (!this.dragging || e.pointerId !== this.pointerId) return;
+      if (e.pointerType === "touch" || !this.dragging || e.pointerId !== this.pointerId) return;
       e.preventDefault();
       e.stopPropagation();
       this.updateDragPoint(this.getLocalPt(e));
     });
 
     const onRelease = (e) => {
-      if (!this.dragging || e.pointerId !== this.pointerId) return;
+      if (e.pointerType === "touch" || !this.dragging || e.pointerId !== this.pointerId) return;
       e.preventDefault();
       e.stopPropagation();
-      this.dragging = false;
-      this.pointerId = null;
-
-      if (this.powerRatio < 0.16) {
-        this.reset();
-        this.cb.onCancel?.();
-        return;
-      }
-
-      const absErr = Math.abs(this.needlePos);
-      let isPerfect = false;
-      let tag = "good";
-      let effectiveErr = this.needlePos;
-
-      if (absErr <= 0.125) {
-        isPerfect = true;
-        tag = "perfect";
-        effectiveErr = 0;
-        this.burstFlash = 1.0;
-      } else if (absErr <= 0.38) {
-        tag = this.needlePos < 0 ? "greatLeft" : "greatRight";
-      }
-
-      const aimOffsetRad = this.isPutter
-        ? -this.curlRatio * 0.62
-        : -this.curlRatio * 0.16;
-
-      const payload = {
-        power: this.powerRatio,
-        curl: this.isPutter ? 0 : this.curlRatio,
-        aimOffsetRad,
-        needleErr: effectiveErr,
-        tag,
-        isPerfect,
-      };
-      this.reset();
-      this.cb.onRelease?.(payload);
+      this._finishDrag();
     };
 
     this.canvas.addEventListener("pointerup", onRelease);
-    this.canvas.addEventListener("pointercancel", () => {
-      if (!this.dragging) return;
+    this.canvas.addEventListener("pointercancel", (e) => {
+      if (e.pointerType === "touch" || !this.dragging) return;
       this.reset();
       this.cb.onCancel?.();
     });
