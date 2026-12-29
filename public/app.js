@@ -2855,18 +2855,12 @@ function showMpToast(text, colorHex = "#D2FA28", ms = 3200) {
 }
 
 function setMpStatus(text, isOk = false) {
-  const el = document.getElementById("mp-status-msg");
-  const syncRow = document.getElementById("mp-srv-refresh-row");
   if (!text) {
-    el.classList.add("is-hidden");
-    el.textContent = "";
-    syncRow?.classList.remove("is-hidden");
+    clearTimeout(mpToastTimer);
+    document.getElementById("mp-toast").classList.add("is-hidden");
     return;
   }
-  el.textContent = text;
-  el.classList.toggle("is-ok", Boolean(isOk));
-  el.classList.remove("is-hidden");
-  syncRow?.classList.add("is-hidden");
+  showMpToast(text, isOk ? "#D2FA28" : "#FF5E8A", 2600);
 }
 
 function getMpErrorMessage(err) {
@@ -3023,7 +3017,6 @@ function renderMultiplayerUI() {
   document.getElementById("lbl-mp-col-room").textContent = isTh ? "ห้อง / คอร์ส" : "Room / Course";
   document.getElementById("lbl-mp-col-players").textContent = isTh ? "ผู้เล่น" : "#/#";
   document.getElementById("lbl-mp-col-status").textContent = isTh ? "สถานะ" : "Status";
-  document.getElementById("lbl-mp-auto-sync").textContent = isTh ? "อัปเดตรายการห้องสดอัตโนมัติ" : "Auto-refreshing live rooms";
   document.getElementById("btn-mp-join").textContent = isTh ? "เข้าด้วยรหัส" : "Join Code";
   document.getElementById("lbl-mp-host-title").textContent = isTh ? "สร้างห้องใหม่" : "Host A Room";
   document.getElementById("lbl-mp-name").textContent = isTh ? "เล่นในชื่อ" : "Playing as";

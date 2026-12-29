@@ -1880,14 +1880,6 @@ body[data-mode="flight"] .sp-mp-lp-cnt { display: none; }
 .sp-mp-srv-empty strong { font-size: 13px; color: var(--text-sec); font-weight: 600; }
 .sp-mp-srv-empty span { font-size: 11.5px; line-height: 1.45; max-width: 260px; }
 
-.sp-mp-sync-foot {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  padding: 7px 14px; font-size: 10.5px; color: var(--text-mut);
-}
-.sp-mp-sync-foot svg {
-  width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2;
-  stroke-linecap: round; stroke-linejoin: round; opacity: 0.7;
-}
 .sp-mp-code-bar {
   position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px;
   padding: 11px 14px 13px;
@@ -2084,11 +2076,6 @@ body[data-mode="flight"] .sp-mp-lp-cnt { display: none; }
 }
 .sp-mp-rr-diff.is-under { color: var(--volt); }
 .sp-btn-danger:hover { background: rgba(255, 77, 103, 0.22); color: #ffd4db; }
-
-.sp-mp-status {
-  background: none; border-radius: 0;
-  color: #ff8aa8; font-size: 11px; font-weight: 500; text-align: center;
-}
 
 /* Quiet Waiting Room Status Dot & Minimal Ghost Slots */
 .sp-mp-wait-pulse {
