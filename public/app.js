@@ -7,8 +7,8 @@ import {
   getCourseHoles,
 } from "./data/holes27.js?v=20261229f";
 import { OVERWORLD_HOLE_SHAPES } from "./data/overworldShapes.js?v=20261229d";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261229d";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229mp17";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261229mp26";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed, createGolfBallMaps, createSoftShadowTexture } from "./engine/physics.js?v=20261229mp26";
 import { GolfClashSling } from "./engine/sling.js?v=20261229d";
 import {
   buildChallengeUrl,
@@ -22,7 +22,7 @@ import {
   RemoteGolfers3D,
   buildRoomInviteUrl,
   parseRoomFromUrl,
-} from "./engine/multiplayer.js?v=20261229mp25";
+} from "./engine/multiplayer.js?v=20261229mp26";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -403,21 +403,31 @@ sunLight.shadow.camera.far = 750;
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
-// 3D Golf Ball + Contact Ground Shadow + Wooden Tee Peg
+// Realistic 332-Dimple Tour Urethane Golf Ball + Soft Contact Shadow + Slim Wooden Tee Peg
+const selfBallMaps = createGolfBallMaps("#1d2c21", { isPeer: false });
 const ballMesh = new THREE.Mesh(
-  new THREE.SphereGeometry(BALL_RADIUS, 20, 16),
-  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.04 })
+  new THREE.SphereGeometry(BALL_RADIUS, 32, 24),
+  new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: selfBallMaps?.map || null,
+    bumpMap: selfBallMaps?.bumpMap || null,
+    bumpScale: 0.022,
+    roughnessMap: selfBallMaps?.roughnessMap || null,
+    roughness: selfBallMaps ? 1.0 : 0.40,
+    metalness: 0.0,
+  })
 );
 ballMesh.castShadow = true;
 ballMesh.renderOrder = 2;
 scene.add(ballMesh);
 
-const ballShadowGeo = new THREE.CircleGeometry(BALL_RADIUS * 1.12, 20);
+const ballShadowGeo = new THREE.CircleGeometry(BALL_RADIUS * 1.48, 22);
 ballShadowGeo.rotateX(-Math.PI * 0.5);
 const ballShadowMat = new THREE.MeshBasicMaterial({
-  color: 0x051008,
+  color: 0x040d06,
+  map: createSoftShadowTexture(),
   transparent: true,
-  opacity: 0.36,
+  opacity: 0.50,
   depthWrite: false,
   polygonOffset: true,
   polygonOffsetFactor: -1,
@@ -427,13 +437,16 @@ ballShadow.renderOrder = 1;
 scene.add(ballShadow);
 
 const teePeg = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.032, 0.014, 0.14, 8),
-  new THREE.MeshStandardMaterial({ color: 0xe6c884, roughness: 0.65 })
+  new THREE.CylinderGeometry(0.017, 0.007, 0.095, 10),
+  new THREE.MeshStandardMaterial({ color: 0xe6c884, roughness: 0.68 })
 );
 scene.add(teePeg);
 
 const upAxis = new THREE.Vector3(0, 1, 0);
-function syncBallVisual() {
+const ballRollAxis = new THREE.Vector3();
+let lastBallVisX = null;
+let lastBallVisZ = null;
+function syncBallVisual(dt = 0.016) {
   if (!activeWorld) return;
   const px = physics.pos.x;
   const pz = physics.pos.z;
@@ -446,27 +459,52 @@ function syncBallVisual() {
     ballMesh.visible = false;
     ballShadow.visible = false;
     teePeg.visible = false;
+    lastBallVisX = null;
+    lastBallVisZ = null;
     return;
   }
 
   teePeg.visible = strokesOnHole === 0 && physics.state === "idle";
   ballMesh.visible = true;
   const rawAlt = Math.max(0, physics.pos.y - (groundY + BALL_RADIUS));
-  // Only scale ball up when genuinely airborne (alt > 0.6m) — keep true 1.0 scale when rolling/resting so it NEVER sinks!
+  // Strict real USGA golf-ball scale on tee/fairway/green; gentle airborne visibility assist only in high flight!
   let visScale = 1.0;
-  if (camMode === "flight" && rawAlt > 0.6) {
+  if (camMode === "flight" && rawAlt > 0.55) {
     const camDist = camera.position.distanceTo(physics.pos);
-    const targetScale = THREE.MathUtils.clamp(1.0 + (camDist - 7.0) * 0.085, 1.0, 2.3);
-    const airBlend = THREE.MathUtils.clamp((rawAlt - 0.6) / 1.8, 0, 1);
+    const targetScale = THREE.MathUtils.clamp(1.0 + (camDist - 6.0) * 0.10, 1.0, 2.65);
+    const airBlend = THREE.MathUtils.clamp((rawAlt - 0.55) / 1.6, 0, 1);
     visScale = 1.0 + (targetScale - 1.0) * airBlend;
   }
   ballMesh.scale.setScalar(visScale);
 
   const visR = BALL_RADIUS * visScale;
-  const teeLift = teePeg.visible ? 0.045 : 0.0;
+  const teeLift = teePeg.visible ? 0.036 : 0.0;
   const supportY = activeWorld.getBallSupportY(px, pz, visR) + teeLift;
   const visY = Math.max(physics.pos.y + teeLift + (visR - BALL_RADIUS), supportY);
   ballMesh.position.set(px, visY, pz);
+
+  // Authentic physical roll rotation (dimples & Tour alignment stripe tumble naturally along velocity!)
+  if (teePeg.visible) {
+    // On the tee, line the Tour sightline cleanly over the top crown pointing down the target fairway!
+    ballMesh.rotation.order = "YXZ";
+    ballMesh.rotation.set(0, -getAimYaw(), Math.PI * 0.5);
+    lastBallVisX = px;
+    lastBallVisZ = pz;
+  } else {
+    if (lastBallVisX !== null && lastBallVisZ !== null) {
+      const dx = px - lastBallVisX;
+      const dz = pz - lastBallVisZ;
+      const moveDist = Math.hypot(dx, dz);
+      if (moveDist > 0.0003 && moveDist < 12) {
+        ballRollAxis.set(dz / moveDist, 0, -dx / moveDist);
+        const isAir = physics.state === "flying" && rawAlt > 0.12;
+        const spinAng = isAir ? -Math.min(dt, 0.05) * 14.0 : (moveDist / BALL_RADIUS);
+        ballMesh.rotateOnWorldAxis(ballRollAxis, spinAng);
+      }
+    }
+    lastBallVisX = px;
+    lastBallVisZ = pz;
+  }
 
   const alt = Math.max(0, visY - supportY);
   ballShadow.visible = alt < 24 && camMode !== "drone" && camMode !== "green";
@@ -475,7 +513,7 @@ function syncBallVisual() {
     ballShadow.position.set(px, groundY + 0.008, pz);
     ballShadow.quaternion.setFromUnitVectors(upAxis, triN);
     ballShadow.scale.setScalar(Math.max(0.45, 1.0 - alt * 0.04));
-    ballShadowMat.opacity = Math.max(0.06, 0.36 - alt * 0.024);
+    ballShadowMat.opacity = Math.max(0.06, 0.50 - alt * 0.026);
   }
 }
 
@@ -795,9 +833,11 @@ function loadHole(idx, targetMode = "drone", opts = {}) {
 
   physics.placeBall(hole, hole.tee.x, hole.tee.z);
   const exactTeeY = activeWorld.getExactMeshY(hole.tee.x, hole.tee.z);
-  teePeg.position.set(hole.tee.x, exactTeeY + 0.025, hole.tee.z);
+  teePeg.position.set(hole.tee.x, exactTeeY + 0.018, hole.tee.z);
   teePeg.visible = true;
-  syncBallVisual();
+  lastBallVisX = null;
+  lastBallVisZ = null;
+  syncBallVisual(0.016);
   tracerGeo.setFromPoints([]);
   updateFlightComet([]);
   placeSmartTarget(hole);
@@ -1384,8 +1424,8 @@ function computeCameraTargets(dt = 0.016) {
     }
     const alt = Math.max(0, ballY - ballGroundY);
     const nearGreen = (distToPin < 30 && physics.hasLanded) || (distToPin < 16);
-    const back = nearGreen ? Math.max(6.8, Math.min(12.2, distToPin * 0.38 + 4.6)) : 9.2 + alt * 0.40;
-    const up = nearGreen ? Math.max(3.4, alt * 0.42 + 4.0) : 3.3 + alt * 0.34;
+    const back = nearGreen ? Math.max(5.4, Math.min(10.6, distToPin * 0.36 + 3.8)) : 8.6 + alt * 0.40;
+    const up = nearGreen ? Math.max(2.9, alt * 0.40 + 3.4) : 3.0 + alt * 0.34;
     const cx = physics.pos.x - flightDir.x * back;
     const cz = physics.pos.z - flightDir.z * back;
     const camGround = sampleTerrain(hole, cx, cz).y;
@@ -1444,9 +1484,9 @@ function computeCameraTargets(dt = 0.016) {
       const isSpecPutting = pSurf === "green" || pDistToPin < 22;
       const pYaw = Math.atan2(hole.pin.x - pPos.x, -(hole.pin.z - pPos.z));
       specFlightDir.set(Math.sin(pYaw), 0, -Math.cos(pYaw)).normalize();
-      const sBack = (isSpecPutting ? Math.min(8.6, Math.max(5.4, pDistToPin * 0.48)) : 10.6) * playZoomScale;
-      const sUp = (isSpecPutting ? 3.25 : 3.2) * Math.pow(playZoomScale, 0.85);
-      const clear = placeClearBehindBallCamera(hole, pPos.x, pY, pPos.z, specFlightDir.x, specFlightDir.z, sBack, sUp, 2.1);
+      const sBack = (isSpecPutting ? Math.min(6.4, Math.max(3.6, pDistToPin * 0.44)) : 8.4) * playZoomScale;
+      const sUp = (isSpecPutting ? 2.4 : 2.55) * Math.pow(playZoomScale, 0.85);
+      const clear = placeClearBehindBallCamera(hole, pPos.x, pY, pPos.z, specFlightDir.x, specFlightDir.z, sBack, sUp, 1.75);
       desiredCamPos.set(clear.cx, clear.cy, clear.cz);
 
       const lookDist = isSpecPutting ? Math.min(pDistToPin + 2.5, 18) : 42;
@@ -1481,9 +1521,9 @@ function computeCameraTargets(dt = 0.016) {
 
   // 6. BEHIND-THE-BALL PLAY / SLING CAMERA (WITH LIVE ZOOM IN / OUT, TREE AVOIDANCE & CLEAN FLAG SIGHTLINE!)
   const isPutting = surf === "green" || distToPin < 22;
-  const back = (isPutting ? Math.min(8.6, Math.max(5.4, distToPin * 0.48)) : 10.4) * playZoomScale;
-  const up = (isPutting ? 3.25 : 3.05) * Math.pow(playZoomScale, 0.85);
-  const clear = placeClearBehindBallCamera(hole, physics.pos.x, ballY, physics.pos.z, dirX, dirZ, back, up, 1.8);
+  const back = (isPutting ? Math.min(6.4, Math.max(3.6, distToPin * 0.44)) : 8.2) * playZoomScale;
+  const up = (isPutting ? 2.35 : 2.55) * Math.pow(playZoomScale, 0.85);
+  const clear = placeClearBehindBallCamera(hole, physics.pos.x, ballY, physics.pos.z, dirX, dirZ, back, up, 1.65);
   desiredCamPos.set(clear.cx, clear.cy, clear.cz);
 
   const lookDist = isPutting ? Math.min(distToPin + 2.5, 18) : 56;
@@ -2830,7 +2870,7 @@ function animate() {
 
   if (camMode === "flight") {
     const ev = physics.step(hole, dt, getWindVecMps(), (kind, pos) => spawnBurst(kind, pos));
-    syncBallVisual();
+    syncBallVisual(dt);
     if (mp?.inRoom) {
       mp.sendBallPosThrottled(hole.id, physics.pos, physics.getDistanceToPinM(hole), "flight");
     }
@@ -2841,7 +2881,7 @@ function animate() {
     }
     if (ev) onBallEvent(ev);
   } else {
-    syncBallVisual();
+    syncBallVisual(dt);
   }
 
   if (typeof remoteGolfers !== "undefined" && remoteGolfers) {

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { CLUBS } from "../data/holes27.js?v=20261229f";
-import { BALL_RADIUS, GolfPhysicsEngine } from "./physics.js?v=20261229mp17";
-import { sampleNormal } from "./terrain.js?v=20261229d";
+import { BALL_RADIUS, GolfPhysicsEngine, createGolfBallMaps, createSoftShadowTexture } from "./physics.js?v=20261229mp26";
+import { sampleNormal } from "./terrain.js?v=20261229mp26";
 
 const YARDS_PER_M = 1.0936133;
 
@@ -417,13 +417,15 @@ export class RemoteGolfers3D {
     this.audio = audio;
     this.onBurst = onBurst;
     this.peers = new Map(); // playerId -> { mesh, ring, trailLine, trailGeo, trailPts, curPos, targetPos, sim, simActive, ... }
-    this._ballGeo = new THREE.SphereGeometry(BALL_RADIUS * 1.18, 18, 14);
-    this._shadowGeo = new THREE.CircleGeometry(BALL_RADIUS * 1.55, 18);
+    this._ballGeo = new THREE.SphereGeometry(BALL_RADIUS, 28, 22);
+    this._shadowGeo = new THREE.CircleGeometry(BALL_RADIUS * 1.48, 22);
     this._shadowGeo.rotateX(-Math.PI / 2);
-    this._ringGeo = new THREE.RingGeometry(0.36, 0.54, 28);
+    this._shadowTex = createSoftShadowTexture();
+    this._ringGeo = new THREE.RingGeometry(0.19, 0.27, 28);
     this._ringGeo.rotateX(-Math.PI / 2);
     this._projVec = new THREE.Vector3();
     this._upAxis = new THREE.Vector3(0, 1, 0);
+    this._rollAxis = new THREE.Vector3();
   }
 
   _ensurePeer(p) {
@@ -434,12 +436,17 @@ export class RemoteGolfers3D {
     }
 
     const col = new THREE.Color(p.colorHex || "#38D9FF");
+    const ballMaps = createGolfBallMaps(p.colorHex || "#38D9FF", { isPeer: true });
     const ballMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
+      map: ballMaps?.map || null,
+      bumpMap: ballMaps?.bumpMap || null,
+      bumpScale: 0.022,
+      roughnessMap: ballMaps?.roughnessMap || null,
+      roughness: ballMaps ? 1.0 : 0.40,
+      metalness: 0.0,
       emissive: col,
-      emissiveIntensity: 0.42,
-      roughness: 0.25,
-      metalness: 0.1,
+      emissiveIntensity: 0.0,
       transparent: true,
       opacity: 1.0,
     });
@@ -450,9 +457,10 @@ export class RemoteGolfers3D {
     this.scene.add(mesh);
 
     const shadowMat = new THREE.MeshBasicMaterial({
-      color: 0x050e07,
+      color: 0x040d06,
+      map: this._shadowTex,
       transparent: true,
-      opacity: 0.38,
+      opacity: 0.48,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -1,
@@ -511,6 +519,8 @@ export class RemoteGolfers3D {
       trailPts: [],
       curPos: new THREE.Vector3(),
       targetPos: new THREE.Vector3(),
+      lastVisX: null,
+      lastVisZ: null,
       hasPos: false,
       sim: null,
       simActive: false,
@@ -781,52 +791,68 @@ export class RemoteGolfers3D {
       const cx = entry.curPos.x;
       const cz = entry.curPos.z;
       const groundY = activeWorld.getExactMeshY(cx, cz);
-      const minBallY = groundY + BALL_RADIUS * 1.18;
-      // Pin resting & rolling peer balls strictly flush to the 3D mesh surface so they NEVER float over downhill valleys!
+      const supportY = activeWorld.getBallSupportY
+        ? activeWorld.getBallSupportY(cx, cz, BALL_RADIUS)
+        : (groundY + BALL_RADIUS);
+      // Pin resting & rolling peer balls strictly flush to the 3D mesh surface so they NEVER float or clip into slopes!
       const isAirborne = entry.simActive
         ? entry.sim.state === "flying"
-        : (p.state === "flight" && entry.curPos.y > minBallY + 0.65);
-      const renderY = isAirborne ? Math.max(entry.curPos.y, minBallY) : minBallY;
+        : (p.state === "flight" && entry.curPos.y > supportY + 0.55);
+      const renderY = isAirborne ? Math.max(entry.curPos.y, supportY) : supportY;
       if (!isAirborne) {
-        entry.curPos.y = minBallY;
-        entry.targetPos.y = minBallY;
+        entry.curPos.y = supportY;
+        entry.targetPos.y = supportY;
       }
 
-      // Match shooter's dynamic airborne ball scale so distant flying peer ball stays crisp & readable!
-      const rawAlt = isAirborne ? Math.max(0, renderY - minBallY) : 0;
+      // Authentic real-size golf ball on turf; smooth scale assist only while airborne far from camera
+      const rawAlt = isAirborne ? Math.max(0, renderY - supportY) : 0;
       let visScale = 1.0;
-      if (isAirborne && rawAlt > 0.6) {
+      if (isAirborne && rawAlt > 0.55) {
         const camDist = camera.position.distanceTo(entry.curPos);
-        const targetScale = THREE.MathUtils.clamp(1.0 + (camDist - 7.0) * 0.08, 1.0, 2.2);
-        const airBlend = THREE.MathUtils.clamp((rawAlt - 0.6) / 1.8, 0, 1);
+        const targetScale = THREE.MathUtils.clamp(1.0 + (camDist - 6.0) * 0.10, 1.0, 2.55);
+        const airBlend = THREE.MathUtils.clamp((rawAlt - 0.55) / 1.6, 0, 1);
         visScale = 1.0 + (targetScale - 1.0) * airBlend;
       }
 
-      // Solid active shooter ball vs translucent Ghost ball for waiting friends on course
-      entry.ballMat.opacity = isGhost ? 0.44 : 1.0;
+      // Physical roll rotation so peer dimples & Tour alignment stripe visibly tumble across the fairway/green
+      if (entry.lastVisX !== null && entry.lastVisZ !== null) {
+        const dx = cx - entry.lastVisX;
+        const dz = cz - entry.lastVisZ;
+        const moveDist = Math.hypot(dx, dz);
+        if (moveDist > 0.0004 && moveDist < 12) {
+          this._rollAxis.set(dz / moveDist, 0, -dx / moveDist);
+          const spinAng = isAirborne ? -clampedDt * 14.0 : (moveDist / BALL_RADIUS);
+          entry.mesh.rotateOnWorldAxis(this._rollAxis, spinAng);
+        }
+      }
+      entry.lastVisX = cx;
+      entry.lastVisZ = cz;
+
+      // Real white dimpled Tour golf ball when active vs translucent cool Ghost ball for resting friends
+      entry.ballMat.opacity = isGhost ? 0.48 : 1.0;
       entry.ballMat.depthWrite = !isGhost;
-      entry.ballMat.emissiveIntensity = isGhost ? 0.62 : 0.42;
+      entry.ballMat.emissiveIntensity = isGhost ? 0.22 : 0.0;
       entry.mesh.scale.setScalar(visScale);
-      entry.mesh.position.set(cx, renderY, cz);
+      entry.mesh.position.set(cx, renderY + (visScale - 1) * BALL_RADIUS, cz);
       entry.mesh.visible = !p.holed;
 
-      // Real terrain-aligned contact shadow directly beneath the peer ball
+      // Soft terrain-aligned contact shadow directly beneath the peer ball
       const triN = activeWorld.getExactMeshNormal(cx, cz);
       entry.shadow.visible = !p.holed && rawAlt < 22;
       if (entry.shadow.visible) {
-        entry.shadow.position.set(cx, groundY + 0.015, cz);
+        entry.shadow.position.set(cx, groundY + 0.010, cz);
         entry.shadow.quaternion.setFromUnitVectors(this._upAxis, triN);
         entry.shadow.scale.setScalar(Math.max(0.45, 1.0 - rawAlt * 0.04));
-        const baseShadowOp = isGhost ? 0.18 : 0.38;
-        entry.shadowMat.opacity = Math.max(0.05, baseShadowOp - rawAlt * 0.024);
+        const baseShadowOp = isGhost ? 0.22 : 0.50;
+        entry.shadowMat.opacity = Math.max(0.05, baseShadowOp - rawAlt * 0.026);
       }
 
-      // Slope-aligned non-sinking ground ring: align to terrain normal + clear all 4 rim points on hills/valleys!
-      entry.ring.visible = !p.holed && rawAlt < 0.6;
+      // Slope-aligned non-sinking ground ring proportional to real golf ball size
+      entry.ring.visible = !p.holed && rawAlt < 0.55;
       if (entry.ring.visible) {
         const ringN = sampleNormal(currentHole, cx, cz);
         const ny = Math.max(0.35, ringN.y);
-        const r = 0.54;
+        const r = 0.27;
         let extraLift = 0;
         const offsets = [[r, 0], [-r, 0], [0, r], [0, -r]];
         for (let i = 0; i < 4; i++) {
@@ -838,8 +864,8 @@ export class RemoteGolfers3D {
           if (diff > extraLift) extraLift = diff;
         }
         entry.ring.quaternion.setFromUnitVectors(this._upAxis, ringN);
-        entry.ring.position.set(cx, groundY + extraLift + 0.055, cz);
-        entry.ringMat.opacity = isGhost ? 0.34 : 0.78;
+        entry.ring.position.set(cx, groundY + extraLift + 0.032, cz);
+        entry.ringMat.opacity = isGhost ? 0.36 : 0.72;
       }
 
       const hasTrail = entry.simActive ? entry.sim.trailPoints.length >= 2 : entry.trailPts.length >= 2;

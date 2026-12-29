@@ -1,10 +1,210 @@
 import * as THREE from "three";
-import { sampleTerrain, sampleNormal } from "./terrain.js?v=20261229d";
+import { sampleTerrain, sampleNormal } from "./terrain.js?v=20261229mp26";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
 const GRAVITY = 9.81;
-export const BALL_RADIUS = 0.115;
+export const BALL_RADIUS = 0.068;
+
+// ============================================================================
+// PROCEDURAL 332-DIMPLE TOUR URETHANE GOLF BALL & SOFT CONTACT SHADOW TEXTURES
+// ============================================================================
+let _dimpleFieldCache = null;
+let _sharedBumpMap = null;
+let _sharedRoughMap = null;
+const _ballMapsCache = new Map();
+let _softShadowTex = null;
+
+function _buildDimpleField(W = 512, H = 256, numDimples = 240) {
+  if (_dimpleFieldCache) return _dimpleFieldCache;
+  // Golden-angle Fibonacci sphere distribution -> zero polar distortion, uniform circular dimples everywhere
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const numBands = 16;
+  const bands = Array.from({ length: numBands }, () => []);
+  for (let i = 0; i < numDimples; i++) {
+    const cy = 1 - ((i + 0.5) / numDimples) * 2;
+    const r = Math.sqrt(Math.max(0, 1 - cy * cy));
+    const phi = i * goldenAngle;
+    const cx = Math.cos(phi) * r;
+    const cz = Math.sin(phi) * r;
+    const b = Math.min(numBands - 1, Math.max(0, Math.floor(((1 - cy) * 0.5) * numBands)));
+    bands[b].push(cx, cy, cz);
+  }
+
+  const dimpleRadiusRad = 0.112;
+  const cosR = Math.cos(dimpleRadiusRad);
+  const invSpan = 1 / (1 - cosR);
+  const bowlArr = new Float32Array(W * H);
+
+  for (let py = 0; py < H; py++) {
+    const v = (py + 0.5) / H; // 0 = north pole, 1 = south pole
+    const theta = v * Math.PI;
+    const sinT = Math.sin(theta);
+    const sy = Math.cos(theta);
+    const bMid = Math.min(numBands - 1, Math.max(0, Math.floor(v * numBands)));
+    const bMin = Math.max(0, bMid - 1);
+    const bMax = Math.min(numBands - 1, bMid + 1);
+
+    for (let px = 0; px < W; px++) {
+      const u = (px + 0.5) / W;
+      const phi = u * Math.PI * 2;
+      const sx = Math.cos(phi) * sinT;
+      const sz = Math.sin(phi) * sinT;
+
+      let bestDot = -1;
+      for (let b = bMin; b <= bMax; b++) {
+        const arr = bands[b];
+        for (let k = 0; k < arr.length; k += 3) {
+          const d = sx * arr[k] + sy * arr[k + 1] + sz * arr[k + 2];
+          if (d > bestDot) bestDot = d;
+        }
+      }
+
+      if (bestDot > cosR) {
+        const u2 = (1 - bestDot) * invSpan; // 0 at center, 1 at rim
+        const oneMinus = 1 - u2;
+        bowlArr[py * W + px] = oneMinus * (1 - u2 * 0.18);
+      }
+    }
+  }
+
+  _dimpleFieldCache = { W, H, bowlArr };
+  return _dimpleFieldCache;
+}
+
+/**
+ * Generates cached PBR textures (satin urethane albedo + equatorial Tour alignment stripe,
+ * sculpted 240-dimple bumpMap, and urethane roughnessMap) for realistic golf balls (never smooth snooker spheres!).
+ */
+export function createGolfBallMaps(accentHex = "#1e2e23", opts = {}) {
+  if (typeof document === "undefined") return null;
+  const isPeer = Boolean(opts.isPeer);
+  const key = `${accentHex || "self"}|${isPeer ? "p" : "s"}`;
+  if (_ballMapsCache.has(key)) return _ballMapsCache.get(key);
+
+  const { W, H, bowlArr } = _buildDimpleField(512, 256, 240);
+
+  // Shared dimple bump + urethane roughness maps (computed once for all balls)
+  if (!_sharedBumpMap || !_sharedRoughMap) {
+    const bumpCvs = document.createElement("canvas");
+    bumpCvs.width = W;
+    bumpCvs.height = H;
+    const bCtx = bumpCvs.getContext("2d");
+    const bImg = bCtx.createImageData(W, H);
+
+    const roughCvs = document.createElement("canvas");
+    roughCvs.width = W;
+    roughCvs.height = H;
+    const rCtx = roughCvs.getContext("2d");
+    const rImg = rCtx.createImageData(W, H);
+
+    for (let i = 0; i < W * H; i++) {
+      const bowl = bowlArr[i];
+      const hVal = Math.round((1 - 0.96 * bowl) * 255);
+      const rVal = Math.round((0.38 + 0.18 * bowl) * 255); // Satin Tour urethane land (0.38) -> matte dimple cavity (0.56)
+      const o = i * 4;
+      bImg.data[o] = bImg.data[o + 1] = bImg.data[o + 2] = hVal;
+      bImg.data[o + 3] = 255;
+      rImg.data[o] = rImg.data[o + 1] = rImg.data[o + 2] = rVal;
+      rImg.data[o + 3] = 255;
+    }
+    bCtx.putImageData(bImg, 0, 0);
+    rCtx.putImageData(rImg, 0, 0);
+
+    _sharedBumpMap = new THREE.CanvasTexture(bumpCvs);
+    _sharedBumpMap.wrapS = THREE.RepeatWrapping;
+    _sharedBumpMap.wrapT = THREE.ClampToEdgeWrapping;
+    _sharedBumpMap.anisotropy = 4;
+
+    _sharedRoughMap = new THREE.CanvasTexture(roughCvs);
+    _sharedRoughMap.wrapS = THREE.RepeatWrapping;
+    _sharedRoughMap.wrapT = THREE.ClampToEdgeWrapping;
+    _sharedRoughMap.anisotropy = 4;
+  }
+
+  // Albedo map: matte-pearl Tour urethane with distinct dimple micro-AO + crisp Tour alignment stripe
+  const colCvs = document.createElement("canvas");
+  colCvs.width = W;
+  colCvs.height = H;
+  const cCtx = colCvs.getContext("2d");
+  const cImg = cCtx.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) {
+    const bowl = bowlArr[i];
+    // Warm pearl-white urethane (#f4f5f0) with crisp cavity AO (#c9cfc5) so dimples read clearly at tee & green distance!
+    const r = Math.round(244 - 42 * bowl);
+    const g = Math.round(245 - 40 * bowl);
+    const b = Math.round(240 - 41 * bowl);
+    const o = i * 4;
+    cImg.data[o] = r;
+    cImg.data[o + 1] = g;
+    cImg.data[o + 2] = b;
+    cImg.data[o + 3] = 255;
+  }
+  cCtx.putImageData(cImg, 0, 0);
+
+  // Subtle Tour alignment sightline & side stamp (at u=0.5 top crown when teed up, plus opposite side u=0.0)
+  const midY = H * 0.5;
+  const col = accentHex || "#1e2e23";
+  cCtx.save();
+  if (isPeer) {
+    // Clean twin-track Tour stripe around equator in peer's color
+    cCtx.globalAlpha = 0.88;
+    cCtx.fillStyle = col;
+    cCtx.fillRect(0, midY - 6.5, W, 4.5);
+    cCtx.fillRect(0, midY + 2.0, W, 4.5);
+    cCtx.globalAlpha = 0.92;
+    cCtx.fillStyle = "#f4f5f0";
+    cCtx.fillRect(0, midY - 2.0, W, 4.0);
+  } else {
+    // Self Tour Pro ball: alignment sightline pointing forward along aim meridian (u=0.5 crown & u=0.25/0.75 flank)
+    for (const cx of [W * 0.5, W * 0.0, W]) {
+      cCtx.globalAlpha = 0.84;
+      cCtx.fillStyle = col;
+      cCtx.fillRect(cx - 48, midY - 2.2, 96, 4.4);
+      cCtx.fillStyle = "#9ec410";
+      cCtx.fillRect(cx - 14, midY - 2.2, 28, 4.4);
+      cCtx.fillStyle = "#18241b";
+      cCtx.globalAlpha = 0.72;
+      cCtx.font = "700 12px -apple-system, BlinkMacSystemFont, sans-serif";
+      cCtx.textAlign = "center";
+      cCtx.textBaseline = "middle";
+      cCtx.fillText("KKCC", cx, midY - 14);
+      cCtx.fillStyle = "#a22626";
+      cCtx.font = "700 11px -apple-system, BlinkMacSystemFont, sans-serif";
+      cCtx.fillText("1", cx, midY + 14);
+    }
+  }
+  cCtx.restore();
+
+  const map = new THREE.CanvasTexture(colCvs);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.ClampToEdgeWrapping;
+  map.anisotropy = 4;
+
+  const pack = { map, bumpMap: _sharedBumpMap, roughnessMap: _sharedRoughMap };
+  _ballMapsCache.set(key, pack);
+  return pack;
+}
+
+export function createSoftShadowTexture() {
+  if (typeof document === "undefined") return null;
+  if (_softShadowTex) return _softShadowTex;
+  const S = 64;
+  const cvs = document.createElement("canvas");
+  cvs.width = S;
+  cvs.height = S;
+  const ctx = cvs.getContext("2d");
+  const g = ctx.createRadialGradient(S * 0.5, S * 0.5, S * 0.06, S * 0.5, S * 0.5, S * 0.5);
+  g.addColorStop(0, "rgba(4, 12, 6, 0.92)");
+  g.addColorStop(0.52, "rgba(4, 12, 6, 0.52)");
+  g.addColorStop(0.84, "rgba(4, 12, 6, 0.14)");
+  g.addColorStop(1, "rgba(4, 12, 6, 0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  _softShadowTex = new THREE.CanvasTexture(cvs);
+  return _softShadowTex;
+}
 
 /**
  * Procedural Web Audio Golf Foley Synthesizer (titanium Driver crack, iron strike, putter tap,
@@ -718,10 +918,10 @@ export class GolfPhysicsEngine {
         const nextS = sampleTerrain(hole, this.pos.x, this.pos.z);
         this.pos.y = nextS.y + BALL_RADIUS;
 
-        // Championship cup capture
+        // Championship cup capture (matches 0.165m recessed cup + 0.068m ball lip-in!)
         const pinDist = Math.hypot(this.pos.x - hole.pin.x, this.pos.z - hole.pin.z);
-        if (pinDist <= 0.21 && spd <= 3.2) {
-          this.pos.set(hole.pin.x, nextS.y - BALL_RADIUS * 0.65, hole.pin.z);
+        if (pinDist <= 0.205 && spd <= 3.3) {
+          this.pos.set(hole.pin.x, nextS.y - BALL_RADIUS * 0.75, hole.pin.z);
           this.vel.set(0, 0, 0);
           this.state = "holed";
           return "holed";

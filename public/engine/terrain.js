@@ -882,27 +882,35 @@ export function buildCourseWorld(scene, hole, isMobile) {
     group.add(trunks, crownsLo, crownsHi);
   }
 
-  // 5. Cup Liner + Sleek Broadcast Volt-Yellow Flagstick
+  // 5. Recessed Championship Cup Liner (USGA ~2.43x ball ratio) + Sleek Fiberglass Flagstick
   const pinY = getExactMeshY(hole.pin.x, hole.pin.z);
   const pinN = sampleNormal(hole, hole.pin.x, hole.pin.z);
   const cupGroup = new THREE.Group();
-  cupGroup.position.set(hole.pin.x, pinY + 0.018, hole.pin.z);
+  cupGroup.position.set(hole.pin.x, pinY + 0.012, hole.pin.z);
   cupGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pinN);
 
-  const cupOuterGeo = track(new THREE.RingGeometry(0.125, 0.21, 28));
-  cupOuterGeo.rotateX(-Math.PI * 0.5);
-  const cupOuter = new THREE.Mesh(cupOuterGeo, track(new THREE.MeshBasicMaterial({ color: 0xf7f8f5, polygonOffset: true, polygonOffsetFactor: -2 })));
+  const cupLipShadowGeo = track(new THREE.RingGeometry(0.175, 0.202, 32));
+  cupLipShadowGeo.rotateX(-Math.PI * 0.5);
+  const cupLipShadow = new THREE.Mesh(
+    cupLipShadowGeo,
+    track(new THREE.MeshBasicMaterial({ color: 0x09160b, transparent: true, opacity: 0.36, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }))
+  );
 
-  const cupInGeo = track(new THREE.CircleGeometry(0.128, 28));
+  const cupOuterGeo = track(new THREE.RingGeometry(0.158, 0.178, 32));
+  cupOuterGeo.rotateX(-Math.PI * 0.5);
+  const cupOuter = new THREE.Mesh(cupOuterGeo, track(new THREE.MeshBasicMaterial({ color: 0xe6e9e2, polygonOffset: true, polygonOffsetFactor: -2 })));
+  cupOuter.position.y = 0.002;
+
+  const cupInGeo = track(new THREE.CircleGeometry(0.165, 32));
   cupInGeo.rotateX(-Math.PI * 0.5);
-  const cupIn = new THREE.Mesh(cupInGeo, track(new THREE.MeshBasicMaterial({ color: 0x060c08, polygonOffset: true, polygonOffsetFactor: -3 })));
+  const cupIn = new THREE.Mesh(cupInGeo, track(new THREE.MeshBasicMaterial({ color: 0x040906, polygonOffset: true, polygonOffsetFactor: -3 })));
   cupIn.position.y = 0.004;
-  cupGroup.add(cupOuter, cupIn);
+  cupGroup.add(cupLipShadow, cupOuter, cupIn);
   group.add(cupGroup);
 
-  const poleGeo = track(new THREE.CylinderGeometry(0.035, 0.04, 4.0, 8));
-  poleGeo.translate(0, 2.0, 0);
-  const pole = new THREE.Mesh(poleGeo, track(new THREE.MeshStandardMaterial({ color: 0xe8f5cf, metalness: 0.35, roughness: 0.28 })));
+  const poleGeo = track(new THREE.CylinderGeometry(0.019, 0.023, 3.85, 10));
+  poleGeo.translate(0, 1.925, 0);
+  const pole = new THREE.Mesh(poleGeo, track(new THREE.MeshStandardMaterial({ color: 0xe8f5cf, metalness: 0.28, roughness: 0.32 })));
   pole.position.set(hole.pin.x, pinY, hole.pin.z);
   pole.castShadow = true;
   group.add(pole);
