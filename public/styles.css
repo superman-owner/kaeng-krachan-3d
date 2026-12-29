@@ -851,6 +851,10 @@ body[data-mode="flight"] .sp-topbar {
 .sp-co-main { font-family: var(--font-apple-num); font-size: 24px; font-weight: 700; color: var(--volt); letter-spacing: 0.02em; }
 .sp-co-sub { font-size: 12px; font-weight: 500; color: var(--text-sec); margin-top: 2px; }
 
+body[data-mode="drone"] .sp-holed-bar,
+body[data-mode="green"] .sp-holed-bar {
+  display: none;
+}
 .sp-holed-bar {
   position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); z-index: 38;
   transform: translateX(-50%); width: min(350px, calc(100vw - 28px));

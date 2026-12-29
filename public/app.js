@@ -671,6 +671,7 @@ function setMode(nextMode) {
 
   syncSlingConfig();
   updateBallGuide();
+  if (typeof mp !== "undefined" && mp?.inRoom) renderMultiplayerUI();
   renderHUD();
 }
 
@@ -3288,10 +3289,11 @@ function renderMultiplayerUI() {
   document.getElementById("btn-mp-room-prev").classList.toggle("is-hidden", !mp.isHost);
   document.getElementById("btn-mp-room-next").classList.toggle("is-hidden", !mp.isHost);
 
-  // Synchronized Hole Summary: ONLY opens when ALL players in the room have finished the hole!
+  // Synchronized Hole Summary: ONLY opens inside Play modes when ALL players have finished the hole!
   const holedBar = document.getElementById("holed-bar");
   const nextHoleBtn = document.getElementById("btn-next-hole");
-  if (room.phase === "playing" && room.holeSummaryOpen) {
+  const isInPlayScreen = camMode !== "drone" && camMode !== "green";
+  if (room.phase === "playing" && room.holeSummaryOpen && isInPlayScreen) {
     const hole = getHole();
     const nextHole = HOLES_27[(currentHoleIdx + 1) % HOLES_27.length];
     document.getElementById("sling-stage").classList.add("is-hidden");
