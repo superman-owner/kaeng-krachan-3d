@@ -1322,10 +1322,9 @@ function renderHUD() {
 // ============================================================================
 // REAL 1:1 27-HOLE OVERWORLD MAP MODAL (PAN & ZOOM + 3 REAL LOOPS)
 // ============================================================================
-const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228y";
+const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261229c";
 const OW_SIZE = 1000;
 const OW_CLUBHOUSE = { ox: 0.525, oy: 0.358 };
-const OW_DRIVING_RANGE = { ox: 0.605, oy: 0.1701 };
 const OW_ZONES = [
   { code: "C", ox: 0.258, oy: 0.448, th: "ภูเขา C · Nicklaus", en: "Mountain C · Nicklaus", sub: "3,406y · 71–98m" },
   { code: "A", ox: 0.872, oy: 0.382, th: "ทะเลสาบ A · Lake",  en: "Lake A · Reservoir",   sub: "3,663y · 60–69m" },
@@ -1589,7 +1588,6 @@ function render27HoleModal(resetFocus = false) {
       ${hullsSvg}
       ${holesSvg}
     </svg>
-    <div class="gc-ow-dr-pill" style="left:${OW_DRIVING_RANGE.ox * 100}%;top:${OW_DRIVING_RANGE.oy * 100}%">DRIVING RANGE</div>
     <div class="gc-ow-clubhouse" style="left:${OW_CLUBHOUSE.ox * 100}%;top:${OW_CLUBHOUSE.oy * 100}%">
       <span class="gc-ow-hub-dot"></span>
       <span class="gc-ow-hub-pill">CLUBHOUSE · 95m</span>
