@@ -1640,6 +1640,10 @@ body[data-mode="flight"] .sp-topbar {
   transition: background 0.16s ease, top 0.22s ease;
 }
 .sp-mp-live-pill:hover { background: rgba(16, 30, 20, 0.90); }
+body[data-mode="drone"] .sp-mp-live-pill,
+body[data-mode="green"] .sp-mp-live-pill {
+  display: none;
+}
 body[data-mode="sling"] .sp-mp-live-pill,
 body[data-mode="aim"] .sp-mp-live-pill,
 body[data-mode="scout"] .sp-mp-live-pill,
