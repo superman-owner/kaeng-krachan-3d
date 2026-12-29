@@ -5,18 +5,18 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228y";
-import { OVERWORLD_HOLE_SHAPES, OVERWORLD_COURSE_HULLS } from "./data/overworldShapes.js?v=20261228y";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228y";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261228y";
-import { GolfClashSling } from "./engine/sling.js?v=20261228y";
+} from "./data/holes27.js?v=20261229d";
+import { OVERWORLD_HOLE_SHAPES, OVERWORLD_COURSE_HULLS } from "./data/overworldShapes.js?v=20261229d";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261229d";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229d";
+import { GolfClashSling } from "./engine/sling.js?v=20261229d";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
   formatToPar,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228y";
+} from "./engine/sharecard.js?v=20261229d";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -1322,7 +1322,7 @@ function renderHUD() {
 // ============================================================================
 // REAL 1:1 27-HOLE OVERWORLD MAP MODAL (PAN & ZOOM + 3 REAL LOOPS)
 // ============================================================================
-const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261229c";
+const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261229d";
 const OW_SIZE = 1000;
 const OW_CLUBHOUSE = { ox: 0.525, oy: 0.358 };
 const OW_ZONES = [

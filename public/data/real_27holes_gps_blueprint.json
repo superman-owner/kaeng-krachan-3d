@@ -520,21 +520,21 @@
         "blue_meters": 529
       },
       "satellite_measured": {
-        "length_yd": 559.4,
-        "length_m": 511.5,
-        "bearing_deg": 183.1,
+        "length_yd": 479.9,
+        "length_m": 438.8,
+        "bearing_deg": 187.1,
         "compass": "S",
         "shape": "Dogleg Right",
-        "bend_deg": 23.3
+        "bend_deg": 19.4
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.876658,
-          "lon": 99.760266,
+          "lat": 12.87602,
+          "lon": 99.760513,
           "elev_m": 65.0
         },
         "mid": {
-          "lat": 12.874388,
+          "lat": 12.874179,
           "lon": 99.76062,
           "elev_m": 66.0
         },
@@ -688,22 +688,22 @@
         "blue_meters": 193
       },
       "satellite_measured": {
-        "length_yd": 221.9,
-        "length_m": 202.9,
-        "bearing_deg": 249.2,
+        "length_yd": 255.5,
+        "length_m": 233.7,
+        "bearing_deg": 255.0,
         "compass": "WSW",
         "shape": "Straight",
-        "bend_deg": 1.9
+        "bend_deg": 0.3
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.878028,
-          "lon": 99.763377,
+          "lat": 12.877923,
+          "lon": 99.76371,
           "elev_m": 63.0
         },
         "mid": {
-          "lat": 12.877693,
-          "lon": 99.762519,
+          "lat": 12.877651,
+          "lon": 99.76268,
           "elev_m": 66.0
         },
         "green": {
@@ -898,22 +898,22 @@
         "blue_meters": 177
       },
       "satellite_measured": {
-        "length_yd": 180.4,
-        "length_m": 164.9,
-        "bearing_deg": 220.4,
+        "length_yd": 214.4,
+        "length_m": 196.0,
+        "bearing_deg": 221.7,
         "compass": "SW",
         "shape": "Straight",
-        "bend_deg": 0.1
+        "bend_deg": 0.9
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.875371,
-          "lon": 99.759182,
+          "lat": 12.875559,
+          "lon": 99.759397,
           "elev_m": 68.0
         },
         "mid": {
-          "lat": 12.874806,
-          "lon": 99.758689,
+          "lat": 12.87489,
+          "lon": 99.758796,
           "elev_m": 70.0
         },
         "green": {
