@@ -2086,8 +2086,8 @@ body[data-mode="flight"] .sp-mp-lp-cnt { display: none; }
 .sp-btn-danger:hover { background: rgba(255, 77, 103, 0.22); color: #ffd4db; }
 
 .sp-mp-status {
-  padding: 0 2px; background: none; border-radius: 0;
-  color: #ff8aa8; font-size: 12px; font-weight: 500; line-height: 1.4;
+  background: none; border-radius: 0;
+  color: #ff8aa8; font-size: 11px; font-weight: 500; text-align: center;
 }
 
 /* Quiet Waiting Room Status Dot & Minimal Ghost Slots */

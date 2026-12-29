@@ -2856,14 +2856,17 @@ function showMpToast(text, colorHex = "#D2FA28", ms = 3200) {
 
 function setMpStatus(text, isOk = false) {
   const el = document.getElementById("mp-status-msg");
+  const syncRow = document.getElementById("mp-srv-refresh-row");
   if (!text) {
     el.classList.add("is-hidden");
     el.textContent = "";
+    syncRow?.classList.remove("is-hidden");
     return;
   }
   el.textContent = text;
   el.classList.toggle("is-ok", Boolean(isOk));
   el.classList.remove("is-hidden");
+  syncRow?.classList.add("is-hidden");
 }
 
 function getMpErrorMessage(err) {
