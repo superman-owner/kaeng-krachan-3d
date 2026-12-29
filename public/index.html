@@ -7,7 +7,7 @@
   <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=20261229i" />
+  <link rel="stylesheet" href="/styles.css?v=20261229k" />
   <script type="importmap">
     {
       "imports": {
@@ -144,7 +144,7 @@
           <span class="sp-wx-icon-slot" id="hud-wx-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M4 13h16M7 17h10"/></svg>
           </span>
-          <span id="lbl-cond-title">สภาพอากาศจริง</span>
+          <span id="hud-wx-cond">กำลังซิงค์...</span>
         </span>
       </div>
       <!-- Clean top-right compass ring (hole-relative live wind vector, zero text overlap) -->
@@ -157,15 +157,6 @@
         </g>
         <circle cx="48" cy="24" r="2.2" fill="#d2fa28"/>
       </svg>
-      <div class="sp-wx-status">
-        <strong class="sp-wx-cond" id="hud-wx-cond">กำลังซิงค์...</strong>
-        <div class="sp-wx-time-row">
-          <span class="sp-weather-src" id="hud-weather-src">12.88°N</span>
-          <button class="sp-wx-refresh" id="btn-refresh-weather" type="button" aria-label="อัปเดตสภาพอากาศสด" title="อัปเดตสภาพอากาศสด">
-            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
-          </button>
-        </div>
-      </div>
       <div class="sp-wind-row">
         <div class="sp-wind-chip">
           <svg viewBox="0 0 24 24"><path d="M9.6 4.6A2 2 0 1 1 11 8H2M12.6 19.4A2 2 0 1 0 14 16H2M17.7 7.7A2.5 2.5 0 1 1 19.5 12H2"/></svg>
@@ -638,6 +629,6 @@
     </div>
   </div>
 
-  <script type="module" src="/app.js?v=20261229j"></script>
+  <script type="module" src="/app.js?v=20261229k"></script>
 </body>
 </html>

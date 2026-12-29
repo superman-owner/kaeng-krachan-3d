@@ -143,19 +143,25 @@ const liveWeather = {
   fetchedAt: 0,
 };
 
+// Official Thai Meteorological Department (กรมอุตุนิยมวิทยา) standard sky & weather nomenclature
 function decodeWmoWeather(code, isDay = 1) {
   const c = typeof code === "number" ? code : -1;
-  if (c === 0) return { th: isDay ? "ท้องฟ้าแจ่มใส" : "ฟ้าโปร่ง", en: isDay ? "Clear Sky" : "Clear Night", icon: isDay ? "sun" : "moon" };
-  if (c === 1) return { th: "แดดดี เมฆน้อย", en: "Mainly Clear", icon: isDay ? "sun" : "moon" };
-  if (c === 2) return { th: "เมฆบางส่วน", en: "Partly Cloudy", icon: "partly" };
-  if (c === 3) return { th: "เมฆมาก", en: "Overcast", icon: "cloud" };
+  if (c === 0) return { th: "ท้องฟ้าโปร่ง", en: isDay ? "Clear Sky" : "Clear Night", icon: isDay ? "sun" : "moon" };
+  if (c === 1) return { th: "ท้องฟ้าแจ่มใส", en: "Mainly Clear", icon: isDay ? "sun" : "moon" };
+  if (c === 2) return { th: "มีเมฆบางส่วน", en: "Partly Cloudy", icon: "partly" };
+  if (c === 3) return { th: "มีเมฆมาก", en: "Overcast", icon: "cloud" };
   if (c === 45 || c === 48) return { th: "มีหมอก", en: "Foggy", icon: "fog" };
-  if (c >= 51 && c <= 57) return { th: "ฝนปรอย", en: "Drizzle", icon: "rain" };
-  if (c >= 61 && c <= 65) return { th: c >= 65 ? "ฝนตกหนัก" : "ฝนตก", en: c >= 65 ? "Heavy Rain" : "Rain", icon: "rain" };
+  if (c >= 51 && c <= 55) return { th: "ฝนละออง", en: "Drizzle", icon: "rain" };
+  if (c >= 56 && c <= 57) return { th: "ฝนละอองเย็นจัด", en: "Freezing Drizzle", icon: "rain" };
+  if (c === 61) return { th: "ฝนตกเล็กน้อย", en: "Light Rain", icon: "rain" };
+  if (c === 63) return { th: "ฝนตกปานกลาง", en: "Moderate Rain", icon: "rain" };
+  if (c === 65) return { th: "ฝนตกหนัก", en: "Heavy Rain", icon: "rain" };
   if (c >= 66 && c <= 67) return { th: "ฝนเย็นจัด", en: "Freezing Rain", icon: "rain" };
-  if (c >= 80 && c <= 82) return { th: c === 82 ? "ฝนฟ้าคะนอง" : "ฝนเป็นแห่งๆ", en: c === 82 ? "Heavy Showers" : "Rain Showers", icon: "rain" };
-  if (c >= 95) return { th: "พายุฝนฟ้าคะนอง", en: "Thunderstorm", icon: "storm" };
-  return { th: "สภาพอากาศสด", en: "Live Weather", icon: "partly" };
+  if (c >= 80 && c <= 81) return { th: "ฝนตกเป็นแห่งๆ", en: "Rain Showers", icon: "rain" };
+  if (c === 82) return { th: "ฝนตกหนักมาก", en: "Heavy Showers", icon: "rain" };
+  if (c === 95) return { th: "มีฝนฟ้าคะนอง", en: "Thunderstorm", icon: "storm" };
+  if (c >= 96) return { th: "พายุฝนฟ้าคะนอง", en: "Severe Storm", icon: "storm" };
+  return { th: "กำลังตรวจวัด", en: "Observing", icon: "partly" };
 }
 
 function getWeatherIconSvg(icon) {
@@ -240,8 +246,6 @@ function applyOpenMeteoPayload(data, isLive = true) {
 }
 
 async function fetchKaengKrachanWeather(manual = false) {
-  const refBtn = document.getElementById("btn-refresh-weather");
-  if (refBtn) refBtn.classList.add("is-spinning");
   if (liveWeather.status !== "live" && !manual) liveWeather.status = "sync";
   try {
     const res = await fetch(KAENG_KRACHAN_WEATHER_URL, { cache: "no-store" });
@@ -261,8 +265,6 @@ async function fetchKaengKrachanWeather(manual = false) {
       liveWeather.status = "offline";
     }
     renderHUD();
-  } finally {
-    if (refBtn) setTimeout(() => refBtn.classList.remove("is-spinning"), 350);
   }
 }
 
@@ -1340,19 +1342,13 @@ function renderHUD() {
   document.getElementById("hud-course-name").textContent =
     hole.course === "C" ? "Mountain C · Nicklaus" : hole.course === "A" ? "Lake A · Reservoir" : "Valley B · South Bowl";
 
-  // Card 1: 100% Real Live Course Conditions + 4H Planning Strip
+  // Card 1: 100% Real Live Course Conditions + 4H Planning Strip (Official TMD sky header)
   const wxInfo = decodeWmoWeather(liveWeather.weatherCode, liveWeather.isDay);
   const hasRealWx = liveWeather.tempC !== null;
-  document.getElementById("lbl-cond-title").textContent = lang === "th" ? "สภาพอากาศจริง" : "Live Weather";
   document.getElementById("hud-wx-icon").innerHTML = getWeatherIconSvg(wxInfo.icon);
   document.getElementById("hud-wx-cond").textContent = hasRealWx
     ? (lang === "th" ? wxInfo.th : wxInfo.en)
-    : (liveWeather.status === "offline" ? (lang === "th" ? "เชื่อมต่อไม่ได้" : "Offline") : (lang === "th" ? "กำลังซิงค์..." : "Syncing..."));
-  document.getElementById("hud-weather-src").textContent = liveWeather.status === "live" && liveWeather.obsTime
-    ? (lang === "th" ? `สด ${liveWeather.obsTime} น.` : `Live ${liveWeather.obsTime}`)
-    : liveWeather.obsTime
-      ? (lang === "th" ? `ล่าสุด ${liveWeather.obsTime}` : `Cached ${liveWeather.obsTime}`)
-      : "12.88°N";
+    : (liveWeather.status === "offline" ? (lang === "th" ? "เชื่อมต่อไม่ได้" : "Offline") : (lang === "th" ? "กำลังตรวจวัด..." : "Syncing..."));
 
   document.getElementById("hud-wind-rel").textContent = liveWeather.windMph !== null
     ? (windMph < 1.5 ? (lang === "th" ? "ลมสงบ" : "Calm") : relWind.label)
@@ -2234,7 +2230,7 @@ const goToMainHome = () => {
   setMode("drone");
 };
 
-document.getElementById("btn-refresh-weather").addEventListener("click", () => fetchKaengKrachanWeather(true));
+document.getElementById("hud-live-badge").addEventListener("click", () => fetchKaengKrachanWeather(true));
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && Date.now() - liveWeather.fetchedAt > 180_000) {
     fetchKaengKrachanWeather(false);
