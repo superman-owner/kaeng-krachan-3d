@@ -7,7 +7,7 @@
   <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=20261229mp29" />
+  <link rel="stylesheet" href="/styles.css?v=20261229mp30" />
   <script type="importmap">
     {
       "imports": {
@@ -596,29 +596,23 @@
   </div>
 
   <!-- ======================================================================
-       MODAL 2B: OLYMPIC BROADCAST FULL SCORECARD & LIVE STANDINGS (OPEN ANYTIME)
+       MODAL 2B: FULL ZERO-SCROLL ACCORDION LEADERBOARD & SCORECARD (OPEN ANYTIME)
        ====================================================================== -->
   <div class="sp-modal-backdrop is-hidden" id="olympic-modal" role="dialog" aria-modal="true" aria-labelledby="olympic-modal-title">
     <div class="sp-modal sp-modal-olympic">
-      <div class="oly-hairline" aria-hidden="true"><span></span><span></span><span></span></div>
-      <div class="sp-modal-head">
-        <div>
-          <div class="sp-modal-kicker" id="olympic-modal-kicker">OLYMPIC SCORECARD · KAENG KRACHAN 27H</div>
-          <h2 class="sp-modal-title" id="olympic-modal-title">ตารางคะแนนการแข่งขัน</h2>
+      <div class="oly-modal-head">
+        <div class="oly-mh-titles">
+          <h2 class="oly-mh-title" id="olympic-modal-title">Kaeng Krachan 27H</h2>
+          <div class="oly-mh-sub" id="olympic-modal-sub">Stroke Play · ภูเขา C</div>
         </div>
         <button class="sp-modal-close" id="btn-close-olympic" type="button" aria-label="ปิด">×</button>
       </div>
 
-      <div class="oly-toolbar">
-        <div class="oly-course-pills" role="tablist" aria-label="เลือกคอร์ส">
-          <button class="oly-cpill active" data-ocourse="C" type="button"><span class="gc-tab-dot c"></span><span id="lbl-oly-c">ภูเขา C</span></button>
-          <button class="oly-cpill" data-ocourse="A" type="button"><span class="gc-tab-dot a"></span><span id="lbl-oly-a">ทะเลสาบ A</span></button>
-          <button class="oly-cpill" data-ocourse="B" type="button"><span class="gc-tab-dot b"></span><span id="lbl-oly-b">หุบเขา B</span></button>
-        </div>
-        <div class="oly-view-seg" role="tablist" aria-label="รูปแบบตาราง">
-          <button class="oly-vbtn active" data-oview="card" id="btn-oly-view-card" type="button">หลุมต่อหลุม</button>
-          <button class="oly-vbtn" data-oview="standings" id="btn-oly-view-standings" type="button">อันดับรวม</button>
-        </div>
+      <div class="oly-course-bar" role="tablist" aria-label="เลือกคอร์ส">
+        <button class="oly-ctab active" data-ocourse="C" type="button"><span id="lbl-oly-c">ภูเขา C</span></button>
+        <button class="oly-ctab" data-ocourse="A" type="button"><span id="lbl-oly-a">ทะเลสาบ A</span></button>
+        <button class="oly-ctab" data-ocourse="B" type="button"><span id="lbl-oly-b">หุบเขา B</span></button>
+        <button class="oly-ctab" data-ocourse="ALL" type="button"><span id="lbl-oly-all">27 หลุม</span></button>
       </div>
 
       <div class="oly-modal-body" id="olympic-modal-body"></div>
@@ -631,9 +625,7 @@
           <span><i class="oly-sc-cell sc-bogey is-mini">6</i>Bogey</span>
           <span><i class="oly-sc-cell sc-double is-mini">7</i>Double+</span>
         </div>
-        <div class="oly-foot-actions">
-          <button class="oly-foot-link" id="btn-oly-to-rank" type="button">แชร์ / คลับเฮาส์</button>
-        </div>
+        <button class="oly-foot-link" id="btn-oly-to-rank" type="button">แชร์ / คลับเฮาส์</button>
       </div>
     </div>
   </div>
@@ -903,6 +895,6 @@
     <span id="mp-toast-text"></span>
   </div>
 
-  <script type="module" src="/app.js?v=20261229mp29"></script>
+  <script type="module" src="/app.js?v=20261229mp30"></script>
 </body>
 </html>

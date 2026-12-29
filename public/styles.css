@@ -890,16 +890,17 @@ body[data-mode="green"] .sp-holed-bar {
   display: none;
 }
 .sp-holed-bar {
-  position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 42;
-  transform: translateX(-50%); width: min(540px, calc(100vw - 24px));
-  max-height: calc(100vh - 96px); overflow-y: auto; overflow-x: hidden;
-  padding: 0; border-radius: 24px; text-align: left;
-  background: rgba(9, 19, 12, 0.88); border: 1px solid rgba(255, 255, 255, 0.09);
+  position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 42;
+  transform: translateX(-50%); width: min(500px, calc(100vw - 20px));
+  max-height: calc(100vh - 88px); overflow-y: auto; overflow-x: hidden;
+  touch-action: pan-y; overscroll-behavior: contain;
+  padding: 0; border-radius: 22px; text-align: left;
+  background: rgba(9, 19, 12, 0.90); border: none;
   backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
-  box-shadow: 0 26px 68px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  box-shadow: 0 26px 68px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-/* Olympic Broadcast Accent Hairline (Gold -> Volt -> Silver) */
+/* Subtle top accent hairline (post-hole bar only) */
 .oly-hairline {
   height: 2px; width: 100%;
   display: grid; grid-template-columns: 1fr 1fr 1fr; flex-shrink: 0;
@@ -909,40 +910,37 @@ body[data-mode="green"] .sp-holed-bar {
 .oly-hairline span:nth-child(3) { background: linear-gradient(90deg, #c8d2dc, rgba(201, 138, 91, 0.18)); }
 
 .oly-hb-head {
-  padding: 14px 18px 12px;
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 13px 16px 11px;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 .oly-hb-head-left { min-width: 0; }
-.oly-hb-kicker {
-  font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em;
-  color: var(--text-mut); text-transform: uppercase;
-}
+.oly-hb-kicker { font-size: 11px; font-weight: 500; color: var(--text-mut); }
 .oly-hb-kicker strong { color: var(--volt); font-weight: 700; }
 .oly-hb-title-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 .sp-hb-badge {
-  font-family: var(--font-apple-num); font-size: 22px; font-weight: 800;
-  color: var(--volt); letter-spacing: -0.01em; line-height: 1.15;
+  font-family: var(--font-apple-num); font-size: 21px; font-weight: 800;
+  color: var(--volt); letter-spacing: -0.015em; line-height: 1.15;
 }
 .sp-hb-badge.is-neutral { color: var(--text-pri); }
-.sp-hb-meta { font-size: 12.5px; font-weight: 600; color: var(--text-sec); font-variant-numeric: tabular-nums; }
+.sp-hb-meta { font-size: 12px; font-weight: 600; color: var(--text-sec); font-variant-numeric: tabular-nums; }
 .oly-hb-head-right {
   display: flex; align-items: center; gap: 12px; flex-shrink: 0; text-align: right;
   font-variant-numeric: tabular-nums;
 }
 .oly-hr-metric { display: flex; flex-direction: column; line-height: 1.1; }
-.oly-hr-metric span { font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; color: var(--text-mut); text-transform: uppercase; }
-.oly-hr-metric strong { font-family: var(--font-apple-num); font-size: 17px; font-weight: 800; color: var(--text-pri); margin-top: 2px; }
+.oly-hr-metric span { font-size: 9.5px; font-weight: 600; color: var(--text-mut); text-transform: uppercase; }
+.oly-hr-metric strong { font-family: var(--font-apple-num); font-size: 16.5px; font-weight: 800; color: var(--text-pri); margin-top: 2px; }
 .oly-hr-metric strong.is-under { color: var(--volt); }
 .oly-hr-metric strong small { font-size: 11px; font-weight: 600; color: var(--text-mut); }
-.oly-hr-div { width: 1px; height: 26px; background: rgba(255, 255, 255, 0.10); }
+.oly-hr-div { width: 1px; height: 24px; background: rgba(255, 255, 255, 0.09); }
 
 .oly-hb-body { display: flex; flex-direction: column; }
 
 .sp-hb-row {
-  padding: 12px 18px 14px;
-  display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 11px 16px 13px;
+  display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 .sp-hb-sec {
   height: 40px; border-radius: var(--radius-pill);
@@ -960,273 +958,226 @@ body[data-mode="green"] .sp-holed-bar {
 .sp-hb-pri:hover:not(:disabled) { filter: brightness(1.06); }
 .sp-hb-pri:disabled { opacity: 0.56; cursor: default; }
 
-/* Olympic Medal Edge Rails (3px Swiss Precision, Zero Emojis!) */
+/* ============================================================================
+   UNIFIED ZERO-SCROLL ACCORDION LEADERBOARD & 9-HOLE SCORECARD (GAMEBOOK × SPATIAL)
+   ============================================================================ */
+.sp-modal-olympic {
+  width: min(500px, 100%); max-height: 90vh;
+  display: flex; flex-direction: column; overflow: hidden;
+  border: none; background: rgba(9, 19, 12, 0.92);
+}
+.oly-modal-head {
+  padding: 16px 16px 10px;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+}
+.oly-mh-titles { min-width: 0; }
+.oly-mh-title {
+  font-family: var(--font-apple-num); font-size: 18px; font-weight: 700;
+  color: var(--text-pri); letter-spacing: -0.015em; line-height: 1.2;
+}
+.oly-mh-sub { font-size: 12px; font-weight: 500; color: var(--text-mut); margin-top: 2px; }
+
+/* Clean borderless underline course selector (ZERO pill soup!) */
+.oly-course-bar {
+  display: flex; align-items: center; gap: 2px;
+  padding: 0 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.oly-ctab {
+  position: relative; flex: 1; height: 34px; padding: 0 6px;
+  border: none; background: transparent; color: var(--text-mut);
+  font-size: 12px; font-weight: 600; cursor: pointer;
+  white-space: nowrap; transition: color 0.14s ease;
+}
+.oly-ctab:hover { color: var(--text-pri); }
+.oly-ctab.active { color: var(--text-pri); font-weight: 700; }
+.oly-ctab.active::after {
+  content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px;
+  height: 2px; border-radius: 2px; background: var(--volt);
+}
+
+.oly-modal-body {
+  overflow-y: auto; overflow-x: hidden; flex: 1;
+  touch-action: pan-y; overscroll-behavior: contain;
+}
+
+/* Column Header Strip (# | NAME | SCORE | TO PAR | THRU) */
+.oly-lb-cols {
+  display: grid; align-items: center;
+  grid-template-columns: 38px minmax(0, 1fr) 46px 54px 38px;
+  padding: 7px 14px;
+  background: rgba(255, 255, 255, 0.045);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+  color: var(--text-mut); text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.oly-lb-cols .r { text-align: right; }
+
+/* Accordion Player Block */
+.oly-acc-item {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+}
+.oly-acc-item:last-child { border-bottom: none; }
+.oly-acc-btn {
+  width: 100%; border: none; background: transparent;
+  display: grid; align-items: center; text-align: left;
+  grid-template-columns: 38px minmax(0, 1fr) 46px 54px 38px;
+  padding: 11px 14px; color: var(--text-pri); cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.14s ease;
+}
+.oly-acc-btn:hover { background: rgba(255, 255, 255, 0.035); }
+.oly-acc-item.is-open > .oly-acc-btn { background: rgba(255, 255, 255, 0.04); }
+
 .oly-medal-rail {
   width: 3px; height: 20px; border-radius: 2px; flex-shrink: 0;
   background: rgba(255, 255, 255, 0.12);
 }
-.oly-medal-rail.is-gold { background: #e5c158; box-shadow: 0 0 10px rgba(229, 193, 88, 0.42); }
+.oly-medal-rail.is-gold { background: #e5c158; }
 .oly-medal-rail.is-silver { background: #c8d2dc; }
 .oly-medal-rail.is-bronze { background: #c98a5b; }
 .oly-medal-rail.is-sm { height: 15px; }
 
-/* Official Olympic / Majors Golf Score Geometry Shapes */
-.oly-sc-cell {
-  width: 25px; height: 25px;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-family: var(--font-apple-num); font-size: 12px; font-weight: 700;
-  font-style: normal; font-variant-numeric: tabular-nums;
-  position: relative; color: var(--text-pri); flex-shrink: 0;
-}
-.oly-sc-cell.is-mini { width: 18px; height: 18px; font-size: 9.5px; }
-.oly-sc-cell.sc-eagle {
-  border-radius: 999px; border: 1.5px solid #e5c158;
-  color: #f6dc84; background: rgba(229, 193, 88, 0.13);
-}
-.oly-sc-cell.sc-eagle::after {
-  content: ""; position: absolute; inset: 2px; border-radius: 999px;
-  border: 1px solid rgba(229, 193, 88, 0.85);
-}
-.oly-sc-cell.sc-birdie {
-  border-radius: 999px; border: 1.5px solid var(--volt);
-  color: var(--volt); background: rgba(210, 250, 40, 0.10);
-}
-.oly-sc-cell.sc-par { color: var(--text-pri); font-weight: 600; }
-.oly-sc-cell.sc-bogey {
-  border-radius: 4px; border: 1.5px solid rgba(226, 240, 229, 0.34);
-  color: rgba(226, 240, 229, 0.84);
-}
-.oly-sc-cell.sc-double {
-  border-radius: 4px; border: 1.5px solid rgba(232, 69, 82, 0.74);
-  color: #ff808b; background: rgba(232, 69, 82, 0.09);
-}
-.oly-sc-cell.sc-double::after {
-  content: ""; position: absolute; inset: 2px; border-radius: 2px;
-  border: 1px solid rgba(232, 69, 82, 0.52);
-}
-.oly-sc-cell.sc-empty { color: rgba(202, 222, 206, 0.26); font-weight: 500; }
-
-/* Post-Hole Olympic Standings Table */
-.oly-standings-wrap { padding: 8px 18px 6px; }
-.oly-st-head {
-  display: grid; align-items: center;
-  grid-template-columns: 44px 1fr 48px 50px 38px 38px;
-  padding: 0 2px 6px; font-size: 9.5px; font-weight: 700;
-  letter-spacing: 0.06em; text-transform: uppercase;
-  color: var(--text-mut); font-variant-numeric: tabular-nums;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-.oly-st-head.is-compact { grid-template-columns: 42px 1fr 52px 44px; }
-.oly-st-head .r, .oly-st-row .r { text-align: right; }
-.oly-st-head .c, .oly-st-row .c { text-align: center; justify-content: center; display: flex; }
-
-.oly-st-row {
-  position: relative; width: 100%; border: none; background: transparent;
-  display: grid; align-items: center; text-align: left;
-  grid-template-columns: 44px 1fr 48px 50px 38px 38px;
-  padding: 8px 4px; margin: 0 -2px; border-radius: 10px;
-  color: var(--text-pri); font-variant-numeric: tabular-nums;
-  transition: background 0.14s ease;
-}
-.oly-st-row.is-btn { cursor: pointer; }
-.oly-st-row.is-btn:hover { background: rgba(255, 255, 255, 0.045); }
-.oly-st-row.is-selected { background: rgba(210, 250, 40, 0.075); }
-.oly-st-row.is-compact { grid-template-columns: 42px 1fr 52px 44px; padding: 6px 2px; margin: 0; }
-.oly-st-row:not(:last-child)::after {
-  content: ""; position: absolute; left: 4px; right: 4px; bottom: 0; height: 1px;
-  background: rgba(255, 255, 255, 0.055); pointer-events: none;
-}
-.oly-pos-cell { display: inline-flex; align-items: center; gap: 7px; }
-.oly-pos-num { font-family: var(--font-apple-num); font-size: 12.5px; font-weight: 800; color: var(--text-pri); }
+.oly-pos-cell { display: inline-flex; align-items: center; gap: 6px; }
+.oly-pos-num { font-family: var(--font-apple-num); font-size: 13px; font-weight: 800; color: var(--text-pri); }
 .oly-pos-num.is-gold { color: #e5c158; }
-.oly-pl-cell { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding-right: 6px; }
+
+.oly-pl-wrap { display: flex; flex-direction: column; min-width: 0; padding-right: 6px; }
+.oly-pl-top { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .oly-pl-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.oly-pl-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oly-pl-name {
+  font-size: 14px; font-weight: 700; color: var(--text-pri);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .oly-pl-name.is-bench { font-weight: 500; color: var(--text-sec); }
 .oly-pl-you { font-size: 10px; font-weight: 600; color: var(--volt); flex-shrink: 0; }
-.oly-topar-val { font-family: var(--font-apple-num); font-size: 14px; font-weight: 800; color: var(--text-pri); }
-.oly-topar-val.is-under { color: var(--volt); }
-.oly-topar-val.is-over { color: rgba(210, 224, 214, 0.78); }
-.oly-thru-val { font-family: var(--font-apple-num); font-size: 11.5px; font-weight: 600; color: var(--text-mut); }
-.oly-tot-val { font-family: var(--font-apple-num); font-size: 12.5px; font-weight: 700; color: var(--text-pri); }
-
-/* 9-Hole Scorecard Strip (Post-Hole & Solo Card) */
-.oly-strip-box {
-  padding: 10px 18px 10px;
-  background: rgba(255, 255, 255, 0.024);
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+.oly-pl-sub {
+  font-size: 10.5px; font-weight: 500; color: var(--text-mut);
+  margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.oly-strip-head {
+
+.oly-col-gross {
+  text-align: right; font-family: var(--font-apple-num);
+  font-size: 13.5px; font-weight: 600; color: var(--text-sec);
+}
+.oly-col-topar {
+  text-align: right; font-family: var(--font-apple-num);
+  font-size: 17px; font-weight: 800; color: var(--text-pri); letter-spacing: -0.02em;
+}
+.oly-col-topar.is-under { color: var(--volt); }
+.oly-col-topar.is-over { color: rgba(210, 224, 214, 0.78); }
+.oly-col-thru {
+  text-align: right; font-family: var(--font-apple-num);
+  font-size: 12.5px; font-weight: 600; color: var(--text-mut);
+}
+
+/* ZERO-SCROLL 11-COLUMN SCORECARD GRID (34px + 9 equal holes + 32px = 100% width!) */
+.oly-card-panel {
+  background: rgba(5, 12, 7, 0.62);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.oly-g-row {
+  display: grid; align-items: center; text-align: center;
+  grid-template-columns: 34px repeat(9, minmax(0, 1fr)) 32px;
+  padding: 0 10px; font-variant-numeric: tabular-nums;
+}
+.oly-g-row.is-hole-bar {
+  height: 26px;
+  background: rgba(26, 92, 48, 0.52);
+  font-size: 11px; font-weight: 700; color: #eef7f0;
+}
+.oly-g-row.is-hcp-bar {
+  height: 22px; font-size: 10px; font-weight: 500; color: var(--text-mut);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.oly-g-row.is-par-bar {
+  height: 24px; font-size: 11px; font-weight: 600; color: var(--text-sec);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.oly-g-row.is-score-bar {
+  height: 34px; font-size: 12px; font-weight: 700; color: var(--text-pri);
+}
+.oly-g-lbl {
+  text-align: left; font-size: 10px; font-weight: 600; color: var(--text-mut);
+  white-space: nowrap;
+}
+.oly-g-row.is-hole-bar .oly-g-lbl { color: #d8f0df; font-weight: 700; }
+.oly-g-row.is-score-bar .oly-g-lbl { color: var(--text-pri); font-weight: 700; }
+.oly-g-out {
+  text-align: right; font-family: var(--font-apple-num); font-weight: 700;
+}
+.oly-g-row.is-score-bar .oly-g-out { font-size: 13px; font-weight: 800; color: var(--text-pri); }
+.oly-g-cell {
+  height: 100%; display: flex; align-items: center; justify-content: center;
+  min-width: 0;
+}
+.oly-g-cell.is-cur { background: rgba(210, 250, 40, 0.10); }
+.oly-g-row.is-hole-bar .oly-g-cell.is-cur { color: var(--volt); }
+
+/* Solid Golf GameBook Score Badges (crisp & readable at 22px on mobile, zero clutter!) */
+.oly-sc-cell {
+  width: 22px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--font-apple-num); font-size: 11.5px; font-weight: 800;
+  font-style: normal; font-variant-numeric: tabular-nums;
+  color: var(--text-pri); flex-shrink: 0; line-height: 1;
+}
+.oly-sc-cell.is-mini { width: 17px; height: 17px; font-size: 9.5px; }
+.oly-sc-cell.sc-eagle {
+  border-radius: 999px; background: #e5c158; color: #0a140d;
+  box-shadow: 0 0 0 1.5px rgba(229, 193, 88, 0.45);
+}
+.oly-sc-cell.sc-birdie {
+  border-radius: 999px; background: var(--volt); color: #0a140d;
+}
+.oly-sc-cell.sc-par { color: var(--text-pri); font-weight: 700; }
+.oly-sc-cell.sc-bogey {
+  border-radius: 4px; background: #3b78c2; color: #ffffff;
+}
+.oly-sc-cell.sc-double {
+  border-radius: 4px; background: #b23342; color: #ffffff;
+}
+.oly-sc-cell.sc-empty { color: rgba(202, 222, 206, 0.24); font-weight: 500; }
+
+/* Single-Line Summary Footer inside Expanded Scorecard (Par · Score · Position) */
+.oly-card-sum {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  font-size: 11px; margin-bottom: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.065);
+  font-size: 11.5px; color: var(--text-sec); font-variant-numeric: tabular-nums;
 }
-.oly-strip-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text-sec); }
-.oly-strip-hint { font-size: 10.5px; color: var(--text-mut); font-variant-numeric: tabular-nums; }
-.oly-strip-hint strong { color: var(--text-pri); }
-
-.oly-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; overscroll-behavior: contain; }
-.oly-hole-tbl {
-  width: 100%; border-collapse: collapse; text-align: center;
-  font-variant-numeric: tabular-nums; min-width: 330px;
-}
-.oly-hole-tbl th {
-  font-size: 10.5px; font-weight: 700; padding: 4px 2px; color: var(--text-sec);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-.oly-hole-tbl th.is-lbl, .oly-hole-tbl td.is-lbl {
-  text-align: left; padding-right: 8px; padding-left: 0;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: var(--text-mut);
-}
-.oly-hole-tbl th.is-out, .oly-hole-tbl td.is-out {
-  text-align: right; padding-left: 8px; padding-right: 0;
-}
-.oly-hole-tbl tr.is-par-row td {
-  font-size: 10.5px; font-weight: 600; color: var(--text-mut); padding: 4px 2px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-.oly-hole-tbl tr.is-score-row td { padding: 6px 1px 2px; }
-.oly-hole-tbl td.is-gross {
-  font-family: var(--font-apple-num); font-size: 13px; font-weight: 800; color: var(--text-pri);
-}
-.oly-col-cur { background: rgba(210, 250, 40, 0.085); }
-.oly-hole-tbl th.oly-col-cur { color: var(--volt); border-radius: 6px 6px 0 0; }
-.oly-hole-tbl tr:last-child td.oly-col-cur { border-radius: 0 0 6px 6px; }
-
-/* Full Anytime Olympic Scorecard Modal (#olympic-modal) */
-.sp-modal-olympic {
-  width: min(820px, 100%); max-height: 90vh;
-  display: flex; flex-direction: column; overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-}
-.oly-toolbar {
-  padding: 0 18px 12px;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-.oly-course-pills { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.oly-cpill {
-  height: 32px; padding: 0 12px; border-radius: 99px; border: none;
-  background: rgba(255, 255, 255, 0.055); color: var(--text-sec);
-  font-size: 12px; font-weight: 600;
-  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.oly-cpill:hover { background: rgba(255, 255, 255, 0.10); color: var(--text-pri); }
-.oly-cpill.active { background: rgba(210, 250, 40, 0.16); color: var(--volt); }
-
-.oly-view-seg {
-  display: inline-flex; align-items: center; padding: 3px; border-radius: 99px;
-  background: rgba(255, 255, 255, 0.06);
-}
-.oly-vbtn {
-  height: 28px; padding: 0 12px; border-radius: 99px; border: none;
-  background: transparent; color: var(--text-sec);
-  font-size: 11.5px; font-weight: 600; cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.oly-vbtn.active { background: var(--volt); color: var(--volt-ink); font-weight: 700; }
-
-.oly-modal-body { overflow-y: auto; padding: 12px 18px 14px; flex: 1; touch-action: pan-y; overscroll-behavior: contain; }
-
-.oly-full-tbl {
-  width: 100%; border-collapse: collapse; text-align: center;
-  font-variant-numeric: tabular-nums; min-width: 600px;
-}
-.oly-full-tbl th {
-  font-size: 10.5px; font-weight: 700; padding: 7px 3px;
-  color: var(--text-sec); border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-.oly-full-tbl td { padding: 8px 2px; border-bottom: 1px solid rgba(255, 255, 255, 0.055); }
-.oly-full-tbl tr.is-par-row td {
-  padding: 6px 3px; font-size: 11px; font-weight: 600; color: var(--text-mut);
-  background: rgba(255, 255, 255, 0.025); border-bottom: 1px solid rgba(255, 255, 255, 0.09);
-}
-.oly-full-tbl tr.is-you td { background: rgba(210, 250, 40, 0.04); }
-.oly-sticky-col {
-  position: sticky; left: 0; z-index: 3; text-align: left !important;
-  padding-left: 2px !important; padding-right: 12px !important; min-width: 146px;
-  background: rgba(11, 21, 14, 0.96);
-}
-.oly-full-tbl tr.is-par-row .oly-sticky-col { background: rgba(15, 26, 18, 0.98); }
-.oly-full-tbl tr.is-you .oly-sticky-col { background: rgba(17, 30, 17, 0.98); }
-.oly-full-tot { font-family: var(--font-apple-num); font-size: 13px; font-weight: 700; color: var(--text-pri); text-align: right; padding-left: 8px !important; }
-.oly-full-par { font-family: var(--font-apple-num); font-size: 14px; font-weight: 800; text-align: right; padding-left: 8px !important; }
-.oly-full-par.is-under { color: var(--volt); }
-.oly-full-par.is-over { color: rgba(210, 224, 214, 0.78); }
-
-/* 27-Hole 3-Course Summary Strip inside Full Modal */
-.oly-27-strip {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
-  margin-top: 12px; padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-}
-.oly-27-tile {
-  padding: 9px 11px; border-radius: 13px; border: none; text-align: left;
-  background: rgba(255, 255, 255, 0.045); color: var(--text-pri);
-  cursor: pointer; transition: background 0.14s ease;
-}
-.oly-27-tile:hover { background: rgba(255, 255, 255, 0.085); }
-.oly-27-tile.is-active { background: rgba(210, 250, 40, 0.11); }
-.oly-27-tile.is-total { background: rgba(255, 255, 255, 0.07); cursor: default; }
-.oly-27-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--text-sec); }
-.oly-27-val {
-  font-family: var(--font-apple-num); font-size: 16px; font-weight: 800;
-  font-variant-numeric: tabular-nums; margin-top: 3px; display: flex; align-items: baseline; gap: 6px;
-}
-.oly-27-val.is-under { color: var(--volt); }
-.oly-27-val small { font-size: 10.5px; font-weight: 600; color: var(--text-mut); }
-
-/* Full Standings Tab */
-.oly-full-st-head {
-  display: grid; align-items: center;
-  grid-template-columns: 52px 1fr 64px 54px 62px;
-  padding: 0 4px 8px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
-  text-transform: uppercase; color: var(--text-mut);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-.oly-full-st-row {
-  position: relative; display: grid; align-items: center;
-  grid-template-columns: 52px 1fr 64px 54px 62px;
-  padding: 11px 4px; font-variant-numeric: tabular-nums;
-}
-.oly-full-st-row:not(:last-child)::after {
-  content: ""; position: absolute; left: 4px; right: 4px; bottom: 0; height: 1px;
-  background: rgba(255, 255, 255, 0.06);
-}
-.oly-full-st-row.is-you { background: rgba(210, 250, 40, 0.045); border-radius: 10px; }
-.oly-full-st-sub { display: block; font-size: 10.5px; font-weight: 500; color: var(--text-mut); margin-top: 1px; }
+.oly-card-sum strong { color: var(--text-pri); font-family: var(--font-apple-num); font-weight: 700; margin-left: 3px; }
+.oly-card-sum strong.is-under { color: var(--volt); }
 
 .oly-modal-foot {
-  padding: 11px 18px;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
   background: rgba(255, 255, 255, 0.025);
   border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 .oly-legend {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 11px;
-  font-size: 11px; color: var(--text-sec);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
+  font-size: 10.5px; color: var(--text-sec);
 }
-.oly-legend > span { display: inline-flex; align-items: center; gap: 5px; }
-.oly-foot-actions { display: inline-flex; align-items: center; gap: 12px; }
+.oly-legend > span { display: inline-flex; align-items: center; gap: 4px; }
 .oly-foot-link {
   border: none; background: transparent; color: var(--volt);
-  font-size: 12px; font-weight: 600; cursor: pointer; padding: 2px 0;
+  font-size: 11.5px; font-weight: 600; cursor: pointer; padding: 2px 0; white-space: nowrap;
 }
 .oly-foot-link:hover { text-decoration: underline; }
 
 @media (max-width: 600px) {
   .sp-psc-lbl { display: none; }
   .sp-play-sc-pill { padding: 0 10px; height: 36px; }
-  .oly-hb-head { padding: 12px 14px 10px; }
-  .oly-standings-wrap { padding: 6px 14px 4px; }
-  .oly-strip-box { padding: 8px 14px; }
-  .sp-hb-row { padding: 10px 14px 12px; gap: 8px; }
-  .oly-st-head, .oly-st-row { grid-template-columns: 38px 1fr 40px 44px 32px 34px; }
-  .oly-27-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .oly-toolbar { padding: 0 14px 10px; }
-  .oly-modal-body { padding: 10px 14px 12px; }
-  .oly-modal-foot { padding: 10px 14px; }
-  .oly-sticky-col { min-width: 126px; }
+  .oly-hb-head { padding: 11px 12px 9px; }
+  .sp-hb-row { padding: 10px 12px 11px; gap: 8px; }
+  .oly-modal-head { padding: 14px 12px 8px; }
+  .oly-course-bar { padding: 0 8px; }
+  .oly-lb-cols, .oly-acc-btn { grid-template-columns: 34px minmax(0, 1fr) 40px 46px 34px; padding-left: 10px; padding-right: 10px; }
+  .oly-g-row { grid-template-columns: 30px repeat(9, minmax(0, 1fr)) 28px; padding: 0 6px; }
+  .oly-sc-cell { width: 20px; height: 20px; font-size: 11px; }
+  .oly-modal-foot { padding: 9px 12px; }
   .sp-rank-sec-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
