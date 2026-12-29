@@ -598,7 +598,6 @@ function setMode(nextMode) {
   // Close mobile telemetry sheet & club drawer cleanly when entering play
   if (isPlayFlow) {
     document.getElementById("telemetry-drawer").classList.remove("sheet-open");
-    document.getElementById("btn-mobile-telemetry").classList.remove("active");
     document.getElementById("club-drawer").classList.add("is-hidden");
   }
 
@@ -2400,11 +2399,9 @@ const toggleMobileSheet = (force) => {
   const isOpen = typeof force === "boolean"
     ? drawer.classList.toggle("sheet-open", force)
     : drawer.classList.toggle("sheet-open");
-  document.getElementById("btn-mobile-telemetry").classList.toggle("active", isOpen);
   if (!isOpen) document.getElementById("club-drawer")?.classList.add("is-hidden");
 };
-document.getElementById("btn-mobile-telemetry").addEventListener("click", () => toggleMobileSheet());
-document.getElementById("btn-ms-open-sheet").addEventListener("click", () => toggleMobileSheet(true));
+document.getElementById("btn-ms-open-sheet").addEventListener("click", () => toggleMobileSheet());
 document.getElementById("btn-close-sheet").addEventListener("click", () => toggleMobileSheet(false));
 document.getElementById("canvas-wrap").addEventListener("pointerdown", () => {
   if (document.getElementById("telemetry-drawer").classList.contains("sheet-open")) {
