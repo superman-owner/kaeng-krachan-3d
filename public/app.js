@@ -5,18 +5,18 @@ import {
   HOLES_27,
   I18N,
   getCourseHoles,
-} from "./data/holes27.js?v=20261228x";
-import { OVERWORLD_HOLE_SHAPES, OVERWORLD_COURSE_HULLS } from "./data/overworldShapes.js?v=20261228x";
-import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228x";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261228x";
-import { GolfClashSling } from "./engine/sling.js?v=20261228x";
+} from "./data/holes27.js?v=20261228y";
+import { OVERWORLD_HOLE_SHAPES, OVERWORLD_COURSE_HULLS } from "./data/overworldShapes.js?v=20261228y";
+import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261228y";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261228y";
+import { GolfClashSling } from "./engine/sling.js?v=20261228y";
 import {
   buildChallengeUrl,
   buildEmojiScorecard,
   formatToPar,
   parseChallengeFromUrl,
   renderSocialScorecardCanvas,
-} from "./engine/sharecard.js?v=20261228x";
+} from "./engine/sharecard.js?v=20261228y";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -468,7 +468,6 @@ function setMode(nextMode) {
   }
 
   document.getElementById("nav-tactics").classList.toggle("active", !isPlayFlow);
-  document.getElementById("nav-play").classList.toggle("active", isPlayFlow);
   document.querySelectorAll(".sp-cam-btn").forEach((b) => {
     const cm = b.dataset.cam;
     const isAct = (cm === "drone" && camMode === "drone")
@@ -1160,7 +1159,6 @@ function renderHUD() {
 
   // Top nav localized labels
   document.getElementById("lbl-nav-tactics").textContent = lang === "th" ? "วางแผน" : "Tactics";
-  document.getElementById("lbl-nav-play").textContent = lang === "th" ? "ตีช็อต" : "Play";
   document.getElementById("lbl-nav-map").textContent = lang === "th" ? "27 หลุม" : "27H Map";
   document.getElementById("lbl-nav-score").textContent = lang === "th" ? "อันดับ" : "Rank";
   document.getElementById("hud-total-score").textContent = `${playedCount}/27`;
@@ -1331,14 +1329,14 @@ function renderHUD() {
 // ============================================================================
 // REAL 1:1 27-HOLE OVERWORLD MAP MODAL (PAN & ZOOM + 3 REAL LOOPS)
 // ============================================================================
-const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228x";
+const OVERWORLD_IMG = "/assets/maps/overworld_27h.webp?v=20261228y";
 const OW_SIZE = 1000;
-const OW_CLUBHOUSE = { ox: 0.568, oy: 0.352 };
+const OW_CLUBHOUSE = { ox: 0.525, oy: 0.358 };
 const OW_DRIVING_RANGE = { ox: 0.605, oy: 0.1701 };
 const OW_ZONES = [
   { code: "C", ox: 0.258, oy: 0.448, th: "ภูเขา C · Nicklaus", en: "Mountain C · Nicklaus", sub: "3,406y · 71–98m" },
-  { code: "A", ox: 0.865, oy: 0.340, th: "ทะเลสาบ A · Lake",  en: "Lake A · Reservoir",   sub: "3,663y · 60–69m" },
-  { code: "B", ox: 0.435, oy: 0.715, th: "หุบเขา B · Valley",  en: "Valley B · Bowl",      sub: "3,668y · 67–83m" },
+  { code: "A", ox: 0.872, oy: 0.382, th: "ทะเลสาบ A · Lake",  en: "Lake A · Reservoir",   sub: "3,663y · 60–69m" },
+  { code: "B", ox: 0.482, oy: 0.692, th: "หุบเขา B · Valley",  en: "Valley B · Bowl",      sub: "3,668y · 67–83m" },
 ];
 const OW_CAMERA_FOCUS = {
   ALL: { cx: 500, cy: 500, spanX: 980, spanY: 980 },
@@ -2008,14 +2006,24 @@ const openMapModal = () => {
   render27HoleModal(true);
 };
 
-document.getElementById("btn-brand-map").addEventListener("click", openMapModal);
+const goToMainHome = () => {
+  document.getElementById("map-modal").classList.add("is-hidden");
+  document.getElementById("share-modal").classList.add("is-hidden");
+  document.getElementById("book-modal").classList.add("is-hidden");
+  document.getElementById("club-drawer").classList.add("is-hidden");
+  toggleMobileSheet(false);
+  droneOrbitOffset = 0;
+  droneZoomScale = 1.0;
+  setMode("drone");
+};
+
+document.getElementById("btn-brand-map").addEventListener("click", goToMainHome);
 document.getElementById("nav-map").addEventListener("click", openMapModal);
 document.getElementById("btn-hub-hole").addEventListener("click", openMapModal);
 document.getElementById("btn-open-map-stat").addEventListener("click", openMapModal);
 document.getElementById("btn-close-map").addEventListener("click", () => document.getElementById("map-modal").classList.add("is-hidden"));
 
-document.getElementById("nav-tactics").addEventListener("click", () => setMode("drone"));
-document.getElementById("nav-play").addEventListener("click", () => setMode("sling"));
+document.getElementById("nav-tactics").addEventListener("click", goToMainHome);
 document.getElementById("nav-score").addEventListener("click", openShareModal);
 
 document.getElementById("btn-enter-play").addEventListener("click", () => setMode("sling"));

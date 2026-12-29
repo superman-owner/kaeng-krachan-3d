@@ -1179,7 +1179,7 @@ body[data-mode="flight"] .sp-topbar {
   .sp-brand-name { font-size: 12px; }
   .sp-top-right { order: 2; gap: 6px; }
   .sp-nav-capsule {
-    order: 3; width: 100%; display: grid; grid-template-columns: repeat(4, 1fr);
+    order: 3; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr);
     gap: 3px; padding: 3px;
   }
   .sp-nav-btn { height: 31px; padding: 0 4px; font-size: 11px; gap: 3px; justify-content: center; }

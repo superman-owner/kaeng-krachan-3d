@@ -84,7 +84,7 @@
         "delta_elev_m": 12.0
       },
       "note": "Uphill SW opener along inner jungle ridge (+12m climb)",
-      "verification": "locked_satellite_9of9"
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "C2",
@@ -126,7 +126,7 @@
         "delta_elev_m": 0.0
       },
       "note": "Jungle ravine Par 3 heading SSE onto plateau green",
-      "verification": "locked_satellite_9of9"
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "C3",
@@ -168,7 +168,7 @@
         "delta_elev_m": 7.0
       },
       "note": "Signature HCP 1 ridge Par 5 sweeping WSW to highest crest (98m)",
-      "verification": "locked_satellite_9of9"
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "C4",
@@ -210,7 +210,7 @@
         "delta_elev_m": -5.0
       },
       "note": "Straight North ridge corridor downhill along western cliffside",
-      "verification": "locked_satellite_9of9"
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "C5",
@@ -252,7 +252,7 @@
         "delta_elev_m": -14.0
       },
       "note": "Dramatic -14m downhill dogleg-right Par 5 descending NNE->ENE",
-      "verification": "locked_satellite_9of9"
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "C6",
@@ -294,7 +294,7 @@
         "delta_elev_m": 5.0
       },
       "note": "Uphill West terrace Par 4 through northern plateau trees",
-      "verification": "locked_satellite_9of9"
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "C7",
@@ -336,7 +336,7 @@
         "delta_elev_m": 2.0
       },
       "note": "Short precision NW corner Par 3 to elevated green",
-      "verification": "locked_satellite_9of9"
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "C8",
@@ -378,7 +378,7 @@
         "delta_elev_m": -5.0
       },
       "note": "Downhill East northern brow Par 4 overlooking national park hills",
-      "verification": "locked_satellite_9of9"
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "C9",
@@ -420,7 +420,7 @@
         "delta_elev_m": -4.0
       },
       "note": "Sweeping ESE closing Par 4 returning to Clubhouse entrance ridge",
-      "verification": "locked_satellite_9of9"
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "A1",
@@ -436,33 +436,33 @@
         "blue_meters": 336
       },
       "satellite_measured": {
-        "length_yd": 377.1,
+        "length_yd": 377.0,
         "length_m": 344.8,
-        "bearing_deg": 174.2,
+        "bearing_deg": 172.6,
         "compass": "S",
         "shape": "Straight",
-        "bend_deg": 1.8
+        "bend_deg": 0.3
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.883508,
-          "lon": 99.758871,
+          "lat": 12.883738,
+          "lon": 99.758624,
           "elev_m": 68.0
         },
         "mid": {
-          "lat": 12.881992,
-          "lon": 99.759054,
+          "lat": 12.882149,
+          "lon": 99.758839,
           "elev_m": 67.0
         },
         "green": {
-          "lat": 12.880423,
-          "lon": 99.759193,
-          "elev_m": 66.0
+          "lat": 12.880663,
+          "lon": 99.759032,
+          "elev_m": 69.0
         },
-        "delta_elev_m": -2.0
+        "delta_elev_m": 1.0
       },
-      "note": "SSE opener beside eastern lake corridor into twin-bunker green",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "Southbound Lane-3 opener into twin-bunker emerald green",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "A2",
@@ -478,33 +478,33 @@
         "blue_meters": 360
       },
       "satellite_measured": {
-        "length_yd": 331.1,
-        "length_m": 302.7,
-        "bearing_deg": 163.9,
+        "length_yd": 369.5,
+        "length_m": 337.8,
+        "bearing_deg": 161.5,
         "compass": "SSE",
         "shape": "Straight",
-        "bend_deg": -3.5
+        "bend_deg": -6.9
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.880005,
-          "lon": 99.759225,
-          "elev_m": 66.0
+          "lat": 12.880161,
+          "lon": 99.759054,
+          "elev_m": 69.0
         },
         "mid": {
-          "lat": 12.878697,
-          "lon": 99.759568,
+          "lat": 12.878749,
+          "lon": 99.75944,
           "elev_m": 66.0
         },
         "green": {
-          "lat": 12.87739,
-          "lon": 99.759998,
+          "lat": 12.877285,
+          "lon": 99.760041,
           "elev_m": 66.0
         },
-        "delta_elev_m": 0.0
+        "delta_elev_m": -3.0
       },
-      "note": "SSE fairway curving past pond to central reservoir entry green",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "SSE Lane-3 continuation curving past central pond",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "A3",
@@ -520,33 +520,33 @@
         "blue_meters": 529
       },
       "satellite_measured": {
-        "length_yd": 430.7,
-        "length_m": 393.8,
-        "bearing_deg": 79.8,
-        "compass": "E",
-        "shape": "Straight",
-        "bend_deg": -4.5
+        "length_yd": 559.4,
+        "length_m": 511.5,
+        "bearing_deg": 183.1,
+        "compass": "S",
+        "shape": "Dogleg Right",
+        "bend_deg": 23.3
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.877285,
-          "lon": 99.760373,
-          "elev_m": 66.0
+          "lat": 12.876658,
+          "lon": 99.760266,
+          "elev_m": 65.0
         },
         "mid": {
-          "lat": 12.877442,
-          "lon": 99.761628,
-          "elev_m": 64.0
+          "lat": 12.874388,
+          "lon": 99.76062,
+          "elev_m": 66.0
         },
         "green": {
-          "lat": 12.877913,
-          "lon": 99.763946,
-          "elev_m": 63.0
+          "lat": 12.87216,
+          "lon": 99.760019,
+          "elev_m": 68.0
         },
-        "delta_elev_m": -3.0
+        "delta_elev_m": 3.0
       },
-      "note": "Eastern bay Par 5 sweeping past twin lakes to far-east halfway house green",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "Championship 579y Par 5 running South down west side of SE peninsula",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "A4",
@@ -562,33 +562,33 @@
         "blue_meters": 158
       },
       "satellite_measured": {
-        "length_yd": 202.6,
-        "length_m": 185.2,
-        "bearing_deg": 220.7,
-        "compass": "SW",
-        "shape": "Dogleg Right",
-        "bend_deg": 13.4
+        "length_yd": 165.3,
+        "length_m": 151.1,
+        "bearing_deg": 56.3,
+        "compass": "ENE",
+        "shape": "Straight",
+        "bend_deg": -6.4
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.877494,
-          "lon": 99.763839,
-          "elev_m": 63.0
-        },
-        "mid": {
-          "lat": 12.876762,
-          "lon": 99.763324,
-          "elev_m": 65.0
-        },
-        "green": {
-          "lat": 12.876239,
-          "lon": 99.762733,
+          "lat": 12.872129,
+          "lon": 99.760041,
           "elev_m": 68.0
         },
-        "delta_elev_m": 5.0
+        "mid": {
+          "lat": 12.872474,
+          "lon": 99.760641,
+          "elev_m": 68.0
+        },
+        "green": {
+          "lat": 12.872882,
+          "lon": 99.761199,
+          "elev_m": 64.0
+        },
+        "delta_elev_m": -4.0
       },
-      "note": "Scenic SW downhill carry along eastern reservoir shoreline",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "Scenic southern peninsula tip Par 3 carrying across pond",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "A5",
@@ -604,33 +604,33 @@
         "blue_meters": 507
       },
       "satellite_measured": {
-        "length_yd": 605.3,
-        "length_m": 553.5,
-        "bearing_deg": 207.4,
-        "compass": "SSW",
-        "shape": "Dogleg Right",
-        "bend_deg": 59.9
+        "length_yd": 431.0,
+        "length_m": 394.1,
+        "bearing_deg": 1.3,
+        "compass": "N",
+        "shape": "Dogleg Left",
+        "bend_deg": -78.5
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.875926,
-          "lon": 99.762304,
-          "elev_m": 69.0
+          "lat": 12.872673,
+          "lon": 99.761371,
+          "elev_m": 64.0
         },
         "mid": {
           "lat": 12.873729,
-          "lon": 99.762551,
+          "lon": 99.762519,
           "elev_m": 62.0
         },
         "green": {
-          "lat": 12.872087,
-          "lon": 99.760266,
-          "elev_m": 68.0
+          "lat": 12.875434,
+          "lon": 99.761435,
+          "elev_m": 67.0
         },
-        "delta_elev_m": -1.0
+        "delta_elev_m": 3.0
       },
-      "note": "Sweeping SE peninsula Par 5 wrapping outer southern curve to far-south green",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "Sweeping 554y Par 5 curving North around eastern peninsula lake",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "A6",
@@ -646,33 +646,33 @@
         "blue_meters": 420
       },
       "satellite_measured": {
-        "length_yd": 338.2,
-        "length_m": 309.2,
-        "bearing_deg": 22.7,
-        "compass": "NNE",
-        "shape": "Dogleg Right",
-        "bend_deg": 30.0
+        "length_yd": 408.3,
+        "length_m": 373.3,
+        "bearing_deg": 45.4,
+        "compass": "NE",
+        "shape": "Dogleg Left",
+        "bend_deg": -31.5
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.872819,
-          "lon": 99.760373,
-          "elev_m": 68.0
-        },
-        "mid": {
-          "lat": 12.874252,
-          "lon": 99.760588,
-          "elev_m": 66.0
-        },
-        "green": {
-          "lat": 12.875298,
-          "lon": 99.761435,
+          "lat": 12.875716,
+          "lon": 99.761564,
           "elev_m": 67.0
         },
-        "delta_elev_m": -1.0
+        "mid": {
+          "lat": 12.876584,
+          "lon": 99.76313,
+          "elev_m": 68.0
+        },
+        "green": {
+          "lat": 12.877986,
+          "lon": 99.763924,
+          "elev_m": 63.0
+        },
+        "delta_elev_m": -4.0
       },
-      "note": "Northbound lake corridor past south pond to bunkered central SE green",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "Far-east ridge Par 4 climbing NE to halfway-house green",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "A7",
@@ -688,33 +688,33 @@
         "blue_meters": 193
       },
       "satellite_measured": {
-        "length_yd": 227.8,
-        "length_m": 208.3,
-        "bearing_deg": 328.7,
-        "compass": "NNW",
+        "length_yd": 221.9,
+        "length_m": 202.9,
+        "bearing_deg": 249.2,
+        "compass": "WSW",
         "shape": "Straight",
-        "bend_deg": 0.2
+        "bend_deg": 1.9
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.875716,
-          "lon": 99.761339,
-          "elev_m": 67.0
+          "lat": 12.878028,
+          "lon": 99.763377,
+          "elev_m": 63.0
         },
         "mid": {
-          "lat": 12.876522,
-          "lon": 99.760834,
-          "elev_m": 65.0
-        },
-        "green": {
-          "lat": 12.877317,
-          "lon": 99.760341,
+          "lat": 12.877693,
+          "lon": 99.762519,
           "elev_m": 66.0
         },
-        "delta_elev_m": -1.0
+        "green": {
+          "lat": 12.877379,
+          "lon": 99.761628,
+          "elev_m": 64.0
+        },
+        "delta_elev_m": 1.0
       },
-      "note": "Bold NNW water-carry Par 3 directly across the rectangular central lake",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "Bold 211y Westbound Par 3 carrying directly over eastern lake inlet",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "A8",
@@ -730,33 +730,33 @@
         "blue_meters": 403
       },
       "satellite_measured": {
-        "length_yd": 244.1,
-        "length_m": 223.2,
-        "bearing_deg": 351.9,
-        "compass": "N",
-        "shape": "Straight",
-        "bend_deg": -0.6
+        "length_yd": 377.5,
+        "length_m": 345.2,
+        "bearing_deg": 331.7,
+        "compass": "NNW",
+        "shape": "Dogleg Right",
+        "bend_deg": 11.7
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.877756,
-          "lon": 99.760266,
-          "elev_m": 65.0
+          "lat": 12.877317,
+          "lon": 99.761199,
+          "elev_m": 64.0
         },
         "mid": {
-          "lat": 12.878749,
-          "lon": 99.760126,
+          "lat": 12.878614,
+          "lon": 99.760298,
           "elev_m": 63.0
         },
         "green": {
-          "lat": 12.879743,
-          "lon": 99.759976,
-          "elev_m": 65.0
+          "lat": 12.880036,
+          "lon": 99.759697,
+          "elev_m": 66.0
         },
-        "delta_elev_m": 0.0
+        "delta_elev_m": 2.0
       },
-      "note": "Northbound eastern parkland fairway into twin-bunker green",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "NNW Lane-4 fairway hugging the eastern lakeside shoreline",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "A9",
@@ -772,33 +772,33 @@
         "blue_meters": 443
       },
       "satellite_measured": {
-        "length_yd": 442.4,
-        "length_m": 404.6,
-        "bearing_deg": 347.9,
+        "length_yd": 451.8,
+        "length_m": 413.2,
+        "bearing_deg": 344.9,
         "compass": "NNW",
-        "shape": "Straight",
-        "bend_deg": -2.9
+        "shape": "Dogleg Left",
+        "bend_deg": -15.0
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.880161,
-          "lon": 99.760083,
-          "elev_m": 60.0
+          "lat": 12.880245,
+          "lon": 99.759933,
+          "elev_m": 66.0
         },
         "mid": {
-          "lat": 12.881992,
-          "lon": 99.759729,
+          "lat": 12.882023,
+          "lon": 99.759697,
           "elev_m": 62.0
         },
         "green": {
-          "lat": 12.883717,
-          "lon": 99.7593,
-          "elev_m": 67.0
+          "lat": 12.883801,
+          "lon": 99.758946,
+          "elev_m": 68.0
         },
-        "delta_elev_m": 7.0
+        "delta_elev_m": 2.0
       },
-      "note": "Championship 484y NNW closer alongside eastern reservoir back to Clubhouse",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "Championship 484y NNW closer alongside main northern lake back to Clubhouse",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "B1",
@@ -814,33 +814,33 @@
         "blue_meters": 529
       },
       "satellite_measured": {
-        "length_yd": 574.0,
-        "length_m": 524.9,
-        "bearing_deg": 175.8,
+        "length_yd": 572.5,
+        "length_m": 523.5,
+        "bearing_deg": 173.4,
         "compass": "S",
         "shape": "Straight",
-        "bend_deg": -1.8
+        "bend_deg": -2.6
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.883843,
-          "lon": 99.7568,
-          "elev_m": 76.0
+          "lat": 12.88377,
+          "lon": 99.757616,
+          "elev_m": 71.0
         },
         "mid": {
-          "lat": 12.881469,
-          "lon": 99.75694,
-          "elev_m": 76.0
+          "lat": 12.8815,
+          "lon": 99.75783,
+          "elev_m": 73.0
         },
         "green": {
-          "lat": 12.879136,
-          "lon": 99.757155,
-          "elev_m": 77.0
+          "lat": 12.879095,
+          "lon": 99.758174,
+          "elev_m": 73.0
         },
-        "delta_elev_m": 1.0
+        "delta_elev_m": 2.0
       },
-      "note": "579y straight South opener right beside Clubhouse & resort terrace",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "579y straight South Lane-2 opener descending into central valley",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "B2",
@@ -856,33 +856,33 @@
         "blue_meters": 376
       },
       "satellite_measured": {
-        "length_yd": 408.5,
-        "length_m": 373.5,
-        "bearing_deg": 161.8,
+        "length_yd": 384.0,
+        "length_m": 351.1,
+        "bearing_deg": 162.0,
         "compass": "SSE",
         "shape": "Straight",
-        "bend_deg": -3.9
+        "bend_deg": -4.1
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.878749,
-          "lon": 99.757101,
-          "elev_m": 77.0
+          "lat": 12.878718,
+          "lon": 99.758227,
+          "elev_m": 73.0
         },
         "mid": {
-          "lat": 12.877128,
-          "lon": 99.757584,
-          "elev_m": 70.0
+          "lat": 12.877212,
+          "lon": 99.758667,
+          "elev_m": 68.0
         },
         "green": {
-          "lat": 12.875559,
-          "lon": 99.758174,
-          "elev_m": 76.0
+          "lat": 12.875716,
+          "lon": 99.759225,
+          "elev_m": 68.0
         },
-        "delta_elev_m": -1.0
+        "delta_elev_m": -5.0
       },
-      "note": "SSE valley corridor curving gently into bunkered lower bowl green",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "SSE Lane-2 corridor curving into lower central valley green",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "B3",
@@ -898,33 +898,33 @@
         "blue_meters": 177
       },
       "satellite_measured": {
-        "length_yd": 198.7,
-        "length_m": 181.7,
-        "bearing_deg": 211.7,
-        "compass": "SSW",
+        "length_yd": 180.4,
+        "length_m": 164.9,
+        "bearing_deg": 220.4,
+        "compass": "SW",
         "shape": "Straight",
-        "bend_deg": -0.7
+        "bend_deg": 0.1
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.875298,
-          "lon": 99.757959,
-          "elev_m": 76.0
+          "lat": 12.875371,
+          "lon": 99.759182,
+          "elev_m": 68.0
         },
         "mid": {
-          "lat": 12.874597,
-          "lon": 99.757509,
-          "elev_m": 73.0
+          "lat": 12.874806,
+          "lon": 99.758689,
+          "elev_m": 70.0
         },
         "green": {
-          "lat": 12.873907,
-          "lon": 99.757079,
-          "elev_m": 75.0
+          "lat": 12.874242,
+          "lon": 99.758195,
+          "elev_m": 73.0
         },
-        "delta_elev_m": -1.0
+        "delta_elev_m": 5.0
       },
-      "note": "SSW wooded valley Par 3 framed by mature trees & front bunkers",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "SSW wooded valley Par 3 skirting the south-central pond",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "B4",
@@ -940,33 +940,33 @@
         "blue_meters": 350
       },
       "satellite_measured": {
-        "length_yd": 384.7,
-        "length_m": 351.8,
-        "bearing_deg": 268.1,
-        "compass": "W",
-        "shape": "Straight",
-        "bend_deg": 5.4
+        "length_yd": 353.7,
+        "length_m": 323.5,
+        "bearing_deg": 238.7,
+        "compass": "WSW",
+        "shape": "Dogleg Right",
+        "bend_deg": 37.4
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.873677,
-          "lon": 99.756779,
-          "elev_m": 75.0
+          "lat": 12.873907,
+          "lon": 99.758066,
+          "elev_m": 74.0
         },
         "mid": {
-          "lat": 12.873551,
-          "lon": 99.75517,
-          "elev_m": 79.0
+          "lat": 12.872788,
+          "lon": 99.757101,
+          "elev_m": 72.0
         },
         "green": {
-          "lat": 12.873572,
-          "lon": 99.753539,
-          "elev_m": 78.0
+          "lat": 12.872474,
+          "lon": 99.755652,
+          "elev_m": 79.0
         },
-        "delta_elev_m": 3.0
+        "delta_elev_m": 5.0
       },
-      "note": "Westbound valley floor Par 4 heading into SW bamboo wing",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "SW-to-West Par 4 along the southern perimeter of Valley wing",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "B5",
@@ -982,33 +982,33 @@
         "blue_meters": 341
       },
       "satellite_measured": {
-        "length_yd": 372.9,
-        "length_m": 341.0,
-        "bearing_deg": 104.2,
-        "compass": "ESE",
+        "length_yd": 363.2,
+        "length_m": 332.1,
+        "bearing_deg": 288.4,
+        "compass": "WNW",
         "shape": "Straight",
-        "bend_deg": -4.6
+        "bend_deg": 9.4
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.873258,
-          "lon": 99.752466,
-          "elev_m": 83.0
+          "lat": 12.872443,
+          "lon": 99.755363,
+          "elev_m": 79.0
         },
         "mid": {
-          "lat": 12.872819,
-          "lon": 99.753989,
+          "lat": 12.872788,
+          "lon": 99.753904,
           "elev_m": 79.0
         },
         "green": {
-          "lat": 12.872505,
-          "lon": 99.755513,
-          "elev_m": 76.0
+          "lat": 12.873384,
+          "lon": 99.752466,
+          "elev_m": 81.0
         },
-        "delta_elev_m": -7.0
+        "delta_elev_m": 2.0
       },
-      "note": "ESE return Par 4 from far-west halfway house along south valley wall",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "WNW bottom-ridge Par 4 heading toward the far-SW Valley lake",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "B6",
@@ -1024,33 +1024,33 @@
         "blue_meters": 518
       },
       "satellite_measured": {
-        "length_yd": 609.0,
-        "length_m": 556.9,
-        "bearing_deg": 45.7,
-        "compass": "NE",
+        "length_yd": 560.6,
+        "length_m": 512.6,
+        "bearing_deg": 85.6,
+        "compass": "E",
         "shape": "Dogleg Left",
-        "bend_deg": -35.0
+        "bend_deg": -27.3
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.872369,
-          "lon": 99.755813,
-          "elev_m": 79.0
+          "lat": 12.873907,
+          "lon": 99.752573,
+          "elev_m": 78.0
         },
         "mid": {
-          "lat": 12.873049,
-          "lon": 99.757551,
-          "elev_m": 69.0
+          "lat": 12.87353,
+          "lon": 99.754794,
+          "elev_m": 78.0
         },
         "green": {
-          "lat": 12.875716,
-          "lon": 99.759332,
-          "elev_m": 68.0
+          "lat": 12.874252,
+          "lon": 99.757155,
+          "elev_m": 80.0
         },
-        "delta_elev_m": -11.0
+        "delta_elev_m": 2.0
       },
-      "note": "Sweeping NE Par 5 wrapping around valley pond to eastern valley green",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "566y Eastbound Par 5 sweeping back along the upper SW valley corridor",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "B7",
@@ -1066,33 +1066,33 @@
         "blue_meters": 213
       },
       "satellite_measured": {
-        "length_yd": 232.2,
-        "length_m": 212.3,
-        "bearing_deg": 331.2,
-        "compass": "NNW",
+        "length_yd": 221.2,
+        "length_m": 202.2,
+        "bearing_deg": 20.2,
+        "compass": "NNE",
         "shape": "Straight",
-        "bend_deg": 0.0
+        "bend_deg": -5.0
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.876135,
-          "lon": 99.759332,
-          "elev_m": 67.0
+          "lat": 12.874534,
+          "lon": 99.757369,
+          "elev_m": 80.0
         },
         "mid": {
-          "lat": 12.876971,
-          "lon": 99.75886,
-          "elev_m": 68.0
+          "lat": 12.875413,
+          "lon": 99.757745,
+          "elev_m": 76.0
         },
         "green": {
-          "lat": 12.877808,
-          "lon": 99.758388,
-          "elev_m": 69.0
+          "lat": 12.876239,
+          "lon": 99.758013,
+          "elev_m": 75.0
         },
-        "delta_elev_m": 2.0
+        "delta_elev_m": -5.0
       },
-      "note": "Championship 233y NNW Par 3 climbing back toward center spine",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "Championship 233y NNE Par 3 climbing out of SW wing into Lane 1",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "B8",
@@ -1108,33 +1108,33 @@
         "blue_meters": 428
       },
       "satellite_measured": {
-        "length_yd": 333.8,
-        "length_m": 305.3,
-        "bearing_deg": 352.1,
-        "compass": "N",
-        "shape": "Straight",
-        "bend_deg": 1.8
+        "length_yd": 451.7,
+        "length_m": 413.1,
+        "bearing_deg": 344.6,
+        "compass": "NNW",
+        "shape": "Dogleg Right",
+        "bend_deg": 20.6
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.878331,
-          "lon": 99.758367,
-          "elev_m": 70.0
+          "lat": 12.876584,
+          "lon": 99.75783,
+          "elev_m": 75.0
         },
         "mid": {
-          "lat": 12.879691,
-          "lon": 99.758152,
-          "elev_m": 76.0
-        },
-        "green": {
-          "lat": 12.88105,
-          "lon": 99.757981,
+          "lat": 12.878017,
+          "lon": 99.757079,
           "elev_m": 73.0
         },
-        "delta_elev_m": 3.0
+        "green": {
+          "lat": 12.880109,
+          "lon": 99.756833,
+          "elev_m": 81.0
+        },
+        "delta_elev_m": 6.0
       },
-      "note": "Uphill Northbound center spine Par 4 lined by tall trees",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "468y Northbound Lane-1 climb passing the western lakeside pond",
+      "verification": "locked_official_and_satellite_9of9"
     },
     {
       "id": "B9",
@@ -1150,33 +1150,33 @@
         "blue_meters": 422
       },
       "satellite_measured": {
-        "length_yd": 289.0,
-        "length_m": 264.2,
-        "bearing_deg": 357.5,
+        "length_yd": 433.0,
+        "length_m": 396.0,
+        "bearing_deg": 357.0,
         "compass": "N",
         "shape": "Straight",
-        "bend_deg": 0.9
+        "bend_deg": 0.7
       },
       "gps_dem": {
         "tee": {
-          "lat": 12.881364,
-          "lon": 99.757938,
-          "elev_m": 73.0
+          "lat": 12.88035,
+          "lon": 99.756886,
+          "elev_m": 81.0
         },
         "mid": {
-          "lat": 12.882567,
-          "lon": 99.757873,
-          "elev_m": 73.0
+          "lat": 12.882128,
+          "lon": 99.756779,
+          "elev_m": 77.0
         },
         "green": {
-          "lat": 12.883738,
-          "lon": 99.75783,
-          "elev_m": 71.0
+          "lat": 12.883906,
+          "lon": 99.756693,
+          "elev_m": 76.0
         },
-        "delta_elev_m": -2.0
+        "delta_elev_m": -5.0
       },
-      "note": "Northbound valley closer finishing directly at Clubhouse starter",
-      "verification": "satellite_traced_verify_proshop_order"
+      "note": "461y Northbound Lane-1 closer running directly past Clubhouse terrace",
+      "verification": "locked_official_and_satellite_9of9"
     }
   ]
 }
