@@ -2081,13 +2081,12 @@ body[data-mode="flight"] .sp-mp-lp-cnt { display: none; }
 }
 .sp-mp-rr-state { font-size: 10.5px; color: var(--text-mut); }
 .sp-mp-rr-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.sp-mp-rr-strokes { font-family: var(--font-apple-num); font-size: 12px; color: var(--text-sec); }
+.sp-mp-rr-strokes { font-family: var(--font-apple-num); font-size: 12px; color: var(--text-sec); font-variant-numeric: tabular-nums; }
 .sp-mp-rr-diff {
-  min-width: 36px; padding: 2px 7px; border-radius: 99px; text-align: center;
-  font-family: var(--font-apple-num); font-size: 11.5px; font-weight: 700;
-  background: rgba(255, 255, 255, 0.07); color: var(--text-pri);
+  font-family: var(--font-apple-num); font-size: 12.5px; font-weight: 700;
+  color: var(--text-pri); font-variant-numeric: tabular-nums;
 }
-.sp-mp-rr-diff.is-under { background: rgba(210, 250, 40, 0.14); color: var(--volt); }
+.sp-mp-rr-diff.is-under { color: var(--volt); }
 .sp-btn-danger:hover { background: rgba(255, 77, 103, 0.22); color: #ffd4db; }
 
 .sp-mp-status {

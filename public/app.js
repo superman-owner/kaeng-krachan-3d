@@ -3121,11 +3121,15 @@ function renderMultiplayerUI() {
     const isPReady = Boolean(p.ready || p.isHost);
     const roleParts = [p.isHost ? "Host" : "", isMe ? (isTh ? "คุณ" : "You") : ""].filter(Boolean);
     const roleTxt = roleParts.length ? `<span class="sp-mp-rr-role">${roleParts.join(" · ")}</span>` : "";
-    const diffStr = p.holesDone > 0 ? formatToPar(p.totalDiff) : "—";
-    const diffCls = p.holesDone > 0 && p.totalDiff <= 0 ? "is-under" : "";
-    const rightCol = room.phase === "lobby"
-      ? `<span class="sp-mp-rr-ready ${isPReady ? "is-yes" : ""}">${isPReady ? (isTh ? "พร้อม ✓" : "Ready ✓") : (isTh ? "รอพร้อม" : "Waiting")}</span>`
-      : `<span class="sp-mp-rr-strokes">${p.strokes > 0 ? `${p.strokes} ${isTh ? "ช็อต" : "st"}` : "—"}</span><span class="sp-mp-rr-diff ${diffCls}">${diffStr}</span>`;
+    let rightCol = "";
+    if (room.phase === "lobby") {
+      rightCol = `<span class="sp-mp-rr-ready ${isPReady ? "is-yes" : ""}">${isPReady ? (isTh ? "พร้อม ✓" : "Ready ✓") : (isTh ? "รอพร้อม" : "Waiting")}</span>`;
+    } else {
+      const stPart = p.strokes > 0 ? `<span class="sp-mp-rr-strokes">${p.strokes} ${isTh ? "ช็อต" : "st"}</span>` : "";
+      const diffCls = p.totalDiff <= 0 ? "is-under" : "";
+      const diffPart = p.holesDone > 0 ? `<span class="sp-mp-rr-diff ${diffCls}">${formatToPar(p.totalDiff)}</span>` : "";
+      rightCol = `${stPart}${diffPart}`;
+    }
     const subLine = room.phase === "playing" ? `<span class="sp-mp-rr-state">${mpPlayerStateLabel(p)}</span>` : "";
     return `
       <div class="sp-mp-roster-row ${isMe ? "is-me" : ""}">
