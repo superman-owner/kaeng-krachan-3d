@@ -8,7 +8,7 @@ import {
 } from "./data/holes27.js?v=20261229f";
 import { OVERWORLD_HOLE_SHAPES } from "./data/overworldShapes.js?v=20261229d";
 import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261229d";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229j";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229m";
 import { GolfClashSling } from "./engine/sling.js?v=20261229d";
 import {
   buildChallengeUrl,
@@ -744,14 +744,18 @@ function updateBallGuide() {
   }
 
   const hole = getHole();
-  const club = getClub();
   const lie = sampleTerrain(hole, physics.pos.x, physics.pos.z).surface;
+  if (lie === "green" && selectedClubId !== "pt") {
+    selectedClubId = "pt";
+    syncSlingConfig();
+  }
+  const club = getClub();
   const distToTargetM = Math.hypot(targetPos.x - physics.pos.x, targetPos.z - physics.pos.z);
   const maxClubM = club.carryYds * M_PER_YARD;
   const puttBaseSpeed = club.isPutter ? computePuttBaseSpeed(hole, physics.pos, targetPos, lie) : null;
   const basePower = club.isPutter
     ? 1.0
-    : Math.min(1.0, Math.max(0.22, distToTargetM / Math.max(10, maxClubM)));
+    : Math.min(1.0, Math.max(0.06, distToTargetM / Math.max(10, maxClubM)));
 
   const sim = simulateBallGuide(
     hole,
@@ -764,15 +768,43 @@ function updateBallGuide() {
     spinAdjust,
     puttBaseSpeed
   );
-  const minClear = club.isPutter ? 0.07 : 0.14;
-  for (const pt of sim.points) {
-    const gy = activeWorld.getExactMeshY(pt.x, pt.z) + minClear;
-    if (pt.y < gy) pt.y = gy;
+
+  let renderPts = sim.points;
+  if (!club.isPutter && camMode === "sling" && sim.points.length >= 2) {
+    // In behind-the-ball Sling view, project a clean, restrained ground-hugging aim & curl guide
+    // (16–24m max) so the trajectory never shoots vertically off the top of the screen!
+    const capM = Math.min(24, Math.max(7, distToTargetM * 0.85));
+    const grounded = [];
+    let accM = 0;
+    let prev = sim.points[0];
+    grounded.push(new THREE.Vector3(prev.x, activeWorld.getExactMeshY(prev.x, prev.z) + 0.11, prev.z));
+    for (let i = 1; i < sim.points.length; i++) {
+      const cur = sim.points[i];
+      const segM = Math.hypot(cur.x - prev.x, cur.z - prev.z);
+      if (accM + segM >= capM && segM > 0.001) {
+        const u = (capM - accM) / segM;
+        const ix = prev.x + (cur.x - prev.x) * u;
+        const iz = prev.z + (cur.z - prev.z) * u;
+        grounded.push(new THREE.Vector3(ix, activeWorld.getExactMeshY(ix, iz) + 0.11, iz));
+        break;
+      }
+      accM += segM;
+      grounded.push(new THREE.Vector3(cur.x, activeWorld.getExactMeshY(cur.x, cur.z) + 0.11, cur.z));
+      prev = cur;
+    }
+    renderPts = grounded;
+  } else {
+    const minClear = club.isPutter ? 0.06 : 0.14;
+    for (const pt of renderPts) {
+      const gy = activeWorld.getExactMeshY(pt.x, pt.z) + minClear;
+      if (pt.y < gy) pt.y = gy;
+    }
   }
-  guideGeo.setFromPoints(sim.points);
+
+  guideGeo.setFromPoints(renderPts);
   guideGeo.computeBoundingSphere();
   guideMat.color.setHex(sim.willHole ? 0xffffff : 0xd2fa28);
-  guideLine.visible = sim.points.length >= 2;
+  guideLine.visible = renderPts.length >= 2;
 
   const tSamp = sampleTerrain(hole, targetPos.x, targetPos.z);
   const ty = activeWorld.getExactMeshY(targetPos.x, targetPos.z);
@@ -787,15 +819,16 @@ function updateBallGuide() {
 // ============================================================================
 function fireGolfShot(pullPower, curlRatio, aimOffsetRad, needleErr, tag, isPerfect) {
   const hole = getHole();
-  const club = getClub();
   const lie = sampleTerrain(hole, physics.pos.x, physics.pos.z).surface;
+  if (lie === "green" && selectedClubId !== "pt") selectedClubId = "pt";
+  const club = getClub();
   const distToTargetM = Math.hypot(targetPos.x - physics.pos.x, targetPos.z - physics.pos.z);
   const maxClubM = club.carryYds * M_PER_YARD;
 
   const puttBaseSpeed = club.isPutter ? computePuttBaseSpeed(hole, physics.pos, targetPos, lie) : null;
   const basePower = club.isPutter
     ? 1.0
-    : Math.min(1.0, Math.max(0.22, distToTargetM / Math.max(10, maxClubM)));
+    : Math.min(1.0, Math.max(0.06, distToTargetM / Math.max(10, maxClubM)));
 
   strokesOnHole += 1;
   const launchYaw = getAimYaw() + aimOffsetRad;
@@ -1530,9 +1563,10 @@ function renderHUD() {
   document.getElementById("btn-next-hole").textContent = t.btnNextHole;
   document.getElementById("btn-holed-share").textContent = lang === "th" ? "ดูอันดับ" : "VIEW RANK";
 
-  // Shared 9-Club Drawer
+  // Shared 9-Club Drawer (on the putting green, restrict to Putter so players never blast a wood/wedge on the green!)
   const drawer = document.getElementById("club-drawer");
-  drawer.innerHTML = CLUBS.map((c) => `
+  const visibleClubs = surf === "green" ? CLUBS.filter((c) => c.isPutter) : CLUBS;
+  drawer.innerHTML = visibleClubs.map((c) => `
     <button class="gc-cd-btn ${c.id === selectedClubId ? "active" : ""}" data-cid="${c.id}" type="button">
       <span class="gc-cd-left">
         <span class="gc-cd-ico">${getForgedClubSvg(c.id)}</span>

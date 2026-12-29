@@ -367,7 +367,8 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
 
   const points = [p.clone()];
   const dt = 1 / 40;
-  const maxSteps = club.isPutter ? 110 : 210;
+  const maxSteps = club.isPutter ? 95 : 190;
+  const maxPuttDistM = Math.min(20, Math.max(4.5, Math.hypot(hole.pin.x - startPos.x, hole.pin.z - startPos.z) + 3.0));
 
   // Lateral perpendicular axis for authentic Magnus curl
   const perpX = Math.cos(aimYawRad);
@@ -392,9 +393,12 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
       const treeHit = checkTreeCollision(hole, p, v, true, canopyCd <= 0, prevGuide);
       if (treeHit) {
         points.push(p.clone());
-        backspin *= 0.15;
-        sidespin *= 0.15;
-        if (treeHit === "leaves") canopyCd = 0.22;
+        if (!hasLanded) {
+          hasLanded = true;
+          landingPos.copy(p);
+        }
+        // Stop guide cleanly at tree impact (never draw wild backwards ricochet loops across the screen!)
+        break;
       }
 
       points.push(p.clone());
@@ -420,15 +424,18 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
           backspin *= 0.3;
           bounces++;
         }
-        // Golf Clash Ball Guide shows landing + first 2 bounce arcs (stops cleanly before full roll!)
-        if (bounces >= 2 || v.y < 1.1) {
+        // Clean concise guide: landing + at most 1 short hop (max 12m post-landing)
+        const postLandDist = Math.hypot(p.x - landingPos.x, p.z - landingPos.z);
+        if (bounces >= 1 && (bounces >= 2 || v.y < 1.1 || postLandDist >= 12)) {
           state = "rolling";
           if (!club.isPutter) break;
         }
+      } else if (hasLanded && Math.hypot(p.x - landingPos.x, p.z - landingPos.z) >= 12) {
+        break;
       }
     } else {
       const samp = sampleTerrain(hole, p.x, p.z);
-      if (samp.surface === "water" || (club.isPutter && Math.hypot(p.x - startPos.x, p.z - startPos.z) > 34)) {
+      if (samp.surface === "water" || (club.isPutter && Math.hypot(p.x - startPos.x, p.z - startPos.z) > maxPuttDistM)) {
         break;
       }
       const n = sampleNormal(hole, p.x, p.z);
@@ -443,7 +450,10 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
       const prevRollG = p.clone();
       p.x += v.x * dt;
       p.z += v.z * dt;
-      checkTreeCollision(hole, p, v, false, false, prevRollG);
+      if (checkTreeCollision(hole, p, v, false, false, prevRollG)) {
+        points.push(p.clone());
+        break;
+      }
       const nextS = sampleTerrain(hole, p.x, p.z);
       if (nextS.surface === "water") break;
       p.y = nextS.y + 0.06;
