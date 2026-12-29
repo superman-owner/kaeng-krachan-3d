@@ -588,19 +588,19 @@ export class RemoteGolfers3D {
         const sy = (-this._projVec.y * 0.5 + 0.5) * H;
         if (sx >= 24 && sx <= W - 24 && sy >= 58 && sy <= H - 72) {
           entry.badgeEl.classList.remove("is-hidden");
+          entry.badgeEl.classList.toggle("is-flight", p.state === "flight");
           entry.badgeEl.style.left = `${sx.toFixed(1)}px`;
           entry.badgeEl.style.top = `${sy.toFixed(1)}px`;
           entry.badgeEl.querySelector(".sp-mp-tag-name").textContent = p.name;
           let meta = "";
           if (p.holed) {
-            meta = `✓ ${p.strokes}`;
+            meta = `✓${p.strokes}`;
           } else if (p.state === "flight") {
-            meta = `#${p.strokes} · FLY`;
+            meta = `#${p.strokes}`;
           } else if (Number.isFinite(p.distToPinM)) {
-            const dStr = p.distToPinM < 25 ? `${p.distToPinM.toFixed(1)}m` : `${Math.round(p.distToPinM * YARDS_PER_M)}y`;
-            meta = `#${p.strokes || 1} · ${dStr}`;
+            meta = p.distToPinM < 25 ? `${p.distToPinM.toFixed(1)}m` : `${Math.round(p.distToPinM * YARDS_PER_M)}y`;
           } else {
-            meta = p.strokes > 0 ? `#${p.strokes}` : "TEE";
+            meta = p.strokes > 0 ? `#${p.strokes}` : "";
           }
           entry.badgeEl.querySelector(".sp-mp-tag-meta").textContent = meta;
           continue;

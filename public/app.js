@@ -22,7 +22,7 @@ import {
   RemoteGolfers3D,
   buildRoomInviteUrl,
   parseRoomFromUrl,
-} from "./engine/multiplayer.js?v=20261229mp8";
+} from "./engine/multiplayer.js?v=20261229mp9";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -688,7 +688,7 @@ function syncSlingConfig() {
   document.getElementById("btn-cam-toggle").classList.toggle("active", camMode === "aim");
   document.getElementById("btn-retry").classList.toggle("is-hidden", inMp);
 
-  // Spectator Turn Bar when watching friend's turn in Play / Aim / Scout mode
+  // Spectator Turn Capsule when watching friend's turn in Play / Aim / Scout mode
   const turnBar = document.getElementById("mp-turn-bar");
   const isPlayScreen = camMode === "sling" || camMode === "aim" || camMode === "scout";
   if (inMp && isPlayScreen && !myTurn && !holeSummaryOpen) {
@@ -698,15 +698,17 @@ function syncSlingConfig() {
       document.getElementById("mp-turn-dot").style.background = tp.colorHex || "#38D9FF";
       const isFly = tp.state === "flight";
       document.getElementById("mp-turn-text").textContent = lang === "th"
-        ? (isFly ? `ตาของ ${tp.name} · ลูกกำลังลอย...` : `ตาของ ${tp.name} · กำลังตีช็อต #${tp.strokes + 1}`)
-        : (isFly ? `${tp.name}'s turn · Ball in flight...` : `${tp.name}'s turn · Shot #${tp.strokes + 1}`);
+        ? (isFly ? `${tp.name} · ลูกลอยช็อต ${tp.strokes}` : `ตาของ ${tp.name} · ช็อต ${tp.strokes + 1}`)
+        : (isFly ? `${tp.name} · Shot ${tp.strokes}` : `${tp.name}'s turn · Shot ${tp.strokes + 1}`);
       const subEl = document.getElementById("mp-turn-sub");
       if (isHoledOut) {
+        turnBar.classList.add("has-sub");
         subEl.classList.remove("is-hidden");
         subEl.textContent = lang === "th"
-          ? `คุณลงหลุมแล้ว (${strokesOnHole} ช็อต) · รอสรุปหลุมพร้อมกัน`
-          : `You holed out (${strokesOnHole}) · Waiting for hole summary`;
+          ? `คุณจบหลุมแล้ว (${strokesOnHole}) · รอสรุปพร้อมกัน`
+          : `Holed (${strokesOnHole}) · Waiting for summary`;
       } else {
+        turnBar.classList.remove("has-sub");
         subEl.classList.add("is-hidden");
       }
     } else {
@@ -3009,28 +3011,27 @@ function renderMultiplayerUI() {
     rosterTitle.textContent = isTh ? `พร้อมครบ ${players.length}/${players.length}` : `All ready ${players.length}/${players.length}`;
   }
 
-  // Update floating compact HUD pill
+  // Update Broadcast Scorebug (single flat row — zero nested pills, Volt reserved strictly for active shooter!)
   livePill.classList.remove("is-hidden");
   document.getElementById("mp-lp-dot").classList.toggle("is-off", !mp.connected);
-  document.getElementById("mp-lp-code").textContent = `ROOM ${room.code}`;
-  document.getElementById("mp-lp-count").textContent = `${players.length}/${room.maxPlayers} · ${room.holeId}`;
+  document.getElementById("mp-lp-code").textContent = room.code;
+  document.getElementById("mp-lp-count").textContent = `${players.length}/${room.maxPlayers}`;
   document.getElementById("mp-lp-players").innerHTML = players.map((p) => {
-    const isMe = p.id === mp.playerId;
     const isTurn = room.phase === "playing" && !room.holeSummaryOpen && room.turnPlayerId === p.id && !p.holed;
-    let scoreTxt = "TEE";
+    let stTxt = "";
     if (p.holed) {
-      scoreTxt = p.strokes > 0 ? `✓${p.strokes}` : "NEXT";
+      stTxt = p.strokes > 0 ? `✓${p.strokes}` : "";
     } else if (isTurn) {
-      scoreTxt = p.state === "flight" ? `#${p.strokes} FLY` : (isTh ? "กำลังตี" : "TURN");
+      stTxt = p.state === "flight"
+        ? (isTh ? `ช็อต ${p.strokes}` : `#${p.strokes}`)
+        : (isTh ? "ตี" : "UP");
     } else if (p.strokes > 0) {
-      scoreTxt = `#${p.strokes}`;
+      stTxt = `#${p.strokes}`;
     } else if (room.phase === "lobby") {
-      scoreTxt = p.ready || p.isHost ? "READY" : "WAIT";
-    } else {
-      scoreTxt = isTh ? "รอตา" : "WAIT";
+      stTxt = p.ready || p.isHost ? "✓" : "";
     }
-    const diffTxt = p.holesDone > 0 ? ` ${formatToPar(p.totalDiff)}` : "";
-    return `<span class="sp-mp-lp-chip ${isMe ? "is-self" : ""} ${isTurn ? "is-turn" : ""}"><i style="background:${p.colorHex}"></i><span>${escapeHtml(p.name)}</span><b>${scoreTxt}</b>${diffTxt ? `<small>${diffTxt}</small>` : ""}</span>`;
+    const diffTxt = p.holesDone > 0 ? formatToPar(p.totalDiff) : "";
+    return `<span class="sp-mp-lp-item ${isTurn ? "is-turn" : ""} ${p.holed ? "is-holed" : ""}"><i style="background:${p.colorHex}"></i><span class="sp-mp-lp-name">${escapeHtml(p.name)}</span>${stTxt ? `<span class="sp-mp-lp-st">${stTxt}</span>` : ""}${diffTxt ? `<span class="sp-mp-lp-diff">${diffTxt}</span>` : ""}</span>`;
   }).join("");
 
   // Update Active Room Modal
@@ -3133,8 +3134,8 @@ function renderMultiplayerUI() {
       ? `สรุปหลุม ${hole.id}`
       : `HOLE ${hole.id} SUMMARY`;
     document.getElementById("hb-meta").textContent = isTh
-      ? `PAR ${hole.par} · ลงหลุมครบทุกคนแล้ว (${players.length}/${players.length})`
-      : `PAR ${hole.par} · ALL PLAYERS FINISHED (${players.length}/${players.length})`;
+      ? `Par ${hole.par} · ครบ ${players.length}/${players.length} คน`
+      : `Par ${hole.par} · ${players.length}/${players.length} finished`;
 
     const ranked = [...players].sort((a, b) => {
       const aFin = a.strokes > 0 ? a.strokes : 999;
@@ -3142,23 +3143,25 @@ function renderMultiplayerUI() {
       if (aFin !== bFin) return aFin - bFin;
       return (a.totalDiff || 0) - (b.totalDiff || 0);
     });
+    const bestHoleStrokes = ranked.find((p) => p.strokes > 0)?.strokes ?? null;
     holedBox.classList.remove("is-hidden");
     holedBox.innerHTML = ranked.map((p, idx) => {
       const hasScore = p.strokes > 0;
+      const isLead = hasScore && p.strokes === bestHoleStrokes;
       const holeScoreTxt = hasScore
         ? `${p.strokes} (${formatToPar(p.strokes - hole.par)})`
         : (isTh ? "รอหลุมถัดไป" : "Next hole");
       const totalTxt = p.holesDone > 0
-        ? ` · ${isTh ? "รวม" : "Tot"} ${formatToPar(p.totalDiff)}`
+        ? ` · ${formatToPar(p.totalDiff)}`
         : "";
       return `
         <div class="sp-mp-hb-row">
           <span class="sp-mp-hb-left">
-            <span style="opacity:.55;font-variant-numeric:tabular-nums;min-width:16px">${idx + 1}.</span>
+            <span class="sp-mp-hb-rank">${idx + 1}</span>
             <i style="background:${p.colorHex}"></i>
             <span>${escapeHtml(p.name)}${p.id === mp.playerId ? (isTh ? " (คุณ)" : " (You)") : ""}</span>
           </span>
-          <span class="sp-mp-hb-stat ${hasScore ? "" : "is-wait"}">${holeScoreTxt}${totalTxt}</span>
+          <span class="sp-mp-hb-stat ${!hasScore ? "is-wait" : (isLead ? "is-lead" : "")}">${holeScoreTxt}${totalTxt}</span>
         </div>
       `;
     }).join("");

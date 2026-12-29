@@ -7,7 +7,7 @@
   <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=20261229mp8" />
+  <link rel="stylesheet" href="/styles.css?v=20261229mp9" />
   <script type="importmap">
     {
       "imports": {
@@ -117,14 +117,14 @@
     <button class="sp-cb-btn" id="btn-accept-challenge" type="button">PLAY</button>
   </div>
 
-  <!-- LIVE MULTIPLAYER ROOM HUD PILL (VISIBLE ONLY WHEN IN A LIVE ROOM) -->
+  <!-- LIVE MULTIPLAYER ROOM SCOREBUG (BORDERLESS SINGLE-ROW SPATIAL BAR) -->
   <button class="sp-mp-live-pill is-hidden" id="mp-live-pill" type="button" aria-label="สถานะห้องเล่นกับเพื่อน">
-    <span class="sp-mp-lp-top">
+    <span class="sp-mp-lp-players" id="mp-lp-players"></span>
+    <span class="sp-mp-lp-room">
       <span class="sp-mp-live-dot" id="mp-lp-dot" aria-hidden="true"></span>
-      <strong id="mp-lp-code">ROOM</strong>
+      <span class="sp-mp-lp-code" id="mp-lp-code">ROOM</span>
       <span class="sp-mp-lp-cnt" id="mp-lp-count">1/4</span>
     </span>
-    <span class="sp-mp-lp-players" id="mp-lp-players"></span>
   </button>
 
   <!-- ======================================================================
@@ -440,8 +440,10 @@
 
   <!-- MULTIPLAYER SPECTATOR TURN BAR (SHOWN WHEN WATCHING FRIEND'S TURN) -->
   <div class="sp-mp-turn-bar is-hidden" id="mp-turn-bar" role="status" aria-live="polite">
-    <span class="sp-mp-turn-dot" id="mp-turn-dot" aria-hidden="true"></span>
-    <span class="sp-mp-turn-main" id="mp-turn-text">ตาของเพื่อน...</span>
+    <div class="sp-mp-turn-row">
+      <span class="sp-mp-turn-dot" id="mp-turn-dot" aria-hidden="true"></span>
+      <span class="sp-mp-turn-main" id="mp-turn-text">ตาของเพื่อน</span>
+    </div>
     <span class="sp-mp-turn-sub is-hidden" id="mp-turn-sub"></span>
   </div>
 
@@ -797,6 +799,6 @@
     <span id="mp-toast-text"></span>
   </div>
 
-  <script type="module" src="/app.js?v=20261229mp8"></script>
+  <script type="module" src="/app.js?v=20261229mp9"></script>
 </body>
 </html>
