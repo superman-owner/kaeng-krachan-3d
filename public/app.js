@@ -3895,9 +3895,9 @@ function renderOlympicModal() {
 }
 
 // ============================================================================
-// KAENG KRACHAN EVENTS, TOURNAMENTS & PROMOTIONS HUB (#event-modal)
+// KAENG KRACHAN REAL-WORLD EVENTS, PROMOTIONS & CLUB NEWS HUB (#event-modal)
 // ============================================================================
-let eventFilterTab = "all"; // 'all' | 'tournament' | 'promo'
+let eventFilterTab = "all"; // 'all' | 'tournament' | 'promo' | 'news'
 
 function openEventModal(tab = "all") {
   eventFilterTab = tab;
@@ -3911,116 +3911,160 @@ function closeEventModal() {
 
 function renderEventModal() {
   const isTh = lang === "th";
-  document.getElementById("event-modal-title").textContent = isTh ? "กิจกรรมและโปรโมชั่นสนาม" : "Kaeng Krachan Events";
+  document.getElementById("event-modal-title").textContent = isTh
+    ? "แก่งกระจาน คันทรี่ คลับ"
+    : "Kaeng Krachan Country Club";
   document.getElementById("event-modal-sub").textContent = isTh
-    ? "แก่งกระจาน คันทรี่ คลับ · 27 หลุม เพชรบุรี"
-    : "Kaeng Krachan Country Club · 27 Holes, Phetchaburi";
+    ? "ข่าวสาร ทัวร์นาเมนต์ และโปรโมชั่นออกรอบจริง"
+    : "Real-World Club Events, Promotions & News";
   document.getElementById("ev-tab-all").textContent = isTh ? "ทั้งหมด" : "All";
   document.getElementById("ev-tab-tourn").textContent = isTh ? "ทัวร์นาเมนต์" : "Tournaments";
   document.getElementById("ev-tab-promo").textContent = isTh ? "โปรโมชั่น" : "Promotions";
+  document.getElementById("ev-tab-news").textContent = isTh ? "ข่าวสาร" : "News";
   document.getElementById("ev-foot-note").textContent = isTh
     ? CLUB_INFO.rateDisclaimerTh
     : CLUB_INFO.rateDisclaimerEn;
   document.getElementById("btn-ev-call").textContent = isTh
-    ? `โทรจอง ${CLUB_INFO.phone}`
+    ? `โทร ${CLUB_INFO.phone}`
     : `Call ${CLUB_INFO.phone}`;
 
   document.querySelectorAll("[data-evtab]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.evtab === eventFilterTab);
   });
 
-  const c3Best = scoreMap["C3"];
-  const c3StatHtml = c3Best
-    ? (isTh
-        ? `สถิติ 3D ของคุณบน C3: <strong>${c3Best.strokes} (${formatToPar(c3Best.strokes - 5)})</strong>`
-        : `Your 3D Best on C3: <strong>${c3Best.strokes} (${formatToPar(c3Best.strokes - 5)})</strong>`)
-    : "";
+  const mapsUrl = "https://www.google.com/maps/place/Kaeng+Krachan+Country+Club/@12.8822666,99.7564023,17z";
+  const showTourn = eventFilterTab === "all" || eventFilterTab === "tournament";
+  const showPromo = eventFilterTab === "all" || eventFilterTab === "promo";
+  const showNews = eventFilterTab === "all" || eventFilterTab === "news";
 
-  const items = [
-    {
-      cat: "tournament",
-      hero: true,
-      meta: isTh ? "ทัวร์นาเมนต์ประจำปี" : "Annual Tournament",
-      date: isTh ? "ส.ค. – ก.ย. · หัวหิน–ชะอำ" : "Aug – Sep · Hua Hin",
-      title: isTh ? "Hua Hin & Cha-Am Golf Festival · แก่งกระจาน" : "Hua Hin & Cha-Am Golf Festival · Kaeng Krachan",
-      price: isTh ? "~฿2,026 <small>/ ท่าน (อ้างอิงทัวร์นาเมนต์)</small>" : "~฿2,026 <small>/ player (festival ref)</small>",
-      desc: isTh
-        ? "รอบแข่งขันประจำเทศกาลกอล์ฟโซนหัวหิน–ชะอำ บนคอร์สภูเขา Jack Nicklaus และทะเลสาบ รวมกรีนฟี แคดดี้ และงานเลี้ยงรางวัล"
-        : "Regional festival stop across the Jack Nicklaus Mountain and Lake loops with green fee, caddie, and prize dinner.",
-      priLabel: isTh ? "ซ้อมหลุม C3 ก่อนแข่ง" : "Practice Hole C3",
-      priAction: "play-c3",
-      secLabel: isTh ? "สอบถาม / จองรอบ" : "Book / Inquire",
-      secAction: "book",
-    },
-    {
-      cat: "promo",
-      hero: false,
-      meta: isTh ? "โปรโมชั่นกรีนฟี" : "Green Fee",
-      date: isTh ? "วันธรรมดา / วันหยุด" : "Weekday / Weekend",
-      title: isTh ? "แพ็กเกจออกรอบครบจบ All-In (18 หลุม)" : "All-Inclusive 18-Hole Green Fee",
-      price: isTh ? "เริ่ม ~฿1,199 <small>วันธรรมดา · วันหยุด ~฿1,399+</small>" : "From ~฿1,199 <small>Weekday · Weekend ~฿1,399+</small>",
-      desc: isTh
-        ? "รวมกรีนฟี 18 หลุม แคดดี้ และรถกอล์ฟนั่งร่วม วิวหุบเขาและอ่างเก็บน้ำขอบอุทยานแห่งชาติแก่งกระจาน"
-        : "Includes 18-hole green fee, caddie, and shared golf cart along Kaeng Krachan National Park.",
-      priLabel: isTh ? "จองออกรอบสนามจริง" : "Book Tee Time",
-      priAction: "book",
-      secLabel: isTh ? "ส่องคอร์สทะเลสาบ A" : "Preview Lake A",
-      secAction: "preview-a1",
-    },
-    {
-      cat: "promo",
-      hero: false,
-      meta: isTh ? "Stay & Play · ก๊วนและองค์กร" : "Stay & Play · Groups",
-      date: isTh ? "ห่างหัวหิน 45 นาที" : "45 min from Hua Hin",
-      title: isTh ? "พักรีสอร์ท + ออกรอบครบ 27 หลุม" : "Resort Stay & Play · Full 27 Holes",
-      price: "",
-      desc: isTh
-        ? "ออกรอบครบ 3 คอร์ส (Mountain C · Lake A · Valley B) รองรับทริปก๊วนเพื่อนและกอล์ฟเอ้าท์ติ้งบริษัท"
-        : "Play all 3 loops (Mountain C · Lake A · Valley B) for weekend friend trips and corporate outings.",
-      priLabel: isTh ? "เช็กแพ็กเกจกับสนาม" : "Check Package",
-      priAction: "book",
-      secLabel: isTh ? "เปิดผัง 27 หลุม" : "27H Map",
-      secAction: "map",
-    },
-    {
-      cat: "tournament",
-      hero: false,
-      meta: isTh ? "ชาเลนจ์ 3D ซิกเนเจอร์" : "3D Signature Challenge",
-      date: isTh ? "หลุม C3 · Par 5 · HCP 1" : "Hole C3 · Par 5 · HCP 1",
-      title: isTh ? "พิชิตหลุมซิกเนเจอร์ Jack Nicklaus (C3)" : "Jack Nicklaus Signature Hole C3",
-      price: "",
-      desc: isTh
-        ? "ซ้อมอ่านลมจริงบนหลุมที่ยากที่สุดของสนาม (538 หลา) แล้วชวนเพื่อนดวลออนไลน์ก่อนไปออกรอบจริง"
-        : "Dial in live wind on the club's #1 handicap 538-yard Par 5 and challenge your group online.",
-      liveStat: c3StatHtml,
-      priLabel: isTh ? "ลงตีหลุม C3" : "Play Hole C3",
-      priAction: "play-c3",
-      secLabel: isTh ? "ชวนเพื่อนดวลออนไลน์" : "Play Online",
-      secAction: "mp",
-    },
-  ];
-
-  const visible = eventFilterTab === "all" ? items : items.filter((it) => it.cat === eventFilterTab);
-  const listEl = document.getElementById("event-list");
-  listEl.innerHTML = visible.map((it, idx) => {
-    const isFeatured = it.hero || (eventFilterTab !== "all" && idx === 0);
-    return `
-      <article class="${isFeatured ? "ev-hero-card" : "ev-row"}">
-        <div class="ev-card-top">
-          <span class="ev-meta ${it.cat === "promo" ? "is-promo" : ""}">${it.meta}</span>
-          <span class="ev-date">${it.date}</span>
+  const tournHtml = showTourn ? `
+    <section class="ev-section">
+      ${eventFilterTab === "all" ? `<div class="ev-sec-label">${isTh ? "ทัวร์นาเมนต์ประจำปี" : "Featured Tournament"}</div>` : ""}
+      <article class="ev-poster">
+        <div class="ev-poster-media">
+          <img src="/assets/events/event_festival.webp?v=20261229mp35" alt="Kaeng Krachan Golf Festival" loading="eager" decoding="async" />
+          <div class="ev-date-tile">
+            <span class="ev-dt-mon">${isTh ? "ก.ย." : "SEP"}</span>
+            <span class="ev-dt-day">3–4</span>
+          </div>
+          <span class="ev-photo-chip">${isTh ? "หัวหิน–ชะอำ กอล์ฟ เฟสติวัล" : "Hua Hin Golf Festival"}</span>
         </div>
-        <h3 class="ev-title">${it.title}</h3>
-        ${it.price ? `<div class="ev-price">${it.price}</div>` : ""}
-        <p class="ev-desc">${it.desc}</p>
-        ${it.liveStat ? `<div class="ev-live-stat">${it.liveStat}</div>` : ""}
-        <div class="ev-actions">
-          <button type="button" class="${isFeatured ? "ev-btn-pri" : "ev-btn-sec"}" data-evact="${it.priAction}">${it.priLabel}</button>
-          <button type="button" class="${isFeatured ? "ev-btn-sec" : "ev-btn-link"}" data-evact="${it.secAction}">${it.secLabel}</button>
+        <div class="ev-poster-body">
+          <h3 class="ev-title">${isTh ? "Hua Hin & Cha-Am Golf Festival · สนามแก่งกระจาน" : "Hua Hin & Cha-Am Golf Festival · Kaeng Krachan"}</h3>
+          <div class="ev-fact-strip">
+            <span>${isTh ? "คอร์ส Mountain & Lake (18 หลุม)" : "Mountain & Lake Courses (18H)"}</span>
+            <span class="ev-fact-price">${isTh ? "~฿2,026 / ท่าน" : "~฿2,026 / player"}</span>
+          </div>
+          <p class="ev-desc">${isTh
+            ? "รอบแข่งขันประจำเทศกาลกอล์ฟโซนหัวหิน–ชะอำ บนคอร์สภูเขา Jack Nicklaus และทะเลสาบ รวมกรีนฟี แคดดี้ งานเลี้ยงอาหารค่ำ และของรางวัล"
+            : "Official regional tournament stop across the Jack Nicklaus Mountain and Lake loops — includes green fee, caddie, dinner banquet, and prizes."}</p>
+          <div class="ev-actions">
+            <a class="ev-btn-pri" href="tel:${CLUB_INFO.phone.replace(/[^0-9+]/g, "")}">${isTh ? "โทรสมัคร / สอบถาม" : "Call to Register"}</a>
+            <button type="button" class="ev-btn-sec" data-evact="book">${isTh ? "ข้อมูลสนามและจองรอบ" : "Club Info & Booking"}</button>
+          </div>
         </div>
       </article>
-    `;
-  }).join("");
+    </section>
+  ` : "";
+
+  const promoHtml = showPromo ? `
+    <section class="ev-section">
+      ${eventFilterTab === "all" ? `<div class="ev-sec-label">${isTh ? "โปรโมชั่นออกรอบและแพ็กเกจ" : "Green Fee & Resort Packages"}</div>` : ""}
+      <div class="ev-promo-grid">
+        <article class="ev-promo-card">
+          <div class="ev-promo-media">
+            <img src="/assets/events/promo_greenfee.webp?v=20261229mp35" alt="All-In Green Fee Package" loading="lazy" decoding="async" />
+            <span class="ev-photo-chip">${isTh ? "All-In 18 หลุม" : "All-In 18H"}</span>
+          </div>
+          <div class="ev-promo-body">
+            <h3 class="ev-promo-title">${isTh ? "โปรกรีนฟีครบจบ วันธรรมดา / วันหยุด" : "All-Inclusive Green Fee"}</h3>
+            <div class="ev-rate-rows">
+              <div class="ev-rate-row">
+                <span>${isTh ? "วันธรรมดา" : "Weekday"}</span>
+                <strong>~฿1,199</strong>
+              </div>
+              <div class="ev-rate-row">
+                <span>${isTh ? "เสาร์–อาทิตย์ / นักขัตฤกษ์" : "Weekend / Holiday"}</span>
+                <strong>~฿1,399+</strong>
+              </div>
+            </div>
+            <p class="ev-promo-note">${isTh
+              ? "รวมกรีนฟี 18 หลุม + แคดดี้ + รถกอล์ฟนั่งร่วม"
+              : "Includes 18H green fee, caddie, and shared cart."}</p>
+            <button type="button" class="ev-promo-btn" data-evact="book">${isTh ? "จองออกรอบ" : "Book Tee Time"}</button>
+          </div>
+        </article>
+
+        <article class="ev-promo-card">
+          <div class="ev-promo-media">
+            <img src="/assets/events/promo_stayplay.webp?v=20261229mp35" alt="Kaeng Krachan Stay & Play Resort" loading="lazy" decoding="async" />
+            <span class="ev-photo-chip">Stay &amp; Play</span>
+          </div>
+          <div class="ev-promo-body">
+            <h3 class="ev-promo-title">${isTh ? "พักรีสอร์ท + ออกรอบ 27 หลุม" : "Resort Stay & Play · 27 Holes"}</h3>
+            <div class="ev-rate-rows">
+              <div class="ev-rate-row">
+                <span>${isTh ? "คอร์สสนาม" : "Courses"}</span>
+                <strong class="is-neutral">Mountain · Lake · Valley</strong>
+              </div>
+              <div class="ev-rate-row">
+                <span>${isTh ? "ทำเล" : "Location"}</span>
+                <strong class="is-neutral">${isTh ? "ห่างหัวหิน 45 นาที" : "45 min from Hua Hin"}</strong>
+              </div>
+            </div>
+            <p class="ev-promo-note">${isTh
+              ? "เหมาะสำหรับทริปสุดสัปดาห์ ก๊วนเพื่อน และกอล์ฟเอ้าท์ติ้งองค์กร"
+              : "Ideal for weekend getaways, friend groups, and corporate outings."}</p>
+            <button type="button" class="ev-promo-btn" data-evact="book">${isTh ? "สอบถามแพ็กเกจ" : "Inquire Package"}</button>
+          </div>
+        </article>
+      </div>
+    </section>
+  ` : "";
+
+  const newsHtml = showNews ? `
+    <section class="ev-section">
+      ${eventFilterTab === "all" ? `<div class="ev-sec-label">${isTh ? "ข่าวสารและประกาศสนาม" : "Club News & Announcements"}</div>` : ""}
+      <div class="ev-news-box">
+        <article class="ev-news-item">
+          <div class="ev-news-top">
+            <span class="ev-news-tag">${isTh ? "ประกาศสนาม" : "Course Update"}</span>
+            <span class="ev-date">${isTh ? "27 หลุมมาตรฐาน" : "27 Championship Holes"}</span>
+          </div>
+          <h4 class="ev-news-title">${isTh ? "เปิดจองออกรอบครบ 3 คอร์ส — แนะนำสำรองเวลาล่วงหน้า" : "All 3 Loops Open — Advance Tee-Time Booking Recommended"}</h4>
+          <p class="ev-news-desc">${isTh
+            ? "สัมผัสคอร์สภูเขา Jack Nicklaus (9 หลุม) และคอร์สทะเลสาบ–หุบเขา (18 หลุม) สามารถตรวจสอบเวลาทีไทม์และสภาพสนามล่าสุดกับฝ่ายรับจองโดยตรงก่อนเดินทาง"
+            : "Experience the 9-hole Jack Nicklaus Mountain loop alongside the 18-hole Lake and Valley courses. Confirm daily tee times and seasonal availability with the Pro Shop."}</p>
+        </article>
+
+        <article class="ev-news-item">
+          <div class="ev-news-top">
+            <span class="ev-news-tag">${isTh ? "ก๊วนและองค์กร" : "Group Outings"}</span>
+            <span class="ev-date">${isTh ? "Shotgun / Group" : "Shotgun / Group"}</span>
+          </div>
+          <h4 class="ev-news-title">${isTh ? "รับจัดแข่งขันกอล์ฟองค์กร ก๊วนสังสรรค์ และงานเลี้ยงคลับเฮาส์" : "Corporate Tournaments, Club Groups & Clubhouse Dining"}</h4>
+          <p class="ev-news-desc">${isTh
+            ? "รองรับการปิดรอบแบบ Shotgun Start หรือจัดกลุ่ม Tee-Time ต่อเนื่อง พร้อมบริการอาหารและห้องจัดเลี้ยงหลังจบการแข่งขัน"
+            : "Full tournament support for Shotgun Starts or consecutive tee-time blocks with clubhouse banquet catering."}</p>
+        </article>
+
+        <article class="ev-news-item">
+          <div class="ev-news-top">
+            <span class="ev-news-tag">${isTh ? "การเดินทาง" : "Directions"}</span>
+            <span class="ev-date">${isTh ? "อ.แก่งกระจาน จ.เพชรบุรี" : "Kaeng Krachan, Phetchaburi"}</span>
+          </div>
+          <h4 class="ev-news-title">${isTh ? "พิกัดสนามริมขอบอุทยานแห่งชาติแก่งกระจาน" : "Scenic Hillside Location Beside Kaeng Krachan National Park"}</h4>
+          <p class="ev-news-desc">${isTh
+            ? "เดินทางสะดวกจากชะอำ–หัวหินประมาณ 45 นาที หรือจากกรุงเทพฯ ประมาณ 2.5 ชั่วโมง"
+            : "45 minutes from Hua Hin / Cha-Am and approximately 2.5 hours southwest of Bangkok."}</p>
+          <a class="ev-news-link" href="${mapsUrl}" target="_blank" rel="noopener">${isTh ? "เปิดพิกัดบน Google Maps ↗" : "Open in Google Maps ↗"}</a>
+        </article>
+      </div>
+    </section>
+  ` : "";
+
+  const listEl = document.getElementById("event-list");
+  listEl.innerHTML = `${tournHtml}${promoHtml}${newsHtml}`;
 
   listEl.querySelectorAll("[data-evact]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -4028,16 +4072,6 @@ function renderEventModal() {
       closeEventModal();
       if (act === "book") {
         document.getElementById("book-modal").classList.remove("is-hidden");
-      } else if (act === "map") {
-        openMapModal();
-      } else if (act === "mp") {
-        openMpModal();
-      } else if (act === "play-c3") {
-        const idx = HOLES_27.findIndex((h) => h.id === "C3");
-        if (idx >= 0) loadHole(idx, "sling");
-      } else if (act === "preview-a1") {
-        const idx = HOLES_27.findIndex((h) => h.id === "A1");
-        if (idx >= 0) loadHole(idx, "drone");
       }
     });
   });

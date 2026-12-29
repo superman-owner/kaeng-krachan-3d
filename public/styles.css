@@ -1189,100 +1189,200 @@ body[data-mode="green"] .sp-holed-bar {
 .oly-foot-link:hover { text-decoration: underline; }
 
 /* ============================================================================
-   KAENG KRACHAN EVENTS & PROMOTIONS HUB (#event-modal — EDITORIAL, ZERO SLOP)
+   KAENG KRACHAN REAL-WORLD EVENTS, PROMOTIONS & CLUB NEWS (#event-modal)
+   Editorial Resort Bulletin — Photo Anchors, Lifted Surfaces, Zero Game Clutter
    ============================================================================ */
 .sp-modal.sp-modal-event {
-  width: min(520px, 100%); max-height: min(88dvh, 720px);
+  width: min(600px, 100%); max-height: min(88dvh, 760px);
   display: flex; flex-direction: column; overflow: hidden;
-  border: none; background: rgba(9, 19, 12, 0.92);
+  border: none; background: rgba(8, 16, 11, 0.95);
 }
 .ev-modal-body {
   flex: 1 1 auto; min-height: 0;
   overflow-y: auto; overflow-x: hidden;
-  padding: 14px 18px 10px;
-  display: flex; flex-direction: column; gap: 0;
+  padding: 16px 18px 14px;
+  display: flex; flex-direction: column; gap: 18px;
   touch-action: pan-y; overscroll-behavior: contain;
 }
 
-/* Single Hero Event Card (the ONLY solid Volt CTA — zero repetitive 4-box SaaS stack!) */
-.ev-hero-card {
+.ev-section {
   flex-shrink: 0;
-  position: relative; border-radius: 16px; padding: 16px;
-  margin-bottom: 6px;
-  background:
-    linear-gradient(155deg, rgba(9, 22, 13, 0.68) 0%, rgba(7, 16, 10, 0.92) 72%),
-    url("/assets/maps/overworld_27h.webp?v=20261229d") 24% 34% / 220% no-repeat;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.ev-sec-label {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+  color: var(--text-mut); text-transform: uppercase;
+  padding: 0 2px;
+}
+
+/* 1. FEATURED TOURNAMENT POSTER CARD (BRIGHT PHOTO + SWISS DATE BLOCK) */
+.ev-poster {
+  flex-shrink: 0;
+  border-radius: 18px; overflow: hidden;
+  background: #122318;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex; flex-direction: column;
+}
+.ev-poster-media {
+  position: relative; width: 100%; height: 178px; overflow: hidden;
+  background: #0d1a11; flex-shrink: 0;
+}
+.ev-poster-media img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.ev-poster-media::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(6, 14, 9, 0.10) 0%, rgba(6, 14, 9, 0.0) 50%, rgba(18, 35, 24, 0.88) 100%);
+}
+.ev-date-tile {
+  position: absolute; top: 12px; left: 12px; z-index: 2;
+  min-width: 54px; padding: 6px 10px; border-radius: 12px;
+  background: rgba(8, 17, 11, 0.84);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  text-align: center; line-height: 1.1;
+}
+.ev-dt-mon {
+  display: block; font-size: 10px; font-weight: 700;
+  color: var(--volt); letter-spacing: 0.06em;
+}
+.ev-dt-day {
+  display: block; font-family: var(--font-apple-num); font-size: 15px; font-weight: 800;
+  color: #ffffff; margin-top: 2px; font-variant-numeric: tabular-nums;
+}
+.ev-photo-chip {
+  position: absolute; top: 12px; right: 12px; z-index: 2;
+  padding: 5px 10px; border-radius: 99px;
+  background: rgba(8, 17, 11, 0.78);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  color: #eef6f0; font-size: 10.5px; font-weight: 600;
+}
+
+.ev-poster-body {
+  padding: 14px 16px 16px;
   display: flex; flex-direction: column; gap: 8px;
 }
-
-/* Quiet Editorial Inset Rows for Secondary Programs & Promos */
-.ev-row {
-  flex-shrink: 0;
-  padding: 14px 2px;
-  display: flex; flex-direction: column; gap: 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
-}
-.ev-row:last-child { border-bottom: none; padding-bottom: 6px; }
-
-.ev-card-top {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
-}
-.ev-meta {
-  font-size: 11px; font-weight: 600; color: var(--volt);
-}
-.ev-meta.is-promo { color: #8ad6ff; }
-.ev-date {
-  font-family: var(--font-apple-num); font-size: 11px; font-weight: 500;
-  color: var(--text-mut); white-space: nowrap; font-variant-numeric: tabular-nums;
-}
 .ev-title {
-  font-family: var(--font-apple-num); font-size: 15.5px; font-weight: 700;
+  font-family: var(--font-apple-num); font-size: 17px; font-weight: 700;
   color: var(--text-pri); line-height: 1.35; letter-spacing: -0.01em;
 }
-.ev-hero-card .ev-title { font-size: 16.5px; }
-.ev-price {
-  font-family: var(--font-apple-num); font-size: 17.5px; font-weight: 800;
-  color: var(--volt); font-variant-numeric: tabular-nums; line-height: 1.25;
-}
-.ev-price small {
-  font-size: 11.5px; font-weight: 500; color: var(--text-sec); margin-left: 4px;
-}
-.ev-desc {
-  font-size: 12px; line-height: 1.5; color: var(--text-sec);
-}
-.ev-live-stat {
-  font-size: 11.5px; font-weight: 600; color: var(--text-pri);
+.ev-fact-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  font-size: 12px; font-weight: 600; color: var(--text-sec);
   font-variant-numeric: tabular-nums;
 }
-.ev-live-stat strong { color: var(--volt); }
-
+.ev-fact-price {
+  color: var(--volt); font-family: var(--font-apple-num); font-weight: 700;
+}
+.ev-desc {
+  font-size: 12px; line-height: 1.52; color: var(--text-sec);
+}
 .ev-actions {
   display: flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap;
 }
 .ev-btn-pri {
-  height: 36px; padding: 0 16px; border-radius: var(--radius-pill); border: none;
-  background: var(--volt); color: var(--volt-ink);
-  font-size: 12px; font-weight: 700; cursor: pointer;
-  transition: filter 0.14s ease, transform 0.12s ease;
-  white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 38px; padding: 0 18px; border-radius: var(--radius-pill); border: none;
+  background: var(--volt); color: var(--volt-ink); text-decoration: none;
+  font-size: 12.5px; font-weight: 700; cursor: pointer;
+  transition: filter 0.14s ease, transform 0.12s ease; white-space: nowrap;
 }
 .ev-btn-pri:hover { filter: brightness(1.06); }
 .ev-btn-pri:active { transform: scale(0.98); }
 .ev-btn-sec {
-  height: 34px; padding: 0 14px; border-radius: var(--radius-pill); border: none;
-  background: rgba(255, 255, 255, 0.085); color: var(--text-pri);
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 36px; padding: 0 14px; border-radius: var(--radius-pill); border: none;
+  background: rgba(255, 255, 255, 0.09); color: var(--text-pri); text-decoration: none;
   font-size: 12px; font-weight: 600; cursor: pointer;
-  transition: background 0.14s ease;
-  white-space: nowrap;
+  transition: background 0.14s ease; white-space: nowrap;
 }
-.ev-btn-sec:hover { background: rgba(255, 255, 255, 0.14); }
-.ev-btn-link {
-  height: 34px; padding: 0 8px; border: none; background: transparent;
-  color: var(--text-sec); font-size: 12px; font-weight: 600; cursor: pointer;
-  white-space: nowrap; transition: color 0.14s ease;
+.ev-btn-sec:hover { background: rgba(255, 255, 255, 0.15); }
+
+/* 2. PROMOTIONS 2-COLUMN PHOTO CARDS */
+.ev-promo-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
 }
-.ev-btn-link:hover { color: var(--text-pri); }
+.ev-promo-card {
+  flex-shrink: 0;
+  border-radius: 16px; overflow: hidden;
+  background: #122318;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex; flex-direction: column;
+}
+.ev-promo-media {
+  position: relative; width: 100%; height: 118px; overflow: hidden;
+  background: #0d1a11; flex-shrink: 0;
+}
+.ev-promo-media img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.ev-promo-media::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(6, 14, 9, 0.04) 40%, rgba(18, 35, 24, 0.72) 100%);
+}
+.ev-promo-body {
+  padding: 12px 14px 14px; flex: 1;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.ev-promo-title {
+  font-family: var(--font-apple-num); font-size: 14.5px; font-weight: 700;
+  color: var(--text-pri); line-height: 1.32;
+}
+.ev-rate-rows {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 8px 10px; border-radius: 10px;
+  background: rgba(6, 13, 8, 0.56);
+  font-variant-numeric: tabular-nums;
+}
+.ev-rate-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  font-size: 11.5px; color: var(--text-sec);
+}
+.ev-rate-row strong {
+  font-family: var(--font-apple-num); font-size: 13.5px; font-weight: 800; color: var(--volt);
+}
+.ev-rate-row strong.is-neutral { color: var(--text-pri); font-size: 12px; font-weight: 600; }
+.ev-promo-note {
+  font-size: 11.5px; line-height: 1.45; color: var(--text-mut); flex: 1;
+}
+.ev-promo-btn {
+  width: 100%; height: 34px; border-radius: var(--radius-pill); border: none;
+  background: rgba(255, 255, 255, 0.09); color: var(--text-pri);
+  font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.ev-promo-btn:hover { background: rgba(210, 250, 40, 0.16); color: var(--volt); }
+
+/* 3. CLUB NEWS & ANNOUNCEMENTS WIRE (DISTINCT LIFTED PANEL) */
+.ev-news-box {
+  flex-shrink: 0;
+  border-radius: 16px; padding: 4px 16px;
+  background: #101e15;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.ev-news-item {
+  padding: 12px 0;
+  display: flex; flex-direction: column; gap: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+}
+.ev-news-item:last-child { border-bottom: none; }
+.ev-news-top {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+}
+.ev-news-tag {
+  font-size: 10.5px; font-weight: 700; color: #8ad6ff;
+}
+.ev-news-title {
+  font-size: 13.5px; font-weight: 700; color: var(--text-pri); line-height: 1.35;
+}
+.ev-news-desc {
+  font-size: 12px; line-height: 1.48; color: var(--text-sec);
+}
+.ev-news-link {
+  align-self: flex-start; margin-top: 2px;
+  font-size: 11.5px; font-weight: 600; color: var(--volt); text-decoration: none;
+}
+.ev-news-link:hover { text-decoration: underline; }
 
 .ev-modal-foot { align-items: center; gap: 10px; }
 .ev-foot-note {
@@ -1291,9 +1391,12 @@ body[data-mode="green"] .sp-holed-bar {
 }
 
 @media (max-width: 600px) {
-  .ev-modal-body { padding: 12px 14px 8px; }
-  .ev-hero-card { padding: 14px; }
-  .ev-row { padding: 12px 0; }
+  .ev-modal-body { padding: 14px 14px 12px; gap: 14px; }
+  .ev-poster-media { height: 152px; }
+  .ev-poster-body { padding: 12px 14px 14px; }
+  .ev-promo-grid { grid-template-columns: 1fr; }
+  .ev-promo-media { height: 132px; }
+  .ev-news-box { padding: 2px 14px; }
   .sp-psc-lbl { display: none; }
   .sp-play-sc-pill { padding: 0 10px; height: 36px; }
   .oly-hb-head { margin: 0 14px; padding: 13px 0 9px; }
