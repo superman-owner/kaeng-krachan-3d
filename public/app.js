@@ -1108,9 +1108,7 @@ function onBallEvent(ev) {
 
     document.getElementById("sling-stage").classList.add("is-hidden");
     document.getElementById("holed-bar").classList.remove("is-hidden");
-    document.getElementById("hb-badge").textContent = badge;
-    document.getElementById("hb-meta").textContent = `HOLE ${hole.id} · ${strokesOnHole} STROKES (PAR ${hole.par})`;
-    document.getElementById("btn-next-hole").disabled = false;
+    renderSoloPostHoleOlympic(hole, strokesOnHole, badge);
     renderMultiplayerUI();
     renderHUD();
     return;
@@ -1910,10 +1908,30 @@ function renderHUD() {
     : `${club.carryYds} YD`;
   const nextHoleBtn = document.getElementById("btn-next-hole");
   if (typeof mp === "undefined" || !mp?.inRoom) {
+    const nextH = HOLES_27[(currentHoleIdx + 1) % HOLES_27.length];
     nextHoleBtn.disabled = false;
-    nextHoleBtn.textContent = t.btnNextHole;
+    nextHoleBtn.textContent = lang === "th" ? `หลุมถัดไป (${nextH.id}) →` : `Next Hole (${nextH.id}) →`;
   }
-  document.getElementById("btn-holed-share").textContent = lang === "th" ? "ดูอันดับ" : "VIEW RANK";
+  document.getElementById("btn-holed-share").textContent = lang === "th" ? "ตารางเต็ม 27 หลุม" : "Full Scorecard";
+
+  // Live Play-Mode Olympic Scorecard Pill (always accessible during Play / Aim / Flight!)
+  const playScLbl = document.getElementById("lbl-play-scorecard");
+  const playScVal = document.getElementById("play-sc-topar");
+  if (playScLbl && playScVal) {
+    playScLbl.textContent = lang === "th" ? "สกอร์" : "Score";
+    let liveDiff = null;
+    if (typeof mp !== "undefined" && mp?.inRoom && mp.me) {
+      liveDiff = (mp.me.holesDone || 0) > 0 ? (mp.me.totalDiff || 0) : null;
+    } else {
+      const soloSt = computeScoresSummary(scoreMap, null);
+      liveDiff = soloSt.thru > 0 ? soloSt.diff : null;
+    }
+    playScVal.textContent = liveDiff === null ? "—" : formatToPar(liveDiff);
+    playScVal.classList.toggle("is-under", liveDiff !== null && liveDiff < 0);
+  }
+  if (!document.getElementById("olympic-modal")?.classList.contains("is-hidden")) {
+    renderOlympicModal();
+  }
 
   // Shared 9-Club Drawer (on the putting green, restrict to Putter so players never blast a wood/wedge on the green!)
   const drawer = document.getElementById("club-drawer");
@@ -2451,6 +2469,7 @@ function renderRankModal() {
   document.getElementById("lbl-rcol-holes").textContent = lang === "th" ? "หลุม" : "Holes";
   document.getElementById("lbl-rcol-score").textContent = lang === "th" ? "สกอร์" : "Score";
   document.getElementById("btn-save-rank").textContent = lang === "th" ? "บันทึกสกอร์ขึ้นบอร์ด" : "Post Score to Rank";
+  document.getElementById("btn-open-olympic-from-rank").textContent = lang === "th" ? "ใบสกอร์" : "Scorecard";
   document.getElementById("btn-download-card").textContent = lang === "th" ? "การ์ด PNG" : "PNG Card";
   document.getElementById("btn-copy-emoji").textContent = lang === "th" ? "ส่ง LINE" : "Copy LINE";
   document.getElementById("btn-copy-link").textContent = lang === "th" ? "ท้าเพื่อน" : "Challenge";
@@ -2681,6 +2700,7 @@ const openMapModal = () => {
 const goToMainHome = () => {
   document.getElementById("map-modal").classList.add("is-hidden");
   document.getElementById("share-modal").classList.add("is-hidden");
+  document.getElementById("olympic-modal").classList.add("is-hidden");
   document.getElementById("book-modal").classList.add("is-hidden");
   document.getElementById("mp-modal").classList.add("is-hidden");
   document.getElementById("club-drawer").classList.add("is-hidden");
@@ -2703,7 +2723,7 @@ document.getElementById("btn-hub-hole").addEventListener("click", openMapModal);
 document.getElementById("btn-close-map").addEventListener("click", () => document.getElementById("map-modal").classList.add("is-hidden"));
 
 document.getElementById("nav-tactics").addEventListener("click", goToMainHome);
-document.getElementById("nav-score").addEventListener("click", openShareModal);
+document.getElementById("nav-score").addEventListener("click", () => openOlympicModal());
 
 document.getElementById("btn-enter-play").addEventListener("click", () => {
   setMode("sling");
@@ -2756,7 +2776,10 @@ document.addEventListener("pointerdown", (e) => {
   drawer.classList.add("is-hidden");
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") document.getElementById("club-drawer")?.classList.add("is-hidden");
+  if (e.key === "Escape") {
+    document.getElementById("club-drawer")?.classList.add("is-hidden");
+    document.getElementById("olympic-modal")?.classList.add("is-hidden");
+  }
 });
 
 const toggleMobileSheet = (force) => {
@@ -2794,7 +2817,32 @@ document.querySelectorAll(".gc-ctab").forEach((tab) => {
   });
 });
 
-document.getElementById("btn-holed-share").addEventListener("click", openShareModal);
+document.getElementById("btn-holed-share").addEventListener("click", () => openOlympicModal());
+document.getElementById("btn-play-scorecard").addEventListener("click", () => openOlympicModal());
+document.getElementById("btn-close-olympic").addEventListener("click", closeOlympicModal);
+document.getElementById("olympic-modal").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) closeOlympicModal();
+});
+document.getElementById("btn-oly-to-rank").addEventListener("click", () => {
+  closeOlympicModal();
+  openShareModal();
+});
+document.getElementById("btn-open-olympic-from-rank").addEventListener("click", () => {
+  document.getElementById("share-modal").classList.add("is-hidden");
+  openOlympicModal();
+});
+document.querySelectorAll("[data-ocourse]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    olympicModalCourse = btn.dataset.ocourse;
+    renderOlympicModal();
+  });
+});
+document.querySelectorAll("[data-oview]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    olympicModalView = btn.dataset.oview;
+    renderOlympicModal();
+  });
+});
 document.getElementById("btn-close-share").addEventListener("click", () => document.getElementById("share-modal").classList.add("is-hidden"));
 document.getElementById("btn-open-book").addEventListener("click", () => document.getElementById("book-modal").classList.remove("is-hidden"));
 document.getElementById("btn-close-book").addEventListener("click", () => document.getElementById("book-modal").classList.add("is-hidden"));
@@ -2804,6 +2852,10 @@ document.getElementById("btn-lang").addEventListener("click", () => {
   document.documentElement.lang = lang;
   renderHUD();
   renderMultiplayerUI();
+  if (!mp?.inRoom && isHoledOut && !document.getElementById("holed-bar").classList.contains("is-hidden")) {
+    const hole = getHole();
+    renderSoloPostHoleOlympic(hole, strokesOnHole, getScoreBadge(strokesOnHole, hole.par));
+  }
   if (!document.getElementById("share-modal").classList.contains("is-hidden")) {
     renderRankModal();
   }
@@ -3198,7 +3250,6 @@ function renderMultiplayerUI() {
   if (!inRoom) {
     navBadge.classList.add("is-hidden");
     livePill.classList.add("is-hidden");
-    holedBox.classList.add("is-hidden");
     document.getElementById("btn-next-hole").disabled = false;
     return;
   }
@@ -3360,77 +3411,549 @@ function renderMultiplayerUI() {
   const isInPlayScreen = camMode !== "drone" && camMode !== "green";
   if (room.phase === "playing" && room.holeSummaryOpen && isInPlayScreen) {
     const hole = getHole();
-    const nextHole = HOLES_27[(currentHoleIdx + 1) % HOLES_27.length];
-    const targetHoles = room.holeCount || 9;
-    const matchComplete = players.length > 0 && players.every((p) => (p.holesDone || 0) >= targetHoles);
     document.getElementById("sling-stage").classList.add("is-hidden");
     holedBar.classList.remove("is-hidden");
-
-    const ranked = [...players].sort((a, b) => {
-      if (matchComplete) {
-        if ((a.totalDiff || 0) !== (b.totalDiff || 0)) return (a.totalDiff || 0) - (b.totalDiff || 0);
-      }
-      const aFin = a.strokes > 0 ? a.strokes : 999;
-      const bFin = b.strokes > 0 ? b.strokes : 999;
-      if (aFin !== bFin) return aFin - bFin;
-      return (a.totalDiff || 0) - (b.totalDiff || 0);
-    });
-
-    if (matchComplete) {
-      const top = ranked[0];
-      const tied = ranked.length > 1 && ranked[1].totalDiff === top.totalDiff;
-      document.getElementById("hb-badge").textContent = isTh
-        ? `จบแมตช์ ${targetHoles} หลุม`
-        : `${targetHoles}-HOLE MATCH COMPLETE`;
-      document.getElementById("hb-meta").textContent = tied
-        ? (isTh ? `เสมอกัน · ${formatToPar(top.totalDiff)}` : `Draw · ${formatToPar(top.totalDiff)}`)
-        : (isTh ? `ผู้ชนะ: ${top.name} (${formatToPar(top.totalDiff)})` : `Winner: ${top.name} (${formatToPar(top.totalDiff)})`);
-    } else {
-      document.getElementById("hb-badge").textContent = isTh
-        ? `สรุปหลุม ${hole.id}`
-        : `HOLE ${hole.id} SUMMARY`;
-      document.getElementById("hb-meta").textContent = isTh
-        ? `Par ${hole.par} · ครบ ${players.length}/${players.length} คน`
-        : `Par ${hole.par} · ${players.length}/${players.length} finished`;
-    }
-    const bestHoleStrokes = ranked.find((p) => p.strokes > 0)?.strokes ?? null;
-    holedBox.classList.remove("is-hidden");
-    holedBox.innerHTML = ranked.map((p, idx) => {
-      const hasScore = p.strokes > 0;
-      const isLead = hasScore && p.strokes === bestHoleStrokes;
-      const holeScoreTxt = hasScore
-        ? `${p.strokes} (${formatToPar(p.strokes - hole.par)})`
-        : (isTh ? "รอหลุมถัดไป" : "Next hole");
-      const totalTxt = p.holesDone > 0
-        ? ` · ${formatToPar(p.totalDiff)}`
-        : "";
-      return `
-        <div class="sp-mp-hb-row">
-          <span class="sp-mp-hb-left">
-            <span class="sp-mp-hb-rank">${idx + 1}</span>
-            <i style="background:${p.colorHex}"></i>
-            <span>${escapeHtml(p.name)}${p.id === mp.playerId ? (isTh ? " (คุณ)" : " (You)") : ""}</span>
-          </span>
-          <span class="sp-mp-hb-stat ${!hasScore ? "is-wait" : (isLead ? "is-lead" : "")}">${holeScoreTxt}${totalTxt}</span>
-        </div>
-      `;
-    }).join("");
-
-    if (mp.isHost) {
-      nextHoleBtn.disabled = false;
-      nextHoleBtn.textContent = isTh
-        ? `ไปหลุมถัดไปพร้อมกัน (${nextHole.id}) →`
-        : `Next Hole Together (${nextHole.id}) →`;
-    } else {
-      nextHoleBtn.disabled = true;
-      nextHoleBtn.textContent = isTh
-        ? "รอ Host ไปหลุมถัดไป..."
-        : "Waiting for Host...";
-    }
+    renderMpPostHoleOlympic(room, hole, players);
   } else {
     holedBar.classList.add("is-hidden");
-    holedBox.classList.add("is-hidden");
   }
+}
+
+// ============================================================================
+// OLYMPIC BROADCAST LEADERBOARD & 27-HOLE SCORECARD ENGINE
+// ============================================================================
+let olympicModalCourse = "C";
+let olympicModalView = "card"; // 'card' | 'standings'
+let postHoleExpandedPlayerId = null;
+
+function olympicScoreClass(strokes, par) {
+  if (!Number.isFinite(strokes) || strokes <= 0) return "sc-empty";
+  const d = strokes - par;
+  if (d <= -2) return "sc-eagle";
+  if (d === -1) return "sc-birdie";
+  if (d === 0) return "sc-par";
+  if (d === 1) return "sc-bogey";
+  return "sc-double";
+}
+
+function olympicMedalClass(rankNum) {
+  if (rankNum === 1) return "is-gold";
+  if (rankNum === 2) return "is-silver";
+  if (rankNum === 3) return "is-bronze";
+  return "";
+}
+
+function computeScoresSummary(scoresObj, courseCode = null) {
+  const holes = courseCode ? getCourseHoles(courseCode) : HOLES_27;
+  let gross = 0;
+  let parSum = 0;
+  let thru = 0;
+  for (const h of holes) {
+    const rec = scoresObj && scoresObj[h.id];
+    const st = typeof rec === "number" ? rec : rec?.strokes;
+    if (Number.isFinite(st) && st > 0) {
+      gross += st;
+      parSum += h.par;
+      thru += 1;
+    }
+  }
+  return { gross, parSum, diff: thru > 0 ? gross - parSum : null, thru };
+}
+
+function assignOlympicRanks(rows) {
+  const sorted = [...rows].sort((a, b) => {
+    const aHas = a.diff !== null && a.diff !== undefined;
+    const bHas = b.diff !== null && b.diff !== undefined;
+    if (!aHas && !bHas) return (a.slot ?? 0) - (b.slot ?? 0);
+    if (!aHas) return 1;
+    if (!bHas) return -1;
+    if (a.diff !== b.diff) return a.diff - b.diff;
+    if ((b.thru || 0) !== (a.thru || 0)) return (b.thru || 0) - (a.thru || 0);
+    return (a.gross || 999) - (b.gross || 999);
+  });
+  return sorted.map((r, i) => {
+    if (r.diff === null || r.diff === undefined) {
+      return { ...r, rankNum: 99, posLabel: "—" };
+    }
+    const firstIdx = sorted.findIndex((x) => x.diff === r.diff);
+    const rankNum = firstIdx + 1;
+    const tieCount = sorted.filter((x) => x.diff === r.diff).length;
+    return { ...r, rankNum, posLabel: tieCount > 1 ? `T${rankNum}` : `${rankNum}` };
+  });
+}
+
+function getCourseDisplayName(code, isTh) {
+  if (code === "A") return isTh ? "ทะเลสาบ A" : "Lake A";
+  if (code === "B") return isTh ? "หุบเขา B" : "Valley B";
+  return isTh ? "ภูเขา C" : "Mountain C";
+}
+
+function renderOlympicHoleStripHtml(scoresObj, courseCode, highlightHoleId, isTh) {
+  const holes = getCourseHoles(courseCode);
+  const st = computeScoresSummary(scoresObj, courseCode);
+  const parTot = holes.reduce((acc, h) => acc + h.par, 0);
+  return `
+    <div class="oly-table-scroll">
+      <table class="oly-hole-tbl">
+        <thead>
+          <tr>
+            <th class="is-lbl">${isTh ? "หลุม" : "HOLE"}</th>
+            ${holes.map((h) => `<th class="${h.id === highlightHoleId ? "oly-col-cur" : ""}">${h.id}</th>`).join("")}
+            <th class="is-out">OUT</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="is-par-row">
+            <td class="is-lbl">PAR</td>
+            ${holes.map((h) => `<td class="${h.id === highlightHoleId ? "oly-col-cur" : ""}">${h.par}</td>`).join("")}
+            <td class="is-out">${parTot}</td>
+          </tr>
+          <tr class="is-score-row">
+            <td class="is-lbl">${isTh ? "สกอร์" : "SCORE"}</td>
+            ${holes.map((h) => {
+              const rec = scoresObj && scoresObj[h.id];
+              const s = typeof rec === "number" ? rec : rec?.strokes;
+              return `<td class="${h.id === highlightHoleId ? "oly-col-cur" : ""}"><span class="oly-sc-cell ${olympicScoreClass(s, h.par)}">${s || "·"}</span></td>`;
+            }).join("")}
+            <td class="is-out is-gross">${st.gross || "—"}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderSoloPostHoleOlympic(hole, strokes, badge) {
+  const isTh = lang === "th";
+  const courseCode = hole.course || "C";
+  const stCourse = computeScoresSummary(scoreMap, courseCode);
+  const stAll = computeScoresSummary(scoreMap, null);
+  const diffHole = strokes - hole.par;
+  const nextHole = HOLES_27[(currentHoleIdx + 1) % HOLES_27.length];
+
+  document.getElementById("hb-kicker").innerHTML =
+    `HOLE ${hole.id} · PAR ${hole.par} · ${hole.blue}y`;
+  const badgeEl = document.getElementById("hb-badge");
+  badgeEl.textContent = badge;
+  badgeEl.classList.toggle("is-neutral", diffHole > 0);
+  document.getElementById("hb-meta").textContent = isTh
+    ? `${strokes} สโตรก (${formatToPar(diffHole)})`
+    : `${strokes} strokes (${formatToPar(diffHole)})`;
+
+  document.getElementById("hb-hero-right").innerHTML = `
+    <div class="oly-hr-metric">
+      <span>TO PAR</span>
+      <strong class="${stAll.diff !== null && stAll.diff < 0 ? "is-under" : ""}">${stAll.diff === null ? "E" : formatToPar(stAll.diff)}</strong>
+    </div>
+    <span class="oly-hr-div"></span>
+    <div class="oly-hr-metric">
+      <span>THRU</span>
+      <strong>${stCourse.thru}<small>/9</small></strong>
+    </div>
+  `;
+
+  // Benchmark comparison scaled proportionally to holes played on this 9-hole course
+  const benchThru = Math.max(1, stCourse.thru);
+  const proTargetDiff = -Math.max(1, Math.round((benchThru / 9) * 3));
+  const proGross = stCourse.parSum + proTargetDiff;
+  const myName = playerName || (isTh ? "คุณ" : "You");
+  const benchRows = assignOlympicRanks([
+    { id: "pro", name: isTh ? "เกณฑ์โปรสนาม (Pro)" : "Course Pro Target", isYou: false, isBench: true, diff: proTargetDiff, thru: benchThru, gross: proGross },
+    { id: "you", name: myName, isYou: true, isBench: false, diff: stCourse.diff, thru: stCourse.thru, gross: stCourse.gross },
+    { id: "par", name: isTh ? "เกณฑ์มาตรฐานพาร์ (Even)" : "Even Par Standard", isYou: false, isBench: true, diff: 0, thru: benchThru, gross: stCourse.parSum },
+  ]);
+
+  const bodyEl = document.getElementById("mp-holed-summary");
+  bodyEl.classList.remove("is-hidden");
+  bodyEl.innerHTML = `
+    <div class="oly-strip-box">
+      <div class="oly-strip-head">
+        <span class="oly-strip-title">
+          <span class="gc-tab-dot ${courseCode.toLowerCase()}"></span>
+          ${getCourseDisplayName(courseCode, isTh)} · 9 ${isTh ? "หลุม" : "Holes"}
+        </span>
+        <span class="oly-strip-hint">${isTh ? "รวม" : "Total"} <strong>${stCourse.gross || "—"}</strong> (${stCourse.diff === null ? "—" : formatToPar(stCourse.diff)})</span>
+      </div>
+      ${renderOlympicHoleStripHtml(scoreMap, courseCode, hole.id, isTh)}
+    </div>
+    <div class="oly-standings-wrap">
+      ${benchRows.map((r) => {
+        const toParCls = r.diff < 0 ? "is-under" : r.diff > 0 ? "is-over" : "";
+        return `
+          <div class="oly-st-row is-compact">
+            <span class="oly-pos-cell">
+              <span class="oly-medal-rail is-sm ${olympicMedalClass(r.rankNum)}"></span>
+              <span class="oly-pos-num ${r.rankNum === 1 ? "is-gold" : ""}">${r.posLabel}</span>
+            </span>
+            <span class="oly-pl-cell">
+              <span class="oly-pl-name ${r.isBench ? "is-bench" : ""}">${escapeHtml(r.name)}</span>
+              ${r.isYou ? `<span class="oly-pl-you">${isTh ? "คุณ" : "YOU"}</span>` : ""}
+            </span>
+            <span class="r oly-topar-val ${toParCls}">${r.diff === null ? "—" : formatToPar(r.diff)}</span>
+            <span class="r oly-tot-val">${r.gross || "—"}</span>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+
+  document.getElementById("btn-holed-share").textContent = isTh ? "ใบสกอร์เต็ม 27 หลุม" : "Full 27H Card";
+  const nextBtn = document.getElementById("btn-next-hole");
+  nextBtn.disabled = false;
+  nextBtn.textContent = isTh ? `หลุมถัดไป (${nextHole.id}) →` : `Next Hole (${nextHole.id}) →`;
+}
+
+function renderMpPostHoleOlympic(room, hole, players) {
+  const isTh = lang === "th";
+  const courseCode = hole.course || "C";
+  const nextHole = HOLES_27[(currentHoleIdx + 1) % HOLES_27.length];
+  const targetHoles = room.holeCount || 9;
+  const matchComplete = players.length > 0 && players.every((p) => (p.holesDone || 0) >= targetHoles);
+
+  const ranked = assignOlympicRanks(players.map((p) => {
+    const tot = computeScoresSummary(p.scores || {}, null);
+    const holeRec = p.scores && p.scores[hole.id];
+    const holeStrokes = Number.isFinite(holeRec?.strokes) ? holeRec.strokes : (p.strokes > 0 ? p.strokes : null);
+    return {
+      ...p,
+      holeStrokes,
+      gross: tot.gross,
+      diff: tot.thru > 0 ? tot.diff : (p.holesDone > 0 ? p.totalDiff : null),
+      thru: tot.thru || p.holesDone || 0,
+    };
+  }));
+
+  if (!postHoleExpandedPlayerId || !ranked.some((p) => p.id === postHoleExpandedPlayerId)) {
+    postHoleExpandedPlayerId = mp.playerId || ranked[0]?.id || null;
+  }
+  const expPlayer = ranked.find((p) => p.id === postHoleExpandedPlayerId) || ranked[0];
+  const myRow = ranked.find((p) => p.id === mp.playerId);
+
+  document.getElementById("hb-kicker").innerHTML = matchComplete
+    ? `${escapeHtml(getCourseDisplayName(courseCode, isTh))} · <strong>${isTh ? `จบแมตช์ ${targetHoles} หลุม` : `${targetHoles}H MATCH COMPLETE`}</strong>`
+    : `${escapeHtml(getCourseDisplayName(courseCode, isTh))} · <strong>${isTh ? `ครบ ${players.length}/${players.length} คน` : `${players.length}/${players.length} FINISHED`}</strong>`;
+
+  const badgeEl = document.getElementById("hb-badge");
+  if (matchComplete && ranked.length > 0) {
+    const top = ranked[0];
+    const tied = ranked.length > 1 && ranked[1].diff === top.diff;
+    badgeEl.textContent = tied
+      ? (isTh ? `เสมอกัน (${formatToPar(top.diff ?? 0)})` : `DRAW (${formatToPar(top.diff ?? 0)})`)
+      : (isTh ? `แชมป์: ${top.name}` : `WINNER: ${top.name}`);
+    badgeEl.classList.remove("is-neutral");
+    document.getElementById("hb-meta").textContent = `${targetHoles}H · ${formatToPar(top.diff ?? 0)}`;
+  } else {
+    badgeEl.textContent = isTh ? `จบหลุม ${hole.id}` : `HOLE ${hole.id}`;
+    badgeEl.classList.add("is-neutral");
+    document.getElementById("hb-meta").textContent = `Par ${hole.par} · ${hole.blue}y`;
+  }
+
+  if (myRow && myRow.holeStrokes) {
+    const myBadge = getScoreBadge(myRow.holeStrokes, hole.par);
+    const isUnder = myRow.holeStrokes <= hole.par;
+    document.getElementById("hb-hero-right").innerHTML = `
+      <div class="oly-hr-metric">
+        <span>${isTh ? "ช็อตของคุณ" : "YOUR HOLE"}</span>
+        <strong class="${isUnder ? "is-under" : ""}">${myBadge} · ${myRow.holeStrokes}</strong>
+      </div>
+    `;
+  } else {
+    document.getElementById("hb-hero-right").innerHTML = "";
+  }
+
+  const bodyEl = document.getElementById("mp-holed-summary");
+  bodyEl.classList.remove("is-hidden");
+  bodyEl.innerHTML = `
+    <div class="oly-standings-wrap">
+      <div class="oly-st-head">
+        <span>POS</span>
+        <span>PLAYER</span>
+        <span class="c">${hole.id}</span>
+        <span class="r">TO PAR</span>
+        <span class="r">THRU</span>
+        <span class="r">TOT</span>
+      </div>
+      <div>
+        ${ranked.map((r) => {
+          const isExp = expPlayer && r.id === expPlayer.id;
+          const toParCls = r.diff !== null && r.diff < 0 ? "is-under" : (r.diff !== null && r.diff > 0 ? "is-over" : "");
+          return `
+            <button type="button" class="oly-st-row is-btn ${isExp ? "is-selected" : ""}" data-oly-exp="${escapeHtml(r.id)}">
+              <span class="oly-pos-cell">
+                <span class="oly-medal-rail ${olympicMedalClass(r.rankNum)}"></span>
+                <span class="oly-pos-num ${r.rankNum === 1 ? "is-gold" : ""}">${r.posLabel}</span>
+              </span>
+              <span class="oly-pl-cell">
+                <span class="oly-pl-dot" style="background:${r.colorHex || "#D2FA28"}"></span>
+                <span class="oly-pl-name">${escapeHtml(r.name)}</span>
+                ${r.id === mp.playerId ? `<span class="oly-pl-you">${isTh ? "คุณ" : "YOU"}</span>` : ""}
+              </span>
+              <span class="c">
+                <span class="oly-sc-cell ${olympicScoreClass(r.holeStrokes, hole.par)}">${r.holeStrokes || "·"}</span>
+              </span>
+              <span class="r oly-topar-val ${toParCls}">${r.diff === null ? "—" : formatToPar(r.diff)}</span>
+              <span class="r oly-thru-val">${r.thru || "—"}</span>
+              <span class="r oly-tot-val">${r.gross || "—"}</span>
+            </button>
+          `;
+        }).join("")}
+      </div>
+    </div>
+    ${expPlayer ? `
+      <div class="oly-strip-box">
+        <div class="oly-strip-head">
+          <span class="oly-strip-title">
+            <span class="oly-pl-dot" style="background:${expPlayer.colorHex || "#D2FA28"}"></span>
+            ${isTh ? "ใบสกอร์" : "Card"} · ${escapeHtml(expPlayer.name)} (${getCourseDisplayName(courseCode, isTh)})
+          </span>
+          <span class="oly-strip-hint">${isTh ? "แตะชื่อเพื่อสลับดู" : "Tap player to inspect"}</span>
+        </div>
+        ${renderOlympicHoleStripHtml(expPlayer.scores || {}, courseCode, hole.id, isTh)}
+      </div>
+    ` : ""}
+  `;
+
+  bodyEl.querySelectorAll("[data-oly-exp]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      postHoleExpandedPlayerId = btn.dataset.olyExp;
+      renderMpPostHoleOlympic(room, hole, players);
+    });
+  });
+
+  document.getElementById("btn-holed-share").textContent = isTh ? "ตารางเต็ม 27 หลุม" : "Full Scorecard";
+  const nextHoleBtn = document.getElementById("btn-next-hole");
+  if (mp.isHost) {
+    nextHoleBtn.disabled = false;
+    nextHoleBtn.textContent = isTh
+      ? `ไปหลุมถัดไปพร้อมกัน (${nextHole.id}) →`
+      : `Next Hole Together (${nextHole.id}) →`;
+  } else {
+    nextHoleBtn.disabled = true;
+    nextHoleBtn.textContent = isTh ? "รอ Host ไปหลุมถัดไป..." : "Waiting for Host...";
+  }
+}
+
+function openOlympicModal(preferredCourse = null) {
+  const hole = getHole();
+  olympicModalCourse = preferredCourse || hole.course || "C";
+  document.getElementById("olympic-modal").classList.remove("is-hidden");
+  renderOlympicModal();
+}
+
+function closeOlympicModal() {
+  document.getElementById("olympic-modal").classList.add("is-hidden");
+}
+
+function renderOlympicModal() {
+  const isTh = lang === "th";
+  const hole = getHole();
+  const inMp = Boolean(mp?.inRoom && mp.room?.players?.length);
+
+  document.getElementById("olympic-modal-kicker").textContent = inMp
+    ? (isTh ? `OLYMPIC LEADERBOARD · ห้อง ${mp.room.code} · หลุม ${mp.room.holeId}` : `OLYMPIC LEADERBOARD · ROOM ${mp.room.code} · HOLE ${mp.room.holeId}`)
+    : (isTh ? "OLYMPIC SCORECARD · แก่งกระจาน 27 หลุม" : "OLYMPIC SCORECARD · KAENG KRACHAN 27H");
+  document.getElementById("olympic-modal-title").textContent = inMp
+    ? (isTh ? "ตารางคะแนนการแข่งขันสด" : "Live Match Leaderboard")
+    : (isTh ? "ตารางคะแนนสนาม 27 หลุม" : "27-Hole Olympic Scorecard");
+  document.getElementById("lbl-oly-c").textContent = isTh ? "ภูเขา C" : "Mountain C";
+  document.getElementById("lbl-oly-a").textContent = isTh ? "ทะเลสาบ A" : "Lake A";
+  document.getElementById("lbl-oly-b").textContent = isTh ? "หุบเขา B" : "Valley B";
+  document.getElementById("btn-oly-view-card").textContent = isTh ? "หลุมต่อหลุม" : "Scorecard";
+  document.getElementById("btn-oly-view-standings").textContent = isTh ? "อันดับรวม" : "Standings";
+  document.getElementById("btn-oly-to-rank").textContent = isTh ? "แชร์การ์ด / อันดับคลับเฮาส์" : "Share / Clubhouse Rank";
+
+  document.querySelectorAll("[data-ocourse]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.ocourse === olympicModalCourse);
+  });
+  document.querySelectorAll("[data-oview]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.oview === olympicModalView);
+  });
+
+  // Build live competitor list (all room friends in MP, or You + real 27H round in Solo)
+  const rawPlayers = inMp
+    ? mp.room.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        slot: p.slot,
+        colorHex: p.colorHex || "#D2FA28",
+        isYou: p.id === mp.playerId,
+        scores: p.scores || {},
+        liveNote: mpPlayerStateLabel(p),
+      }))
+    : [{
+        id: "__solo__",
+        name: playerName || (isTh ? "โปรแก่งกระจาน" : "KKCC Golfer"),
+        slot: 0,
+        colorHex: "#D2FA28",
+        isYou: true,
+        scores: scoreMap,
+        liveNote: isTh ? `กำลังเล่น · หลุม ${hole.id}` : `Active · Hole ${hole.id}`,
+      }];
+
+  const courseHoles = getCourseHoles(olympicModalCourse);
+  const courseParTot = courseHoles.reduce((acc, h) => acc + h.par, 0);
+  const rankedCourse = assignOlympicRanks(rawPlayers.map((p) => {
+    const cSt = computeScoresSummary(p.scores, olympicModalCourse);
+    const aSt = computeScoresSummary(p.scores, null);
+    return { ...p, ...cSt, allGross: aSt.gross, allDiff: aSt.diff, allThru: aSt.thru };
+  }));
+  const rankedAll = assignOlympicRanks(rawPlayers.map((p) => {
+    const aSt = computeScoresSummary(p.scores, null);
+    return { ...p, gross: aSt.gross, diff: aSt.diff, thru: aSt.thru };
+  }));
+
+  // 27-Hole 3-Course quick summary for current player (self)
+  const selfScores = inMp ? (mp.me?.scores || {}) : scoreMap;
+  const stC = computeScoresSummary(selfScores, "C");
+  const stA = computeScoresSummary(selfScores, "A");
+  const stB = computeScoresSummary(selfScores, "B");
+  const st27 = computeScoresSummary(selfScores, null);
+
+  const summaryStripHtml = `
+    <div class="oly-27-strip">
+      ${[
+        { code: "C", st: stC },
+        { code: "A", st: stA },
+        { code: "B", st: stB },
+      ].map(({ code, st }) => `
+        <button type="button" class="oly-27-tile ${olympicModalCourse === code ? "is-active" : ""}" data-ojump="${code}">
+          <div class="oly-27-top">
+            <span><span class="gc-tab-dot ${code.toLowerCase()}" style="display:inline-block;margin-right:5px;"></span>${getCourseDisplayName(code, isTh)}</span>
+            <span>${st.thru}/9</span>
+          </div>
+          <div class="oly-27-val ${st.diff !== null && st.diff < 0 ? "is-under" : ""}">
+            ${st.diff === null ? "—" : formatToPar(st.diff)}
+            <small>${st.gross ? `${st.gross} ${isTh ? "สโตรก" : "st"}` : ""}</small>
+          </div>
+        </button>
+      `).join("")}
+      <div class="oly-27-tile is-total">
+        <div class="oly-27-top">
+          <span>${isTh ? "รวม 27 หลุม" : "Total 27H"}</span>
+          <span>${st27.thru}/27</span>
+        </div>
+        <div class="oly-27-val ${st27.diff !== null && st27.diff < 0 ? "is-under" : ""}">
+          ${st27.diff === null ? "—" : formatToPar(st27.diff)}
+          <small>${st27.gross ? `${st27.gross} ${isTh ? "สโตรก" : "st"}` : ""}</small>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const bodyEl = document.getElementById("olympic-modal-body");
+  if (olympicModalView === "card") {
+    bodyEl.innerHTML = `
+      <div class="oly-table-scroll">
+        <table class="oly-full-tbl">
+          <thead>
+            <tr>
+              <th class="oly-sticky-col">POS · PLAYER</th>
+              ${courseHoles.map((h) => `<th class="${h.id === hole.id ? "oly-col-cur" : ""}">${h.id}</th>`).join("")}
+              <th style="text-align:right;padding-left:8px;">TOT</th>
+              <th style="text-align:right;padding-left:8px;color:var(--volt);">PAR</th>
+            </tr>
+            <tr class="is-par-row">
+              <td class="oly-sticky-col">PAR · ${escapeHtml(getCourseDisplayName(olympicModalCourse, isTh))}</td>
+              ${courseHoles.map((h) => `<td class="${h.id === hole.id ? "oly-col-cur" : ""}">${h.par}</td>`).join("")}
+              <td class="oly-full-tot">${courseParTot}</td>
+              <td class="oly-full-par" style="color:var(--text-mut);">E</td>
+            </tr>
+          </thead>
+          <tbody>
+            ${rankedCourse.map((r) => {
+              const parCls = r.diff !== null && r.diff < 0 ? "is-under" : (r.diff !== null && r.diff > 0 ? "is-over" : "");
+              return `
+                <tr class="${r.isYou ? "is-you" : ""}">
+                  <td class="oly-sticky-col">
+                    <div class="oly-pos-cell" style="width:100%;">
+                      <span class="oly-medal-rail ${olympicMedalClass(r.rankNum)}"></span>
+                      <span class="oly-pos-num ${r.rankNum === 1 ? "is-gold" : ""}" style="min-width:18px;">${r.posLabel}</span>
+                      <span class="oly-pl-dot" style="background:${r.colorHex}"></span>
+                      <span class="oly-pl-name">${escapeHtml(r.name)}</span>
+                    </div>
+                  </td>
+                  ${courseHoles.map((h) => {
+                    const rec = r.scores && r.scores[h.id];
+                    const s = typeof rec === "number" ? rec : rec?.strokes;
+                    return `<td class="${h.id === hole.id ? "oly-col-cur" : ""}"><span class="oly-sc-cell ${olympicScoreClass(s, h.par)}">${s || "·"}</span></td>`;
+                  }).join("")}
+                  <td class="oly-full-tot">${r.gross || "—"}</td>
+                  <td class="oly-full-par ${parCls}">${r.diff === null ? "—" : formatToPar(r.diff)}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+      ${summaryStripHtml}
+    `;
+  } else {
+    // Olympic Overall Standings (in Solo mode, also show transparent official Course Par & Pro benchmarks!)
+    let standingRows = rankedAll;
+    if (!inMp) {
+      const mySt = computeScoresSummary(scoreMap, null);
+      const benchThru = Math.max(1, mySt.thru);
+      const proDiff = -Math.max(1, Math.round((benchThru / 27) * 9));
+      standingRows = assignOlympicRanks([
+        {
+          id: "bench-pro", name: isTh ? "เกณฑ์โปรสนาม (Pro Benchmark)" : "Course Pro Benchmark",
+          colorHex: "#e5c158", isYou: false, isBench: true,
+          diff: proDiff, thru: benchThru, gross: (mySt.parSum || 72) + proDiff,
+          liveNote: isTh ? "เกณฑ์เปรียบเทียบมาตรฐานสนาม" : "Official course benchmark",
+        },
+        ...rankedAll,
+        {
+          id: "bench-par", name: isTh ? "เกณฑ์พาร์ทางการ (Even Par)" : "Official Even Par",
+          colorHex: "#8da394", isYou: false, isBench: true,
+          diff: 0, thru: benchThru, gross: mySt.parSum || 72,
+          liveNote: isTh ? "พาร์มาตรฐาน 108 (27 หลุม)" : "Standard Par 108 (27H)",
+        },
+      ]);
+    }
+    const maxHoles = inMp ? (mp.room.holeCount || 9) : 27;
+    bodyEl.innerHTML = `
+      <div class="oly-full-st-head">
+        <span>POS</span>
+        <span>PLAYER</span>
+        <span style="text-align:right;">TO PAR</span>
+        <span style="text-align:right;">THRU</span>
+        <span style="text-align:right;">STROKES</span>
+      </div>
+      <div>
+        ${standingRows.map((r) => {
+          const parCls = r.diff !== null && r.diff < 0 ? "is-under" : (r.diff !== null && r.diff > 0 ? "is-over" : "");
+          return `
+            <div class="oly-full-st-row ${r.isYou ? "is-you" : ""}">
+              <span class="oly-pos-cell">
+                <span class="oly-medal-rail ${olympicMedalClass(r.rankNum)}"></span>
+                <span class="oly-pos-num ${r.rankNum === 1 ? "is-gold" : ""}">${r.posLabel}</span>
+              </span>
+              <span class="oly-pl-cell" style="flex-direction:column;align-items:flex-start;gap:1px;">
+                <span style="display:inline-flex;align-items:center;gap:7px;max-width:100%;">
+                  <span class="oly-pl-dot" style="background:${r.colorHex}"></span>
+                  <span class="oly-pl-name ${r.isBench ? "is-bench" : ""}">${escapeHtml(r.name)}</span>
+                  ${r.isYou ? `<span class="oly-pl-you">${isTh ? "คุณ" : "YOU"}</span>` : ""}
+                </span>
+                ${r.liveNote ? `<span class="oly-full-st-sub">${escapeHtml(r.liveNote)}</span>` : ""}
+              </span>
+              <span class="oly-topar-val ${parCls}" style="text-align:right;font-size:16px;">${r.diff === null ? "—" : formatToPar(r.diff)}</span>
+              <span class="oly-thru-val" style="text-align:right;">${r.thru ? `${r.thru}/${maxHoles}` : "—"}</span>
+              <span class="oly-tot-val" style="text-align:right;font-size:14px;">${r.gross || "—"}</span>
+            </div>
+          `;
+        }).join("")}
+      </div>
+      ${summaryStripHtml}
+    `;
+  }
+
+  bodyEl.querySelectorAll("[data-ojump]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      olympicModalCourse = btn.dataset.ojump;
+      olympicModalView = "card";
+      renderOlympicModal();
+    });
+  });
 }
 
 const mp = new MultiplayerClient({

@@ -7,7 +7,7 @@
   <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=20261229mp25" />
+  <link rel="stylesheet" href="/styles.css?v=20261229mp27" />
   <script type="importmap">
     {
       "imports": {
@@ -99,6 +99,11 @@
     </nav>
 
     <div class="sp-top-right">
+      <button class="sp-play-sc-pill" id="btn-play-scorecard" type="button" aria-label="เปิดตารางคะแนนโอลิมปิก">
+        <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h12"/></svg>
+        <span class="sp-psc-lbl" id="lbl-play-scorecard">สกอร์</span>
+        <strong class="sp-psc-val" id="play-sc-topar">E</strong>
+      </button>
       <button class="sp-icon-pill" id="btn-lang" type="button" title="สลับภาษา TH/EN">EN</button>
       <button class="sp-icon-pill" id="btn-mute" type="button" aria-label="เปิด/ปิดเสียง">
         <svg id="icon-vol-on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
@@ -444,14 +449,23 @@
     <div class="sp-co-sub" id="co-sub">DRIVER · 268 YDS</div>
   </div>
 
-  <!-- HOLE COMPLETE CELEBRATION BAR -->
-  <div class="sp-holed-bar is-hidden" id="holed-bar">
-    <div class="sp-hb-badge" id="hb-badge">BIRDIE</div>
-    <div class="sp-hb-meta" id="hb-meta">HOLE C3 · 4 STROKES (PAR 5)</div>
-    <div class="sp-mp-holed-box is-hidden" id="mp-holed-summary"></div>
+  <!-- HOLE COMPLETE OLYMPIC BROADCAST SCORECARD BAR -->
+  <div class="sp-holed-bar is-hidden" id="holed-bar" role="dialog" aria-label="สรุปคะแนนหลังจบหลุม">
+    <div class="oly-hairline" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="oly-hb-head">
+      <div class="oly-hb-head-left">
+        <div class="oly-hb-kicker" id="hb-kicker">KAENG KRACHAN · MOUNTAIN C</div>
+        <div class="oly-hb-title-row">
+          <div class="sp-hb-badge" id="hb-badge">BIRDIE</div>
+          <div class="sp-hb-meta" id="hb-meta">HOLE C3 · 4 STROKES (PAR 5)</div>
+        </div>
+      </div>
+      <div class="oly-hb-head-right" id="hb-hero-right"></div>
+    </div>
+    <div class="oly-hb-body" id="mp-holed-summary"></div>
     <div class="sp-hb-row">
-      <button class="sp-hb-sec" id="btn-holed-share" type="button">SHARE CARD</button>
-      <button class="sp-hb-pri" id="btn-next-hole" type="button">NEXT HOLE →</button>
+      <button class="sp-hb-sec" id="btn-holed-share" type="button">ตารางเต็ม 27 หลุม</button>
+      <button class="sp-hb-pri" id="btn-next-hole" type="button">หลุมถัดไป →</button>
     </div>
   </div>
 
@@ -571,10 +585,54 @@
         <div class="sp-rank-actions">
           <button class="sp-btn-volt" id="btn-save-rank" type="button">บันทึกอันดับรอบนี้</button>
           <div class="sp-rank-sec-row">
+            <button class="sp-btn-glass" id="btn-open-olympic-from-rank" type="button">ใบสกอร์</button>
             <button class="sp-btn-glass" id="btn-download-card" type="button">การ์ด PNG</button>
             <button class="sp-btn-glass" id="btn-copy-emoji" type="button">ส่ง LINE</button>
             <button class="sp-btn-glass" id="btn-copy-link" type="button">ท้าเพื่อน</button>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 2B: OLYMPIC BROADCAST FULL SCORECARD & LIVE STANDINGS (OPEN ANYTIME)
+       ====================================================================== -->
+  <div class="sp-modal-backdrop is-hidden" id="olympic-modal" role="dialog" aria-modal="true" aria-labelledby="olympic-modal-title">
+    <div class="sp-modal sp-modal-olympic">
+      <div class="oly-hairline" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="sp-modal-head">
+        <div>
+          <div class="sp-modal-kicker" id="olympic-modal-kicker">OLYMPIC SCORECARD · KAENG KRACHAN 27H</div>
+          <h2 class="sp-modal-title" id="olympic-modal-title">ตารางคะแนนการแข่งขัน</h2>
+        </div>
+        <button class="sp-modal-close" id="btn-close-olympic" type="button" aria-label="ปิด">×</button>
+      </div>
+
+      <div class="oly-toolbar">
+        <div class="oly-course-pills" role="tablist" aria-label="เลือกคอร์ส">
+          <button class="oly-cpill active" data-ocourse="C" type="button"><span class="gc-tab-dot c"></span><span id="lbl-oly-c">ภูเขา C</span></button>
+          <button class="oly-cpill" data-ocourse="A" type="button"><span class="gc-tab-dot a"></span><span id="lbl-oly-a">ทะเลสาบ A</span></button>
+          <button class="oly-cpill" data-ocourse="B" type="button"><span class="gc-tab-dot b"></span><span id="lbl-oly-b">หุบเขา B</span></button>
+        </div>
+        <div class="oly-view-seg" role="tablist" aria-label="รูปแบบตาราง">
+          <button class="oly-vbtn active" data-oview="card" id="btn-oly-view-card" type="button">หลุมต่อหลุม</button>
+          <button class="oly-vbtn" data-oview="standings" id="btn-oly-view-standings" type="button">อันดับรวม</button>
+        </div>
+      </div>
+
+      <div class="oly-modal-body" id="olympic-modal-body"></div>
+
+      <div class="oly-modal-foot">
+        <div class="oly-legend" aria-label="สัญลักษณ์สกอร์กอล์ฟ">
+          <span><i class="oly-sc-cell sc-eagle is-mini">3</i>Eagle</span>
+          <span><i class="oly-sc-cell sc-birdie is-mini">4</i>Birdie</span>
+          <span><i class="oly-sc-cell sc-par is-mini">5</i>Par</span>
+          <span><i class="oly-sc-cell sc-bogey is-mini">6</i>Bogey</span>
+          <span><i class="oly-sc-cell sc-double is-mini">7</i>Double+</span>
+        </div>
+        <div class="oly-foot-actions">
+          <button class="oly-foot-link" id="btn-oly-to-rank" type="button">แชร์ / คลับเฮาส์</button>
         </div>
       </div>
     </div>
@@ -845,6 +903,6 @@
     <span id="mp-toast-text"></span>
   </div>
 
-  <script type="module" src="/app.js?v=20261229mp26"></script>
+  <script type="module" src="/app.js?v=20261229mp27"></script>
 </body>
 </html>
