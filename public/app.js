@@ -8,7 +8,7 @@ import {
 } from "./data/holes27.js?v=20261229f";
 import { OVERWORLD_HOLE_SHAPES } from "./data/overworldShapes.js?v=20261229d";
 import { buildCourseWorld, sampleTerrain, sampleNormal } from "./engine/terrain.js?v=20261229d";
-import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229mp2";
+import { BALL_RADIUS, GolfAudio, GolfPhysicsEngine, simulateBallGuide, computePuttBaseSpeed } from "./engine/physics.js?v=20261229mp17";
 import { GolfClashSling } from "./engine/sling.js?v=20261229d";
 import {
   buildChallengeUrl,
@@ -22,7 +22,7 @@ import {
   RemoteGolfers3D,
   buildRoomInviteUrl,
   parseRoomFromUrl,
-} from "./engine/multiplayer.js?v=20261229mp16";
+} from "./engine/multiplayer.js?v=20261229mp17";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CLUBS } from "../data/holes27.js?v=20261229f";
-import { BALL_RADIUS, GolfPhysicsEngine } from "./physics.js?v=20261229mp2";
+import { BALL_RADIUS, GolfPhysicsEngine } from "./physics.js?v=20261229mp17";
 
 const YARDS_PER_M = 1.0936133;
 

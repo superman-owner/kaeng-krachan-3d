@@ -391,7 +391,7 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
 
   const points = [p.clone()];
   const dt = 1 / 40;
-  const maxSteps = club.isPutter ? 95 : 190;
+  const maxSteps = club.isPutter ? 120 : 400; // 10.0s airtime budget so full/overpower downhill drives ALWAYS reach touchdown!
   const maxPuttDistM = Math.min(20, Math.max(4.5, Math.hypot(hole.pin.x - startPos.x, hole.pin.z - startPos.z) + 3.0));
 
   // Lateral perpendicular axis for authentic Magnus curl
@@ -428,7 +428,8 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
       points.push(p.clone());
 
       const samp = sampleTerrain(hole, p.x, p.z);
-      if (p.y <= samp.y + BALL_RADIUS) {
+      const clearedLaunch = s >= 2 || v.y < 0;
+      if (clearedLaunch && p.y <= samp.y + BALL_RADIUS) {
         p.y = samp.y + BALL_RADIUS;
         if (!hasLanded) {
           hasLanded = true;
@@ -494,6 +495,10 @@ export function simulateBallGuide(hole, startPos, club, aimYawRad, powerRatio, c
         }
       }
     }
+  }
+  if (!hasLanded && points.length > 1) {
+    const endP = points[points.length - 1];
+    landingPos.set(endP.x, sampleTerrain(hole, endP.x, endP.z).y, endP.z);
   }
   return { points, landingPos, willHole };
 }
