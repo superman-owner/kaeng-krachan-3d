@@ -7,7 +7,7 @@
   <meta name="description" content="แผนที่ภูมิประเทศ 3D และระบบ Spatial Telemetry 27 หลุมจริง แก่งกระจาน คันทรี่ คลับ พร้อมโหมดตีลูกฟิสิกส์ 120Hz และ AI Caddie" />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/vendor/@fontsource-variable/anuphan/files/anuphan-thai-wght-normal.woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css?v=20261229l" />
+  <link rel="stylesheet" href="/styles.css?v=20261229o" />
   <script type="importmap">
     {
       "imports": {
@@ -114,9 +114,18 @@
   </div>
 
   <!-- ======================================================================
-       LEFT SPATIAL TELEMETRY RAIL (HERO HEADER + COURSE CONDITIONS + AI TIP)
+       UNIFIED SPATIAL TELEMETRY CONTAINER
+       Desktop (>= 760px): display:contents -> independent Left & Right fixed rails
+       Mobile  (< 760px):  single Dark Frosted Glass slide-up sheet with ALL 5 full cards!
        ====================================================================== -->
-  <aside class="sp-left-rail" id="left-rail" aria-label="สภาพสนามและคำแนะนำ AI Caddie">
+  <div class="sp-telemetry-drawer" id="telemetry-drawer" aria-label="ข้อมูลสนาม สภาพอากาศ และวิเคราะห์ไม้กอล์ฟ">
+    <div class="sp-sheet-bar sp-mobile-only">
+      <span class="sp-sheet-title" id="lbl-sheet-title">ข้อมูลสนาม · Telemetry</span>
+      <button class="sp-modal-close" id="btn-close-sheet" type="button" aria-label="ปิด">×</button>
+    </div>
+
+    <!-- LEFT SPATIAL TELEMETRY RAIL (HERO HEADER + COURSE CONDITIONS + AI TIP) -->
+    <aside class="sp-left-rail" id="left-rail" aria-label="สภาพสนามและคำแนะนำ AI Caddie">
     <div class="sp-venue-hero">
       <div class="sp-venue-title-row">
         <h1 class="sp-venue-title" id="hud-venue-title">แก่งกระจาน</h1>
@@ -236,24 +245,8 @@
     </section>
   </aside>
 
-  <!-- ======================================================================
-       RIGHT SPATIAL TELEMETRY RAIL (DESKTOP RAIL / MOBILE SLIDE-UP SHEET)
-       ====================================================================== -->
+  <!-- RIGHT SPATIAL TELEMETRY RAIL (HOLE TELEMETRY + SHOT DISPERSION + CLUB ANALYTICS) -->
   <aside class="sp-right-rail" id="right-rail" aria-label="สถิติหลุมและการวิเคราะห์ไม้กอล์ฟ">
-    <div class="sp-sheet-bar sp-mobile-only">
-      <span class="sp-sheet-title" id="lbl-sheet-title">Telemetry &amp; Club Analytics</span>
-      <button class="sp-modal-close" id="btn-close-sheet" type="button" aria-label="ปิด">×</button>
-    </div>
-
-    <!-- Mobile-only mirrored Weather + AI Caddie inside the drawer -->
-    <div class="sp-mobile-only sp-drawer-cond">
-      <div class="sp-dc-row">
-        <span id="mob-wind-summary">—</span>
-        <span id="mob-weather-summary">—</span>
-      </div>
-      <p class="sp-dc-tip" id="mob-ai-text"></p>
-    </div>
-
     <!-- CARD 3: HOLE TELEMETRY (REAL DEM + SCORECARD SPECS) -->
     <section class="sp-glass-card">
       <div class="sp-card-head">
@@ -343,18 +336,18 @@
       </div>
     </section>
   </aside>
+  </div>
 
   <!-- ======================================================================
-       MOBILE COMPACT TOP TELEMETRY STRIP + ZOOM (ONLY ON < 1080px IN DRONE/TACTICS)
+       MOBILE COMPACT TOP TELEMETRY STRIP + ZOOM (ONLY ON < 760px IN DRONE/TACTICS)
        ====================================================================== -->
   <div class="sp-mobile-strip sp-mobile-only" id="mobile-strip">
     <button class="sp-ms-pill" id="btn-ms-open-sheet" type="button">
-      <span class="sp-ms-code" id="mob-hole-code">C3</span>
-      <span class="sp-ms-sep">·</span>
-      <span id="mob-hole-meta">PAR 5 · 538y</span>
-      <span class="sp-ms-sep">·</span>
+      <span class="sp-ms-live-dot" aria-hidden="true"></span>
+      <span class="sp-ms-wx-ico" id="mob-wx-icon" aria-hidden="true"></span>
       <span class="sp-ms-wind" id="mob-wind-chip">—</span>
-      <span class="sp-ms-more">↗</span>
+      <span class="sp-ms-sep">·</span>
+      <span class="sp-ms-cta" id="lbl-mob-sheet-cta">ข้อมูลสนาม ▾</span>
     </button>
     <div class="sp-mob-zoom">
       <button class="sp-z-btn" id="btn-mob-zout" type="button" aria-label="ซูมออก">−</button>
@@ -633,6 +626,6 @@
     </div>
   </div>
 
-  <script type="module" src="/app.js?v=20261229n"></script>
+  <script type="module" src="/app.js?v=20261229o"></script>
 </body>
 </html>

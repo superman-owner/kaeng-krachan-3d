@@ -597,7 +597,8 @@ function setMode(nextMode) {
 
   // Close mobile telemetry sheet & club drawer cleanly when entering play
   if (isPlayFlow) {
-    document.getElementById("right-rail").classList.remove("sheet-open");
+    document.getElementById("telemetry-drawer").classList.remove("sheet-open");
+    document.getElementById("btn-mobile-telemetry").classList.remove("active");
     document.getElementById("club-drawer").classList.add("is-hidden");
   }
 
@@ -1459,22 +1460,13 @@ function renderHUD() {
   document.getElementById("hud-ai-text").innerHTML = caddie.tipHtml;
   document.getElementById("btn-apply-tip").dataset.recClub = caddie.recClubId;
 
-  // Mobile strip & drawer mirror (100% live telemetry)
-  document.getElementById("mob-hole-code").textContent = hole.id;
-  document.getElementById("mob-hole-meta").textContent = `PAR ${hole.par} · ${hole.blue}y`;
+  // Mobile compact weather strip & full 5-card sheet header
+  document.getElementById("mob-wx-icon").innerHTML = getWeatherIconSvg(wxInfo.icon);
   document.getElementById("mob-wind-chip").textContent = hasRealWx
-    ? `${windMph.toFixed(1)} MPH · ${Math.round(liveWeather.tempC)}°C`
-    : "SYNC";
-  const mobGustStr = liveWeather.gustMph !== null && liveWeather.gustMph >= (liveWeather.windMph ?? 0) + 2.5
-    ? (lang === "th" ? ` (กระโชก ${liveWeather.gustMph.toFixed(1)})` : ` (G ${liveWeather.gustMph.toFixed(1)})`)
-    : "";
-  document.getElementById("mob-wind-summary").textContent = liveWeather.windMph !== null
-    ? `${windMph.toFixed(1)} Mph${mobGustStr} · ${relWind.label}`
-    : "—";
-  document.getElementById("mob-weather-summary").textContent = hasRealWx
-    ? `${lang === "th" ? wxInfo.th : wxInfo.en} · ${liveWeather.tempC.toFixed(1)}°C · ${lang === "th" ? "ฝน" : "Rain"} ${liveWeather.rainProbPct ?? 0}%`
-    : "—";
-  document.getElementById("mob-ai-text").innerHTML = caddie.tipHtml;
+    ? `${liveWeather.tempC.toFixed(1)}° · ${windMph.toFixed(1)} Mph`
+    : (lang === "th" ? "ซิงค์สด..." : "Syncing...");
+  document.getElementById("lbl-mob-sheet-cta").textContent = lang === "th" ? "ข้อมูลสนาม ▾" : "Telemetry ▾";
+  document.getElementById("lbl-sheet-title").textContent = lang === "th" ? "ข้อมูลสนาม · Telemetry" : "Course Telemetry & Club";
 
   // Card 3: Hole Telemetry (100% Real Copernicus DEM + Scorecard!)
   document.getElementById("lbl-hole-stats").textContent = lang === "th" ? "ข้อมูลภูมิประเทศหลุม" : "Hole Telemetry";
@@ -2328,13 +2320,20 @@ document.getElementById("btn-open-club-menu").addEventListener("click", toggleCl
 document.getElementById("btn-club-toggle").addEventListener("click", toggleClubDrawer);
 
 const toggleMobileSheet = (force) => {
-  const rr = document.getElementById("right-rail");
-  if (typeof force === "boolean") rr.classList.toggle("sheet-open", force);
-  else rr.classList.toggle("sheet-open");
+  const drawer = document.getElementById("telemetry-drawer");
+  const isOpen = typeof force === "boolean"
+    ? drawer.classList.toggle("sheet-open", force)
+    : drawer.classList.toggle("sheet-open");
+  document.getElementById("btn-mobile-telemetry").classList.toggle("active", isOpen);
 };
 document.getElementById("btn-mobile-telemetry").addEventListener("click", () => toggleMobileSheet());
 document.getElementById("btn-ms-open-sheet").addEventListener("click", () => toggleMobileSheet(true));
 document.getElementById("btn-close-sheet").addEventListener("click", () => toggleMobileSheet(false));
+document.getElementById("canvas-wrap").addEventListener("pointerdown", () => {
+  if (document.getElementById("telemetry-drawer").classList.contains("sheet-open")) {
+    toggleMobileSheet(false);
+  }
+});
 
 document.querySelectorAll(".gc-ctab").forEach((tab) => {
   const code = tab.dataset.course;
