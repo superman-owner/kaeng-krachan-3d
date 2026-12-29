@@ -1650,9 +1650,9 @@ body[data-mode="flight"] .sp-mp-live-pill {
   display: inline-flex; align-items: center; gap: 0; min-width: 0;
 }
 .sp-mp-lp-item {
-  position: relative; display: inline-flex; align-items: center; gap: 6px;
-  padding: 0 10px; height: 36px;
-  font-size: 12px; color: var(--text-pri); white-space: nowrap;
+  position: relative; display: inline-flex; align-items: center; gap: 5px;
+  padding: 0 8px; height: 36px;
+  font-size: 11.5px; color: var(--text-pri); white-space: nowrap;
   opacity: 0.56; transition: opacity 0.16s ease;
 }
 .sp-mp-lp-item:first-child { padding-left: 0; }
@@ -1662,13 +1662,13 @@ body[data-mode="flight"] .sp-mp-live-pill {
 }
 .sp-mp-lp-item.is-turn { opacity: 1; }
 .sp-mp-lp-item.is-turn::after {
-  content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px;
+  content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px;
   border-radius: 2px; background: var(--volt); pointer-events: none;
 }
 .sp-mp-lp-item.is-turn:first-child::after { left: 0; }
 .sp-mp-lp-item.is-holed { opacity: 0.82; }
 .sp-mp-lp-item i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
-.sp-mp-lp-name { font-weight: 500; max-width: 78px; overflow: hidden; text-overflow: ellipsis; }
+.sp-mp-lp-name { font-weight: 500; max-width: 68px; overflow: hidden; text-overflow: ellipsis; }
 .sp-mp-lp-item.is-turn .sp-mp-lp-name { font-weight: 600; }
 .sp-mp-lp-st {
   font-family: var(--font-apple-num); font-size: 11px; font-weight: 600;
@@ -2099,7 +2099,7 @@ body[data-mode="flight"] .sp-mp-lp-cnt { display: none; }
   color: var(--volt) !important;
 }
 
-/* Top-Layer Multiplayer Notification Toast (z-index 85 — Borderless Dark Glass) */
+/* Top-Layer Multiplayer Notification Toast (z-index 85 — Clears top scorebug cleanly in Play mode!) */
 .sp-mp-toast {
   position: fixed; top: max(16px, env(safe-area-inset-top)); left: 50%;
   transform: translateX(-50%); z-index: 85;
@@ -2112,9 +2112,31 @@ body[data-mode="flight"] .sp-mp-lp-cnt { display: none; }
   white-space: nowrap; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
   pointer-events: none;
 }
+body[data-mode="sling"] .sp-mp-toast,
+body[data-mode="aim"] .sp-mp-toast,
+body[data-mode="scout"] .sp-mp-toast,
+body[data-mode="flight"] .sp-mp-toast {
+  top: max(60px, calc(env(safe-area-inset-top) + 52px));
+}
 .sp-mp-toast-dot {
   width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
   background: var(--volt);
+}
+
+/* Prevent 3-4 player scorebug from colliding with #play-hud-tl (wind chip) on narrow desktops / tablets */
+@media (max-width: 1180px) and (min-width: 760px) {
+  body[data-mode="sling"] .sp-mp-live-pill,
+  body[data-mode="aim"] .sp-mp-live-pill,
+  body[data-mode="scout"] .sp-mp-live-pill,
+  body[data-mode="flight"] .sp-mp-live-pill {
+    top: max(62px, calc(env(safe-area-inset-top) + 54px));
+  }
+  body[data-mode="sling"] .sp-mp-toast,
+  body[data-mode="aim"] .sp-mp-toast,
+  body[data-mode="scout"] .sp-mp-toast,
+  body[data-mode="flight"] .sp-mp-toast {
+    top: max(106px, calc(env(safe-area-inset-top) + 98px));
+  }
 }
 
 @media (max-width: 759px) {

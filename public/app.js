@@ -22,7 +22,7 @@ import {
   RemoteGolfers3D,
   buildRoomInviteUrl,
   parseRoomFromUrl,
-} from "./engine/multiplayer.js?v=20261229mp17";
+} from "./engine/multiplayer.js?v=20261229mp22";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -647,7 +647,8 @@ spinRangeEl.addEventListener("input", () => {
 // MODE MANAGEMENT (TACTICS DRONE / GREEN / PLAY SLING / AIM / FLIGHT)
 // ============================================================================
 function setMode(nextMode) {
-  if (physics.state !== "idle" && nextMode !== "flight") return;
+  const isActivelyMoving = physics.state === "flying" || physics.state === "rolling";
+  if (isActivelyMoving && nextMode !== "flight") return;
   camMode = nextMode;
   document.body.dataset.mode = camMode;
 
@@ -1177,15 +1178,20 @@ function updateProjectedAR() {
   const hole = getHole();
   const isTactics = camMode === "drone" || camMode === "green";
 
-  // 1. Play/Flight compact distance pill over flagstick
-  if (!isTactics && !isHoledOut) {
+  // 1. Play/Flight compact distance pill over flagstick (reflects active friend's distance when spectating!)
+  const spectatingActive = typeof mp !== "undefined" && mp?.inRoom && !mp.isMyTurn && mp.turnPlayerId && !mp.holeSummaryOpen;
+  if (!isTactics && (!isHoledOut || spectatingActive)) {
     const py = activeWorld.getExactMeshY(hole.pin.x, hole.pin.z) + 4.4;
     const p = projectToScreen(hole.pin.x, py, hole.pin.z);
     if (p) {
       pinTagEl.classList.remove("is-hidden");
       pinTagEl.style.left = `${p.sx.toFixed(1)}px`;
       pinTagEl.style.top = `${p.sy.toFixed(1)}px`;
-      const distM = physics.getDistanceToPinM(hole);
+      let distM = physics.getDistanceToPinM(hole);
+      if (spectatingActive && typeof remoteGolfers !== "undefined") {
+        const fs = remoteGolfers.getPeerFlightState(mp.turnPlayerId);
+        if (fs && fs.pos) distM = Math.hypot(hole.pin.x - fs.pos.x, hole.pin.z - fs.pos.z);
+      }
       pinYdsEl.textContent = distM < 25 ? `${distM.toFixed(1)}m` : `${Math.round(distM * YARDS_PER_M)}y`;
     } else {
       pinTagEl.classList.add("is-hidden");
@@ -1269,6 +1275,82 @@ const specFlightDir = new THREE.Vector3(0, 0, -1);
 const ballNdcVec = new THREE.Vector3();
 let slingLookBiasY = 0;
 
+// Real-time Tree Canopy & Trunk Camera Occlusion Solver (zero cameras stuck inside foliage!)
+function isCamOccludedByTree(hole, ballX, ballY, ballZ, camX, camY, camZ) {
+  const colliders = hole && hole.treeColliders;
+  if (!colliders || colliders.length === 0) return false;
+  const dx = camX - ballX, dy = camY - ballY, dz = camZ - ballZ;
+  const halfDiag = Math.hypot(dx, dz) * 0.5;
+  const midX = (ballX + camX) * 0.5;
+  const midZ = (ballZ + camZ) * 0.5;
+
+  for (let i = 0; i < colliders.length; i++) {
+    const tr = colliders[i];
+    const rx = tr.canopyRx + 1.25;
+    const ry = tr.canopyRy + 1.15;
+    const maxRange = halfDiag + rx + 1.5;
+    const bdx = midX - tr.x, bdz = midZ - tr.z;
+    if (bdx * bdx + bdz * bdz > maxRange * maxRange) continue;
+
+    const trunkPad = tr.trunkR + 1.05;
+    const trunkPadSq = trunkPad * trunkPad;
+    const invRx2 = 1 / (rx * rx);
+    const invRy2 = 1 / (ry * ry);
+
+    // Sample 6 points along the ball -> camera ray including the camera lens itself
+    for (let k = 1; k <= 6; k++) {
+      const u = 0.22 + k * 0.13; // 0.35 .. 1.00
+      const sx = ballX + dx * u;
+      const sy = ballY + dy * u;
+      const sz = ballZ + dz * u;
+      const tx = sx - tr.x;
+      const tz = sz - tr.z;
+      const h2 = tx * tx + tz * tz;
+      if (sy >= tr.baseY - 0.5 && sy <= tr.trunkTopY + 0.6 && h2 < trunkPadSq) return true;
+      const ty = sy - tr.canopyY;
+      if (h2 * invRx2 + ty * ty * invRy2 < 1.0) return true;
+    }
+  }
+  return false;
+}
+
+function placeClearBehindBallCamera(hole, ballX, ballY, ballZ, dirX, dirZ, baseBack, baseUp, minClearY) {
+  const evalPos = (angOffset, backScale, upExtra) => {
+    const c = Math.cos(angOffset), s = Math.sin(angOffset);
+    const rx = dirX * c - dirZ * s;
+    const rz = dirX * s + dirZ * c;
+    const dist = baseBack * backScale;
+    const cx = ballX - rx * dist;
+    const cz = ballZ - rz * dist;
+    const camG = sampleTerrain(hole, cx, cz).y;
+    const cy = Math.max(ballY + baseUp + upExtra, camG + minClearY);
+    return { cx, cy, cz };
+  };
+
+  const def = evalPos(0, 1.0, 0);
+  if (!isCamOccludedByTree(hole, ballX, ballY, ballZ, def.cx, def.cy, def.cz)) return def;
+
+  // Step closer in front of foliage, orbit slightly around trunk, or rise cleanly over the tree canopy
+  const candidates = [
+    [0, 0.66, 0],
+    [0, 0.44, -0.35],
+    [0.34, 0.82, 0.4],
+    [-0.34, 0.82, 0.4],
+    [0.62, 0.72, 0.7],
+    [-0.62, 0.72, 0.7],
+    [0, 0.84, 6.2],
+    [0, 1.02, 9.8],
+    [0.44, 0.92, 7.6],
+    [-0.44, 0.92, 7.6],
+  ];
+  for (let i = 0; i < candidates.length; i++) {
+    const [ang, bSc, uEx] = candidates[i];
+    const cand = evalPos(ang, bSc, uEx);
+    if (!isCamOccludedByTree(hole, ballX, ballY, ballZ, cand.cx, cand.cy, cand.cz)) return cand;
+  }
+  return evalPos(0, 0.90, 13.0);
+}
+
 function computeCameraTargets(dt = 0.016) {
   const hole = getHole();
 
@@ -1316,8 +1398,9 @@ function computeCameraTargets(dt = 0.016) {
     : sampleTerrain(hole, physics.pos.x, physics.pos.z).y;
   const ballY = Math.max(physics.pos.y, ballGroundY + BALL_RADIUS);
 
-  // 3. BALL-LOCKED FLIGHT CAMERA
-  if (camMode === "flight") {
+  // 3. BALL-LOCKED FLIGHT CAMERA (ONLY while OUR OWN ball is actively flying/rolling!)
+  const ownBallMoving = physics.state === "flying" || physics.state === "rolling";
+  if (camMode === "flight" && (ownBallMoving || !mp?.inRoom || mp.isMyTurn)) {
     const vx = physics.vel.x, vz = physics.vel.z;
     const hSpd = Math.hypot(vx, vz);
     if (hSpd > 3.5) {
@@ -1344,24 +1427,7 @@ function computeCameraTargets(dt = 0.016) {
     return;
   }
 
-  // 4. ELEVATED 3/4 AIM LANDING CAMERA (FRAMED ON EXACT TOUCHDOWN BULLSEYE SO FULL ARC + 2 HOPS ARE CLEAR!)
-  if (camMode === "aim") {
-    const isPutt = surf === "green";
-    const focusX = isPutt ? targetPos.x : aimLandingPos.x;
-    const focusZ = isPutt ? targetPos.z : aimLandingPos.z;
-    const focusY = sampleTerrain(hole, focusX, focusZ).y;
-    const rightX = Math.cos(yaw), rightZ = Math.sin(yaw);
-    const back = (isPutt ? 10 : 34) * playZoomScale;
-    const side = (isPutt ? 0 : 13) * playZoomScale;
-    const up = (isPutt ? 12 : 28) * playZoomScale;
-    const cx = focusX - dirX * back + rightX * side;
-    const cz = focusZ - dirZ * back + rightZ * side;
-    desiredCamPos.set(cx, Math.max(focusY + up, sampleTerrain(hole, cx, cz).y + 10), cz);
-    desiredCamLook.set(focusX, focusY + 0.5, focusZ);
-    return;
-  }
-
-  // 5. LIVE SPECTATOR CAMERA WHEN WATCHING A FRIEND'S TURN IN MULTIPLAYER (SILKY 60FPS VELOCITY TRACKING!)
+  // 4. LIVE SPECTATOR CAMERA WHEN WATCHING A FRIEND'S TURN (ALWAYS switches smoothly to active friend's perspective!)
   if (typeof mp !== "undefined" && mp?.inRoom && !mp.isMyTurn && mp.turnPlayerId && typeof remoteGolfers !== "undefined") {
     const tp = mp.turnPlayer;
     const fs = remoteGolfers.getPeerFlightState(mp.turnPlayerId);
@@ -1370,8 +1436,8 @@ function computeCameraTargets(dt = 0.016) {
       const pGroundY = activeWorld
         ? activeWorld.getExactMeshY(pPos.x, pPos.z)
         : sampleTerrain(hole, pPos.x, pPos.z).y;
-      const pY = Math.max(pPos.y, pGroundY + BALL_RADIUS);
-      const pAlt = Math.max(0, pY - pGroundY);
+      const pY = fs.isAirborne ? Math.max(pPos.y, pGroundY + BALL_RADIUS) : (pGroundY + BALL_RADIUS);
+      const pAlt = fs.isAirborne ? Math.max(0, pY - (pGroundY + BALL_RADIUS)) : 0;
       const isFly = fs.isFlying || pAlt > 0.8;
 
       if (isFly) {
@@ -1392,10 +1458,8 @@ function computeCameraTargets(dt = 0.016) {
         const nearGreen = pDistToPin < 24 && pAlt < 1.2;
         const sBack = nearGreen ? Math.max(7.2, pDistToPin * 0.38 + 4.8) : 9.6 + pAlt * 0.38;
         const sUp = nearGreen ? Math.max(3.6, pAlt * 0.40 + 4.0) : 3.5 + pAlt * 0.34;
-        const cx = pPos.x - specFlightDir.x * sBack;
-        const cz = pPos.z - specFlightDir.z * sBack;
-        const camG = sampleTerrain(hole, cx, cz).y;
-        desiredCamPos.set(cx, Math.max(pY + sUp, camG + 2.4), cz);
+        const clear = placeClearBehindBallCamera(hole, pPos.x, pY, pPos.z, specFlightDir.x, specFlightDir.z, sBack, sUp, 2.4);
+        desiredCamPos.set(clear.cx, clear.cy, clear.cz);
         desiredCamLook.set(
           pPos.x + specFlightDir.x * (nearGreen ? 0.5 : 1.4),
           pY + 0.25,
@@ -1404,31 +1468,52 @@ function computeCameraTargets(dt = 0.016) {
         return;
       }
 
+      const pSurf = sampleTerrain(hole, pPos.x, pPos.z).surface;
+      const pDistToPin = Math.hypot(hole.pin.x - pPos.x, hole.pin.z - pPos.z);
+      const isSpecPutting = pSurf === "green" || pDistToPin < 22;
       const pYaw = Math.atan2(hole.pin.x - pPos.x, -(hole.pin.z - pPos.z));
       specFlightDir.set(Math.sin(pYaw), 0, -Math.cos(pYaw)).normalize();
-      const sBack = 11.0 * playZoomScale;
-      const sUp = 3.6 * Math.pow(playZoomScale, 0.85);
-      const cx = pPos.x - specFlightDir.x * sBack;
-      const cz = pPos.z - specFlightDir.z * sBack;
-      const camG = sampleTerrain(hole, cx, cz).y;
-      desiredCamPos.set(cx, Math.max(pY + sUp, camG + 2.2), cz);
+      const sBack = (isSpecPutting ? Math.min(8.6, Math.max(5.4, pDistToPin * 0.48)) : 10.6) * playZoomScale;
+      const sUp = (isSpecPutting ? 3.25 : 3.2) * Math.pow(playZoomScale, 0.85);
+      const clear = placeClearBehindBallCamera(hole, pPos.x, pY, pPos.z, specFlightDir.x, specFlightDir.z, sBack, sUp, 2.1);
+      desiredCamPos.set(clear.cx, clear.cy, clear.cz);
+
+      const lookDist = isSpecPutting ? Math.min(pDistToPin + 2.5, 18) : 42;
+      const rawLookY = isSpecPutting
+        ? sampleTerrain(hole, hole.pin.x, hole.pin.z).y + 0.15
+        : THREE.MathUtils.lerp(pY, sampleTerrain(hole, hole.pin.x, hole.pin.z).y, 0.38);
       desiredCamLook.set(
-        pPos.x + specFlightDir.x * 36.0,
-        THREE.MathUtils.lerp(pY, sampleTerrain(hole, hole.pin.x, hole.pin.z).y, 0.38),
-        pPos.z + specFlightDir.z * 36.0
+        pPos.x + specFlightDir.x * lookDist,
+        THREE.MathUtils.clamp(rawLookY, pY - 5.5, pY + 1.2),
+        pPos.z + specFlightDir.z * lookDist
       );
       return;
     }
   }
 
-  // 6. BEHIND-THE-BALL PLAY / SLING CAMERA (WITH LIVE ZOOM IN / OUT & CLEAN FLAG SIGHTLINE!)
+  // 5. ELEVATED 3/4 AIM LANDING CAMERA (FRAMED ON EXACT TOUCHDOWN BULLSEYE SO FULL ARC + 2 HOPS ARE CLEAR!)
+  if (camMode === "aim") {
+    const isPutt = surf === "green";
+    const focusX = isPutt ? targetPos.x : aimLandingPos.x;
+    const focusZ = isPutt ? targetPos.z : aimLandingPos.z;
+    const focusY = sampleTerrain(hole, focusX, focusZ).y;
+    const rightX = Math.cos(yaw), rightZ = Math.sin(yaw);
+    const back = (isPutt ? 10 : 34) * playZoomScale;
+    const side = (isPutt ? 0 : 13) * playZoomScale;
+    const up = (isPutt ? 12 : 28) * playZoomScale;
+    const cx = focusX - dirX * back + rightX * side;
+    const cz = focusZ - dirZ * back + rightZ * side;
+    desiredCamPos.set(cx, Math.max(focusY + up, sampleTerrain(hole, cx, cz).y + 10), cz);
+    desiredCamLook.set(focusX, focusY + 0.5, focusZ);
+    return;
+  }
+
+  // 6. BEHIND-THE-BALL PLAY / SLING CAMERA (WITH LIVE ZOOM IN / OUT, TREE AVOIDANCE & CLEAN FLAG SIGHTLINE!)
   const isPutting = surf === "green" || distToPin < 22;
   const back = (isPutting ? Math.min(8.6, Math.max(5.4, distToPin * 0.48)) : 10.4) * playZoomScale;
   const up = (isPutting ? 3.25 : 3.05) * Math.pow(playZoomScale, 0.85);
-  const cx = physics.pos.x - dirX * back;
-  const cz = physics.pos.z - dirZ * back;
-  const camGround = sampleTerrain(hole, cx, cz).y;
-  desiredCamPos.set(cx, Math.max(ballY + up, camGround + 1.8), cz);
+  const clear = placeClearBehindBallCamera(hole, physics.pos.x, ballY, physics.pos.z, dirX, dirZ, back, up, 1.8);
+  desiredCamPos.set(clear.cx, clear.cy, clear.cz);
 
   const lookDist = isPutting ? Math.min(distToPin + 2.5, 18) : 56;
   const lx = physics.pos.x + dirX * lookDist;
@@ -3312,6 +3397,10 @@ const mp = new MultiplayerClient({
     remoteGolfers.onPeerBallPos(ev);
   },
   onTurnChange: (ev) => {
+    const isPlayFlow = camMode === "sling" || camMode === "aim" || camMode === "scout" || camMode === "flight";
+    if (isPlayFlow && camMode !== "sling" && physics.state !== "flying" && physics.state !== "rolling") {
+      setMode("sling");
+    }
     syncSlingConfig();
     updateBallGuide();
     renderMultiplayerUI();
@@ -3323,7 +3412,8 @@ const mp = new MultiplayerClient({
         `${lang === "th" ? "ช็อตที่" : "SHOT"} ${strokesOnHole + 1}`,
         1900
       );
-    } else {
+    } else if (!isPlayFlow) {
+      // Only show top toast if user is outside Play mode (Play mode already updates Scorebug & Turn Capsule cleanly!)
       showMpToast(
         `${ev.name} · ${lang === "th" ? "ช็อต" : "Shot"} ${(ev.strokes || 0) + 1}`,
         ev.colorHex || "#38D9FF",

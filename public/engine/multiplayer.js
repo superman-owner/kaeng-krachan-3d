@@ -381,9 +381,12 @@ export class RemoteGolfers3D {
     this.onBurst = onBurst;
     this.peers = new Map(); // playerId -> { mesh, ring, trailLine, trailGeo, trailPts, curPos, targetPos, sim, simActive, ... }
     this._ballGeo = new THREE.SphereGeometry(BALL_RADIUS * 1.18, 18, 14);
+    this._shadowGeo = new THREE.CircleGeometry(BALL_RADIUS * 1.55, 18);
+    this._shadowGeo.rotateX(-Math.PI / 2);
     this._ringGeo = new THREE.RingGeometry(0.46, 0.72, 24);
     this._ringGeo.rotateX(-Math.PI / 2);
     this._projVec = new THREE.Vector3();
+    this._upAxis = new THREE.Vector3(0, 1, 0);
   }
 
   _ensurePeer(p) {
@@ -406,6 +409,19 @@ export class RemoteGolfers3D {
     mesh.visible = false;
     mesh.renderOrder = 14;
     this.scene.add(mesh);
+
+    const shadowMat = new THREE.MeshBasicMaterial({
+      color: 0x050e07,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const shadow = new THREE.Mesh(this._shadowGeo, shadowMat);
+    shadow.visible = false;
+    shadow.renderOrder = 10;
+    this.scene.add(shadow);
 
     const ringMat = new THREE.MeshBasicMaterial({
       color: col,
@@ -443,6 +459,8 @@ export class RemoteGolfers3D {
       data: p,
       mesh,
       ballMat,
+      shadow,
+      shadowMat,
       ring,
       ringMat,
       trailLine,
@@ -621,10 +639,14 @@ export class RemoteGolfers3D {
   getPeerFlightState(playerId) {
     const entry = this.peers.get(playerId);
     if (!entry || !entry.hasPos) return null;
+    const isAirborne = entry.simActive
+      ? entry.sim.state === "flying"
+      : entry.data.state === "flight";
     return {
       pos: entry.curPos,
       vel: entry.simActive && entry.sim ? entry.sim.vel : null,
       isFlying: entry.simActive || entry.data.state === "flight",
+      isAirborne,
       launchYaw: entry.launchYaw,
     };
   }
@@ -691,6 +713,7 @@ export class RemoteGolfers3D {
 
       if (!sameHole || !entry.hasPos || !p.connected || hiddenByTurn) {
         entry.mesh.visible = false;
+        entry.shadow.visible = false;
         entry.ring.visible = false;
         entry.trailLine.visible = false;
         entry.badgeEl.classList.add("is-hidden");
@@ -699,12 +722,20 @@ export class RemoteGolfers3D {
 
       const groundY = activeWorld.getExactMeshY(entry.curPos.x, entry.curPos.z);
       const minBallY = groundY + BALL_RADIUS * 1.18;
-      const renderY = Math.max(entry.curPos.y, minBallY);
+      // Pin resting & rolling peer balls strictly flush to the 3D mesh surface so they NEVER float over downhill valleys!
+      const isAirborne = entry.simActive
+        ? entry.sim.state === "flying"
+        : (p.state === "flight" && entry.curPos.y > minBallY + 0.65);
+      const renderY = isAirborne ? Math.max(entry.curPos.y, minBallY) : minBallY;
+      if (!isAirborne) {
+        entry.curPos.y = minBallY;
+        entry.targetPos.y = minBallY;
+      }
 
       // Match shooter's dynamic airborne ball scale so distant flying peer ball stays crisp & readable!
-      const rawAlt = Math.max(0, entry.curPos.y - (groundY + BALL_RADIUS));
+      const rawAlt = isAirborne ? Math.max(0, renderY - minBallY) : 0;
       let visScale = 1.0;
-      if ((entry.simActive || p.state === "flight") && rawAlt > 0.6) {
+      if (isAirborne && rawAlt > 0.6) {
         const camDist = camera.position.distanceTo(entry.curPos);
         const targetScale = THREE.MathUtils.clamp(1.0 + (camDist - 7.0) * 0.08, 1.0, 2.2);
         const airBlend = THREE.MathUtils.clamp((rawAlt - 0.6) / 1.8, 0, 1);
@@ -714,7 +745,17 @@ export class RemoteGolfers3D {
       entry.mesh.position.set(entry.curPos.x, renderY, entry.curPos.z);
       entry.mesh.visible = !p.holed;
 
-      entry.ring.position.set(entry.curPos.x, groundY + 0.12, entry.curPos.z);
+      // Real terrain-aligned contact shadow directly beneath the peer ball
+      entry.shadow.visible = !p.holed && rawAlt < 22;
+      if (entry.shadow.visible) {
+        const triN = activeWorld.getExactMeshNormal(entry.curPos.x, entry.curPos.z);
+        entry.shadow.position.set(entry.curPos.x, groundY + 0.012, entry.curPos.z);
+        entry.shadow.quaternion.setFromUnitVectors(this._upAxis, triN);
+        entry.shadow.scale.setScalar(Math.max(0.45, 1.0 - rawAlt * 0.04));
+        entry.shadowMat.opacity = Math.max(0.06, 0.38 - rawAlt * 0.024);
+      }
+
+      entry.ring.position.set(entry.curPos.x, groundY + 0.10, entry.curPos.z);
       entry.ring.visible = !p.holed && rawAlt < 0.6;
 
       const hasTrail = entry.simActive ? entry.sim.trailPoints.length >= 2 : entry.trailPts.length >= 2;
@@ -751,9 +792,11 @@ export class RemoteGolfers3D {
 
   _disposeEntry(entry) {
     this.scene.remove(entry.mesh);
+    this.scene.remove(entry.shadow);
     this.scene.remove(entry.ring);
     this.scene.remove(entry.trailLine);
     entry.ballMat.dispose();
+    entry.shadowMat.dispose();
     entry.ringMat.dispose();
     entry.trailGeo.dispose();
     entry.trailMat.dispose();
