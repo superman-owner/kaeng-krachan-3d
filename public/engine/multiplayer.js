@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CLUBS } from "../data/holes27.js?v=20261229f";
 import { BALL_RADIUS, GolfPhysicsEngine } from "./physics.js?v=20261229mp17";
+import { sampleNormal } from "./terrain.js?v=20261229d";
 
 const YARDS_PER_M = 1.0936133;
 
@@ -419,7 +420,7 @@ export class RemoteGolfers3D {
     this._ballGeo = new THREE.SphereGeometry(BALL_RADIUS * 1.18, 18, 14);
     this._shadowGeo = new THREE.CircleGeometry(BALL_RADIUS * 1.55, 18);
     this._shadowGeo.rotateX(-Math.PI / 2);
-    this._ringGeo = new THREE.RingGeometry(0.46, 0.72, 24);
+    this._ringGeo = new THREE.RingGeometry(0.36, 0.54, 28);
     this._ringGeo.rotateX(-Math.PI / 2);
     this._projVec = new THREE.Vector3();
     this._upAxis = new THREE.Vector3(0, 1, 0);
@@ -439,6 +440,8 @@ export class RemoteGolfers3D {
       emissiveIntensity: 0.42,
       roughness: 0.25,
       metalness: 0.1,
+      transparent: true,
+      opacity: 1.0,
     });
     const mesh = new THREE.Mesh(this._ballGeo, ballMat);
     mesh.castShadow = true;
@@ -465,6 +468,9 @@ export class RemoteGolfers3D {
       opacity: 0.78,
       depthWrite: false,
       side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
     const ring = new THREE.Mesh(this._ringGeo, ringMat);
     ring.visible = false;
@@ -701,17 +707,23 @@ export class RemoteGolfers3D {
 
   update(dt, camera, activeWorld, currentHole, opts = {}) {
     if (!activeWorld || !currentHole) return;
-    const hideAll = Boolean(opts.hideAll);
-    const onlyPlayerId = opts.onlyPlayerId || null;
+    const ghostMode = Boolean(opts.ghostMode);
+    const activePlayerId = opts.activePlayerId || null;
+    const selfPos = opts.selfPos || null;
     const clampedDt = Math.min(dt, 0.05);
     const alpha = 1 - Math.exp(-10 * clampedDt);
     const W = window.innerWidth;
     const H = window.innerHeight;
 
+    // Resolve focal ball position to prevent ghost balls overlapping within 2.2m of the shooter's ball
+    const activeEntry = activePlayerId ? this.peers.get(activePlayerId) : null;
+    const focalPos = ghostMode ? selfPos : (activeEntry && activeEntry.hasPos ? activeEntry.curPos : null);
+
     for (const entry of this.peers.values()) {
       const p = entry.data;
       const sameHole = !p.holeId || p.holeId === currentHole.id;
-      const hiddenByTurn = hideAll || (onlyPlayerId && entry.id !== onlyPlayerId);
+      const isPrimaryActive = Boolean(activePlayerId && entry.id === activePlayerId);
+      const isGhost = ghostMode || Boolean(activePlayerId && !isPrimaryActive);
 
       // Step deterministic local 120Hz physics every frame (silky 60fps ball flight & trail!)
       if (entry.simActive && entry.sim && sameHole) {
@@ -720,7 +732,7 @@ export class RemoteGolfers3D {
           currentHole,
           stepDt,
           entry.simWind,
-          hiddenByTurn ? null : this.onBurst
+          isGhost ? null : this.onBurst
         );
         entry.curPos.copy(entry.sim.pos);
         entry.targetPos.copy(entry.sim.pos);
@@ -747,7 +759,17 @@ export class RemoteGolfers3D {
         entry.curPos.lerp(entry.targetPos, alpha);
       }
 
-      if (!sameHole || !entry.hasPos || !p.connected || hiddenByTurn) {
+      // Hide ghosts that haven't teed off yet (strokes === 0) or sit within 2.2m of the active shooter's ball
+      let hiddenGhost = false;
+      if (isGhost) {
+        if (!p.strokes || p.strokes <= 0 || p.holed) {
+          hiddenGhost = true;
+        } else if (focalPos && Math.hypot(entry.curPos.x - focalPos.x, entry.curPos.z - focalPos.z) < 2.2) {
+          hiddenGhost = true;
+        }
+      }
+
+      if (!sameHole || !entry.hasPos || !p.connected || hiddenGhost) {
         entry.mesh.visible = false;
         entry.shadow.visible = false;
         entry.ring.visible = false;
@@ -756,7 +778,9 @@ export class RemoteGolfers3D {
         continue;
       }
 
-      const groundY = activeWorld.getExactMeshY(entry.curPos.x, entry.curPos.z);
+      const cx = entry.curPos.x;
+      const cz = entry.curPos.z;
+      const groundY = activeWorld.getExactMeshY(cx, cz);
       const minBallY = groundY + BALL_RADIUS * 1.18;
       // Pin resting & rolling peer balls strictly flush to the 3D mesh surface so they NEVER float over downhill valleys!
       const isAirborne = entry.simActive
@@ -777,34 +801,59 @@ export class RemoteGolfers3D {
         const airBlend = THREE.MathUtils.clamp((rawAlt - 0.6) / 1.8, 0, 1);
         visScale = 1.0 + (targetScale - 1.0) * airBlend;
       }
+
+      // Solid active shooter ball vs translucent Ghost ball for waiting friends on course
+      entry.ballMat.opacity = isGhost ? 0.44 : 1.0;
+      entry.ballMat.depthWrite = !isGhost;
+      entry.ballMat.emissiveIntensity = isGhost ? 0.62 : 0.42;
       entry.mesh.scale.setScalar(visScale);
-      entry.mesh.position.set(entry.curPos.x, renderY, entry.curPos.z);
+      entry.mesh.position.set(cx, renderY, cz);
       entry.mesh.visible = !p.holed;
 
       // Real terrain-aligned contact shadow directly beneath the peer ball
+      const triN = activeWorld.getExactMeshNormal(cx, cz);
       entry.shadow.visible = !p.holed && rawAlt < 22;
       if (entry.shadow.visible) {
-        const triN = activeWorld.getExactMeshNormal(entry.curPos.x, entry.curPos.z);
-        entry.shadow.position.set(entry.curPos.x, groundY + 0.012, entry.curPos.z);
+        entry.shadow.position.set(cx, groundY + 0.015, cz);
         entry.shadow.quaternion.setFromUnitVectors(this._upAxis, triN);
         entry.shadow.scale.setScalar(Math.max(0.45, 1.0 - rawAlt * 0.04));
-        entry.shadowMat.opacity = Math.max(0.06, 0.38 - rawAlt * 0.024);
+        const baseShadowOp = isGhost ? 0.18 : 0.38;
+        entry.shadowMat.opacity = Math.max(0.05, baseShadowOp - rawAlt * 0.024);
       }
 
-      entry.ring.position.set(entry.curPos.x, groundY + 0.10, entry.curPos.z);
+      // Slope-aligned non-sinking ground ring: align to terrain normal + clear all 4 rim points on hills/valleys!
       entry.ring.visible = !p.holed && rawAlt < 0.6;
+      if (entry.ring.visible) {
+        const ringN = sampleNormal(currentHole, cx, cz);
+        const ny = Math.max(0.35, ringN.y);
+        const r = 0.54;
+        let extraLift = 0;
+        const offsets = [[r, 0], [-r, 0], [0, r], [0, -r]];
+        for (let i = 0; i < 4; i++) {
+          const ox = offsets[i][0];
+          const oz = offsets[i][1];
+          const planeY = groundY - (ringN.x * ox + ringN.z * oz) / ny;
+          const rimMeshY = activeWorld.getExactMeshY(cx + ox, cz + oz);
+          const diff = rimMeshY - planeY;
+          if (diff > extraLift) extraLift = diff;
+        }
+        entry.ring.quaternion.setFromUnitVectors(this._upAxis, ringN);
+        entry.ring.position.set(cx, groundY + extraLift + 0.055, cz);
+        entry.ringMat.opacity = isGhost ? 0.34 : 0.78;
+      }
 
       const hasTrail = entry.simActive ? entry.sim.trailPoints.length >= 2 : entry.trailPts.length >= 2;
-      entry.trailLine.visible = !p.holed && (entry.simActive || p.state === "flight") && hasTrail;
+      entry.trailLine.visible = !isGhost && !p.holed && (entry.simActive || p.state === "flight") && hasTrail;
 
       // Project floating multiplayer nameplate
-      this._projVec.set(entry.curPos.x, renderY + 1.6, entry.curPos.z).project(camera);
+      this._projVec.set(cx, renderY + 1.6, cz).project(camera);
       if (this._projVec.z <= 1) {
         const sx = (this._projVec.x * 0.5 + 0.5) * W;
         const sy = (-this._projVec.y * 0.5 + 0.5) * H;
         if (sx >= 24 && sx <= W - 24 && sy >= 58 && sy <= H - 72) {
           entry.badgeEl.classList.remove("is-hidden");
-          entry.badgeEl.classList.toggle("is-flight", p.state === "flight");
+          entry.badgeEl.classList.toggle("is-flight", !isGhost && p.state === "flight");
+          entry.badgeEl.classList.toggle("is-ghost", isGhost);
           entry.badgeEl.style.left = `${sx.toFixed(1)}px`;
           entry.badgeEl.style.top = `${sy.toFixed(1)}px`;
           entry.badgeEl.querySelector(".sp-mp-tag-name").textContent = p.name;

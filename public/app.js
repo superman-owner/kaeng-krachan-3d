@@ -22,7 +22,7 @@ import {
   RemoteGolfers3D,
   buildRoomInviteUrl,
   parseRoomFromUrl,
-} from "./engine/multiplayer.js?v=20261229mp24";
+} from "./engine/multiplayer.js?v=20261229mp25";
 
 const YARDS_PER_M = 1.0936133;
 const M_PER_YARD = 0.9144;
@@ -694,36 +694,6 @@ function syncSlingConfig() {
   document.getElementById("btn-back-drone").classList.toggle("active", camMode === "scout");
   document.getElementById("btn-cam-toggle").classList.toggle("active", camMode === "aim");
   document.getElementById("btn-retry").classList.toggle("is-hidden", inMp);
-
-  // Spectator Turn Capsule when watching friend's turn in Play / Aim / Scout mode
-  const turnBar = document.getElementById("mp-turn-bar");
-  const isPlayScreen = camMode === "sling" || camMode === "aim" || camMode === "scout";
-  if (inMp && isPlayScreen && !myTurn && !holeSummaryOpen) {
-    const tp = mp.turnPlayer;
-    if (tp) {
-      turnBar.classList.remove("is-hidden");
-      document.getElementById("mp-turn-dot").style.background = tp.colorHex || "#38D9FF";
-      const isFly = tp.state === "flight";
-      document.getElementById("mp-turn-text").textContent = lang === "th"
-        ? `${tp.name} · ช็อต ${isFly ? Math.max(1, tp.strokes) : tp.strokes + 1}`
-        : `${tp.name} · Shot ${isFly ? Math.max(1, tp.strokes) : tp.strokes + 1}`;
-      const subEl = document.getElementById("mp-turn-sub");
-      if (isHoledOut) {
-        turnBar.classList.add("has-sub");
-        subEl.classList.remove("is-hidden");
-        subEl.textContent = lang === "th"
-          ? `จบหลุมแล้ว (${strokesOnHole}) · รอสรุปผล`
-          : `Finished (${strokesOnHole}) · Waiting`;
-      } else {
-        turnBar.classList.remove("has-sub");
-        subEl.classList.add("is-hidden");
-      }
-    } else {
-      turnBar.classList.add("is-hidden");
-    }
-  } else {
-    turnBar.classList.add("is-hidden");
-  }
 }
 
 // ============================================================================
@@ -2877,8 +2847,9 @@ function animate() {
   if (typeof remoteGolfers !== "undefined" && remoteGolfers) {
     const inMpPlay = mp?.inRoom && (camMode === "sling" || camMode === "aim" || camMode === "scout" || camMode === "flight");
     remoteGolfers.update(dt, camera, activeWorld, hole, {
-      hideAll: Boolean(inMpPlay && mp.isMyTurn),
-      onlyPlayerId: inMpPlay && !mp.isMyTurn && mp.turnPlayerId ? mp.turnPlayerId : null,
+      ghostMode: Boolean(inMpPlay && mp.isMyTurn),
+      activePlayerId: inMpPlay && !mp.isMyTurn && mp.turnPlayerId ? mp.turnPlayerId : null,
+      selfPos: physics.pos,
     });
   }
 
@@ -3188,7 +3159,6 @@ function renderMultiplayerUI() {
     navBadge.classList.add("is-hidden");
     livePill.classList.add("is-hidden");
     holedBox.classList.add("is-hidden");
-    document.getElementById("mp-turn-bar").classList.add("is-hidden");
     document.getElementById("btn-next-hole").disabled = false;
     return;
   }
@@ -3354,7 +3324,6 @@ function renderMultiplayerUI() {
     const targetHoles = room.holeCount || 9;
     const matchComplete = players.length > 0 && players.every((p) => (p.holesDone || 0) >= targetHoles);
     document.getElementById("sling-stage").classList.add("is-hidden");
-    document.getElementById("mp-turn-bar").classList.add("is-hidden");
     holedBar.classList.remove("is-hidden");
 
     const ranked = [...players].sort((a, b) => {
