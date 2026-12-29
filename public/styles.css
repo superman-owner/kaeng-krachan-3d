@@ -449,12 +449,12 @@ body[data-mode="flight"] .sp-right-rail {
 .gc-cd-ico { width: 22px; height: 22px; display: grid; place-items: center; flex-shrink: 0; }
 .gc-cd-ico svg { width: 100%; height: 100%; }
 .sp-spin-slider-row {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: 6px; min-width: 0;
   padding-top: 2px;
 }
-.sp-ssr-lbl { font-size: 9.5px; font-weight: 700; color: var(--text-mut); letter-spacing: 0.05em; }
+.sp-ssr-lbl { font-size: 9px; font-weight: 700; color: var(--text-mut); letter-spacing: 0.04em; flex-shrink: 0; }
 .sp-spin-range {
-  flex: 1; height: 4px; appearance: none; -webkit-appearance: none;
+  flex: 1; min-width: 0; width: 100%; height: 4px; appearance: none; -webkit-appearance: none;
   background: rgba(255, 255, 255, 0.16); border-radius: 99px; outline: none; cursor: pointer;
 }
 .sp-spin-range::-webkit-slider-thumb {
@@ -463,7 +463,7 @@ body[data-mode="flight"] .sp-right-rail {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 .sp-ssr-val {
-  min-width: 34px; text-align: right;
+  min-width: 24px; flex-shrink: 0; text-align: right;
   font-family: var(--font-apple-num); font-size: 11px; font-weight: 700; color: var(--volt);
   font-variant-numeric: tabular-nums;
 }
